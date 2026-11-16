@@ -1,0 +1,19 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["opencv-python", "pyzbar", "qrcode[pil]", "numpy"]
+# ///
+"""隔離PC側 stage-1 の入口（設計書 §8）。実体は photonrelay.optical。
+
+必要なライブラリは先頭の宣言（PEP 723）に書いてあり、uv run で実行すると自動で入る。
+
+  uv run relay.py receive                 # 送信側のファイル名で保存
+  uv run relay.py receive --out x.bin     # 保存名を指定
+  uv run relay.py send --in <file>        # 既定: QR 1枚・10fps・ブロック128
+  uv run relay.py send --in <file> --grid 4 --full
+"""
+
+from photonrelay import optical
+
+
+if __name__ == "__main__":
+    optical.main()

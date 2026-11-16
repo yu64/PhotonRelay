@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+client/dist/
+client/cr.sqlite
+client/.cosmic-ray/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+.stryker-tmp/
+reports/
+
+# 実行時の生成物
+*.b64
+result.bin
+received.bin

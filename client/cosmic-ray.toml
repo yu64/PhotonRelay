@@ -1,0 +1,10 @@
+# Cosmic Ray config. ASCII only (tool reads this as cp932 on Windows).
+# Target the pure, camera-free codec. Start with frame.py; widen to fountain.py.
+[cosmic-ray]
+module-path = "photonrelay/frame.py"
+timeout = 30.0
+excluded-modules = []
+test-command = "python -m pytest tests/test_parity.py tests/test_frame.py tests/test_fountain.py -x -q"
+
+[cosmic-ray.distributor]
+name = "local"

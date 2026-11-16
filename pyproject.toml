@@ -1,0 +1,5 @@
+# PhotonRelay モノレポのルート。Python 側は client/ を uv ワークスペースのメンバー
+# として持つ。フロントエンド（TS/Vite）は frontend/ を npm workspace（package.json）側で持つ。
+
+[tool.uv.workspace]
+members = ["client"]

@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "コーデック（frame/fountain/b64）だけをミューテーション対象にする。app.ts は UI なので除外。",
+  "packageManager": "npm",
+  "testRunner": "vitest",
+  "vitest": { "configFile": "vite.config.ts" },
+  "mutate": ["src/codec/**/*.ts"],
+  "reporters": ["progress", "clear-text"],
+  "coverageAnalysis": "perTest",
+  "concurrency": 2,
+  "_thresholds_comment": "100%を追わず退行ガードとして使う。break を割ったら失敗＝テストが弱った合図。",
+  "thresholds": { "high": 80, "low": 60, "break": 58 }
+}

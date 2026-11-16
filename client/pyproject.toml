@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photonrelay"
+version = "0.1.0"
+description = "光学エアギャップ間データ転送の共有コーデックと光学クライアント"
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+optics = ["opencv-python", "pyzbar", "qrcode[pil]", "numpy"]
+# ミューテーションは cosmic-ray（mutmut は Windows ネイティブ非対応のため）。設定は cosmic-ray.toml。
+dev = ["pytest", "cosmic-ray"]
+
+[tool.setuptools.packages.find]
+include = ["photonrelay*"]

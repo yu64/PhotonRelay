@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhotonRelay 設計書</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1a1a1a; --muted: #5a6472;
+    --accent: #2f6f4f; --border: #e3e6ea; --code-bg: #f5f6f8;
+    --table-head: #f0f2f4; --quote: #6b7280;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --fg: #e6e8eb; --muted: #9aa4b2;
+      --accent: #5fd0a0; --border: #2a2e34; --code-bg: #1d2024;
+      --table-head: #22262c; --quote: #9aa4b2;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN",
+                 "Noto Sans JP", Meiryo, sans-serif;
+    line-height: 1.75; font-size: 16px;
+  }
+  main { max-width: 820px; margin: 0 auto; padding: 48px 24px 120px; }
+  h1 { font-size: 1.9rem; line-height: 1.3; margin: 0 0 .2em;
+       border-bottom: 2px solid var(--accent); padding-bottom: .3em; }
+  h2 { font-size: 1.35rem; margin: 2.2em 0 .6em; padding-top: .4em;
+       border-top: 1px solid var(--border); }
+  h3 { font-size: 1.1rem; margin: 1.6em 0 .4em; color: var(--accent); }
+  p, li { color: var(--fg); }
+  a { color: var(--accent); }
+  blockquote {
+    margin: 1em 0; padding: .4em 1em; color: var(--quote);
+    border-left: 3px solid var(--accent); background: var(--code-bg);
+    border-radius: 4px;
+  }
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    background: var(--code-bg); padding: .12em .4em; border-radius: 4px;
+    font-size: .88em;
+  }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; }
+  table {
+    border-collapse: collapse; width: 100%; margin: 1em 0; font-size: .93em;
+    display: block; overflow-x: auto;
+  }
+  th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left;
+           vertical-align: top; }
+  th { background: var(--table-head); font-weight: 600; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
+  ul, ol { padding-left: 1.4em; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="photonrelay">PhotonRelay — 光学＋P2P ファイル転送 設計書</h1>
+<blockquote>
+<p>改訂版。ディスプレイ（出力）とカメラ（入力）だけの<strong>光学チャネル</strong>でエアギャップを越え、
+ネットのある端末間は <strong>WebRTC の P2P</strong> で速く運ぶ、2系統のファイル転送。
+名称 <strong>PhotonRelay</strong> / リポジトリ <code>photon-relay</code> / Python パッケージ <code>photonrelay</code>。</p>
+</blockquote>
+<hr />
+
+<h2 id="1">1. 概要と目的</h2>
+<p>物理ポートも無線もネットワークも断たれた隔離PCと、外の世界との間でファイルを運ぶ。手段は2つ。</p>
+<ul>
+<li><strong>光学</strong>：ディスプレイにQRをループ表示し、カメラで読み取る。<strong>エアギャップを越える唯一の経路</strong>。</li>
+<li><strong>P2P（WebRTC）</strong>：ネットのある端末どうし（スマホ↔PC、PC↔PC）を直接つなぎ、ファイル本体をLANで速く送る。</li>
+</ul>
+<p>普通の2端末は P2P だけで一瞬で終わる。<strong>光学の存在理由はエアギャップの隔離PCだけ</strong>。
+UIは、カメラ持ちのブラウザ端末向けの<strong>静的Webアプリ</strong>と、隔離PC向けの<strong>Python光学クライアント</strong>の2つ。</p>
+<p>意図的に手段を縛るパズル（USB不使用などの縛りプレイ）であり、同時に実用も狙う。</p>
+<hr />
+
+<h2 id="2">2. 用途とペイロード方針</h2>
+<p>光学で運ぶデータは「手で打つより多い」ことが意味の条件。数百バイト以下なら手打ちで済むので、
+光学の価値は <strong>1KB 超</strong>から。快適なのは数百KBまで、低いMBが待てる限界。狙う帯は <strong>1KB〜数百KB</strong>。
+P2P は帯域が桁違いなので、大きいファイルや高速転送はこちら。</p>
+<ul>
+<li><strong>本命は“持ち出し”</strong>：隔離PCの作業結果（ログ・出力・小ファイル）を外へ。光学で出し、P2Pで自由PCへ。</li>
+<li><strong>入れる方</strong>：数KB〜数十KBのツール/ソース/設定を光学で投下して走らせる。</li>
+<li><strong>hero シナリオ</strong>：ツール片道 30KB → 結果 10KB の一往復（受け入れ基準＝§14）。</li>
+</ul>
+<hr />
+
+<h2 id="3">3. 前提条件と制約</h2>
+<p>隔離PCと自由PCはどちらも Windows 11。決定的な違いは「隔離PCは外部経路が光学のみ」「自由PCはネットあり・カメラなし」。</p>
+<table>
+<thead><tr><th>項目</th><th>隔離PC</th><th>自由PC</th><th>スマホ</th></tr></thead>
+<tbody>
+<tr><td>USB / HDMI 等</td><td>なし</td><td>あり</td><td>—</td></tr>
+<tr><td>ディスプレイ</td><td>あり</td><td>あり（モニタ）</td><td>あり</td></tr>
+<tr><td>カメラ</td><td>あり</td><td><strong>なし</strong></td><td>あり</td></tr>
+<tr><td>Wi-Fi / Bluetooth</td><td>なし</td><td>なし</td><td>あり</td></tr>
+<tr><td>インターネット / LAN</td><td>なし</td><td>あり（有線）</td><td>あり（Wi-Fi）</td></tr>
+<tr><td>ブラウザ</td><td>（使わない）</td><td>あり</td><td>あり</td></tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>効いてくる制約：自由PCにカメラが無い。</strong> だから光学で自由PCへ“入れる”ことはできない。
+持ち出しデータは一度スマホ（カメラ持ち）に入り、そこから P2P で自由PCへ渡す。この非対称が §4 と §11 を決める。</p>
+</blockquote>
+<p>その他：信頼ライブラリ（opencv・pyzbar・qrcode・numpy、JS側は jsQR / qrcode-generator）は、隔離PCでは
+隔離前に投入済み。LT（噴水符号）は自前実装で JS/Python 両方に持つ（§7）。</p>
+<hr />
+
+<h2 id="4">4. 全体アーキテクチャ</h2>
+<p>端点は「ブラウザ（静的Webアプリ）」と「Python光学クライアント」の2種。運び方は光学とP2Pの2系統。</p>
+<pre><code>                       ┌─ 光学QR(半二重) ─┐
+ 隔離PC (Python)  ◀────▶│ ディスプレイ/カメラ │◀────▶ スマホ (Webアプリ)
+ optical client         └──────────────────┘            │  ▲
+                                                         │P2P (WebRTC / LAN)
+ 自由PC (Webアプリ, カメラ無し)  ◀───────────────────────┘  ▼
+</code></pre>
+<ul>
+<li><strong>普通の2端末（ネット有）</strong>：光学は不要。<strong>P2P だけ</strong>でLAN直送。</li>
+<li><strong>投下（外 → 隔離）</strong>：自由PCのモニタにWebアプリでQR表示 → 隔離PCのカメラ（Python）が読む。スマホ不要。</li>
+<li><strong>持ち出し（隔離 → 外, 本命）</strong>：隔離PC（Python）が画面QR表示 → スマホ（Webアプリ）のカメラが読む →
+その成果物を <strong>P2P で自由PCへ</strong>。自由PCはカメラが無いので、ここは P2P が担う。</li>
+</ul>
+<p>光学は<strong>半二重</strong>（画面QRとカメラを向きで切替）。相手が光学の時だけ、両端は同じ LT/フレーム仕様で話す（§7）。</p>
+<hr />
+
+<h2 id="5">5. リポジトリ構成</h2>
+<p>モノレポ。TS フロントと Python クライアントをサブプロジェクトに分け、ルートに両マニフェストを置く。
+ツールは proto（<code>.prototools</code>）で node・uv を固定。</p>
+<pre><code>photon-relay/
+├─ package.json / pyproject.toml / .prototools   # npm workspace / uv workspace / proto
+├─ frontend/                             # TS＋Vite 静的Webアプリ（端点）
+│  ├─ src/codec/   frame.ts / fountain.ts / b64.ts   # photonrelay と同一仕様
+│  ├─ src/app.ts, index.html             # 光学up/down + P2P
+│  ├─ tests/       Vitest（単体＋parity）
+│  └─ e2e/         Playwright（fakeカメラで光学ループバック）
+├─ client/                               # Python 光学クライアント＋共有コーデック
+│  ├─ photonrelay/   frame / fountain / qrio / session / optical
+│  ├─ client.py（uv 入口）, iso/（stage-0 / stage-1）, boot/（投下用送信ページ）
+│  ├─ tests/   pytest, cosmic-ray.toml   # 単体・ゴールデン・ミューテーション
+│  └─ tool/    build_bundle.py / gen_vectors.py
+├─ fixtures/   vectors.json              # parity・ゴールデン用（gen_vectors が生成）
+└─ docs/       design.html / bootstrap.md / T1.md
+</code></pre>
+<p>コーデックは TS(frontend/src/codec) と Python(client/photonrelay) に両持ちし、<strong>parity テスト</strong>で
+バイト一致を担保する（§7）。旧 Flask 中継（<code>free/server.py</code>）と旧 relay ページは撤去済み。</p>
+<hr />
+
+<h2 id="6">6. 技術スタック</h2>
+<table>
+<thead><tr><th>層</th><th>言語/実行</th><th>主要ライブラリ</th></tr></thead>
+<tbody>
+<tr><td>静的Webアプリ（端点）</td><td>TypeScript / Vite</td><td>jsqr, qrcode-generator, peerjs（P2P）</td></tr>
+<tr><td>JS コーデック</td><td>TS（BigInt）</td><td>標準のみ（frame＋LT 自前）</td></tr>
+<tr><td>Python 光学クライアント</td><td>Python / <strong>uv</strong></td><td>opencv-python, pyzbar, qrcode, numpy, <code>photonrelay</code></td></tr>
+<tr><td>隔離PC stage-0/1</td><td>Python（投入済み依存）</td><td>opencv, pyzbar, qrcode, numpy</td></tr>
+<tr><td>テスト</td><td>Vitest / Playwright / Stryker（TS）<br>pytest / cosmic-ray（Python）</td><td>— </td></tr>
+<tr><td>ツール管理</td><td>proto</td><td>node / uv を <code>.prototools</code> で固定</td></tr>
+</tbody>
+</table>
+<p>自由PCや普通のPCで光学クライアントを使うときは <code>uv run client.py …</code>。uv が一時環境に依存を入れるので、
+<strong>グローバルの Python を汚さない</strong>。隔離PCはネットが無いので投入済み依存で <code>python relay.py …</code>。</p>
+<hr />
+
+<h2 id="7">7. コーデックの役割分担（重要な設計判断・改訂）</h2>
+<blockquote>
+<p>旧版は「LT は Python 一本、JS は中継」だった。本改訂で<strong>ブラウザが端点になった</strong>ため、
+<strong>LT とフレームを JS/Python 両方に実装し、バイト一致させる</strong>。</p>
+</blockquote>
+<ul>
+<li><strong>web↔web / P2P</strong>：両方 JS なので一致問題は起きない。</li>
+<li><strong>web↔隔離(Python)</strong>：光学でここだけ両言語が同じ仕様を話す。<strong>決定論で一致を担保</strong>する：
+<ul>
+<li>PRNG は <strong>splitmix64</strong>（JSは BigInt で 64bit を厳密再現）。</li>
+<li>次数サンプリングは <strong>2^32 スケールの整数CDF</strong>（浮動小数比較を避け、エンジン差に強くする）。</li>
+<li>CRC32・base64・フレーム並びも共通仕様。</li>
+</ul></li>
+<li><strong>検証</strong>：Python が出したテストベクタ（symbol/frame）を JS が再現し、<strong>完全バイト一致</strong>を自動テスト（<code>tests/parity.mjs</code>）。</li>
+</ul>
+<hr />
+
+<h2 id="8">8. ブートストラップ（stage-0 → stage-1）</h2>
+<p>隔離PCはファイル搬入手段がカメラとキーボードしか無い（鶏と卵）。ゼロから起動できる唯一の経路は手打ち。</p>
+<ul>
+<li><strong>stage-0</strong>（手打ち・約22行・全ASCII）：simple ループQR（<code>index|total|payload</code>）をカメラで集め、
+そのまま <strong>base64 decode → unzip（photonrelay＋relay.py 展開）→ sha256 表示</strong>まで1本で行う。手で打つのはこれだけ。</li>
+<li><strong>投下</strong>：自由PCが <code>tool/build_bundle.py</code> で <code>dist/s1.zip</code> を作り、PoC送信ページ（simpleループ）で光学表示。</li>
+<li><strong>検証</strong>：stage-0 が出す sha256 を <code>build_bundle.py</code> の値と目視照合。<strong>一致するまで stage-1 を起動しない</strong>（未検証コードを実行しない安全弁）。</li>
+<li><strong>以降</strong>：<code>python relay.py receive/send</code> で LT＋光学が有効。手打ちは二度と不要。詳細は <code>docs/bootstrap.md</code>。</li>
+</ul>
+<hr />
+
+<h2 id="9">9. フレーム／パケット仕様</h2>
+<p>光学の1フレーム＝1つのQRに、1つの symbol（パケット）を載せる。QRの中身は <code>base64(パケット)</code> のASCII文字列
+（生バイト格納はライブラリ都合で不安定なため）。パケットは固定長ヘッダ＋ペイロード＋crc32、ネットワークバイトオーダ。</p>
+<table>
+<thead><tr><th>フィールド</th><th>バイト</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>magic/version</td><td>1</td><td>0x01</td></tr>
+<tr><td>type</td><td>1</td><td>0=DATA(LT), 1=CTRL</td></tr>
+<tr><td>session_id</td><td>2</td><td>セッション識別</td></tr>
+<tr><td>seed</td><td>4</td><td>LT symbol の生成シード</td></tr>
+<tr><td>K</td><td>2</td><td>source block 総数</td></tr>
+<tr><td>total_len</td><td>4</td><td>元データのバイト長</td></tr>
+<tr><td>payload</td><td>可変</td><td>XOR済み symbol（block サイズ分）</td></tr>
+<tr><td>crc32</td><td>4</td><td>ヘッダ＋ペイロードの端点チェック（QRのECCとは別）</td></tr>
+</tbody>
+</table>
+<p>block サイズ B は既定 256。小さくするとQRが疎になり読み取りが安定する（送信側で可変）。JS/Python 同一実装
+（<code>photonrelay/frame.py</code> ↔ <code>web/codec/frame.js</code>）。</p>
+<hr />
+
+<h2 id="10">10. LT符号（噴水符号）仕様</h2>
+<p>レートレスなので「任意の K(1+ε) symbol が揃えば復元」。自前実装で JS/Python 両方に持つ（<code>fountain.py</code> ↔ <code>fountain.js</code>）。</p>
+<ul>
+<li><strong>次数分布</strong>：Robust Soliton（既定 c=0.1, δ=0.5）。累積分布は <strong>2^32 スケールの整数</strong>にして、32bit の一様値と整数比較で次数を引く。</li>
+<li><strong>PRNG</strong>：splitmix64 で決定的。各 symbol は seed から「XOR する block 集合」を再現。</li>
+<li><strong>復号</strong>：belief propagation（peeling）。次数1から確定を伝播。</li>
+<li><strong>オーバーヘッド</strong>：K に対し +数%〜十数% の symbol で高確率復元。送信側は方向切替まで symbol を出し続ける。</li>
+</ul>
+<hr />
+
+<h2 id="11">11. 転送路とシグナリング（改訂）</h2>
+<h3>光学（QR）</h3>
+<p>QRの中身は <code>base64(frame)</code>。送信は LT symbol を次々QR表示、受信はカメラ→jsQR/pyzbar→復号→LT。
+相手はWebアプリの光学up/down、または隔離PCの Python。半二重。</p>
+<h3>P2P（WebRTC DataChannel）</h3>
+<p>接続後はファイル本体を端末間で直接・暗号化(DTLS)で転送。ブローカーを通るのはシグナリングのメタだけ。
+接続確立（SDP/ICE 交換）の手段は<strong>プラガブル</strong>：</p>
+<table>
+<thead><tr><th>シグナリング</th><th>用途</th><th>性質</th></tr></thead>
+<tbody>
+<tr><td><strong>無料ブローカー（PeerJS 等）</strong></td><td>カメラ無しの自由PCを<strong>ブラウザのまま</strong>取り込む（持ち出しの最後の1歩）</td><td>静的ホスト維持・要ネット・クラウド依存（データ本体は通らない）</td></tr>
+<tr><td><strong>QR経由</strong></td><td>カメラ持ち同士（スマホ↔Webカメラ付きPC）</td><td>完全ローカル・オフライン可。<strong>両端にカメラが要る</strong></td></tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>なぜ自由PCは QR シグナリング不可か</strong>：QRで answer を渡すにはスキャンが要るが、自由PCにカメラが無い。
+よって自由PCの取り込みは<strong>ブローカー経由のWebRTC</strong>（answer をネットで受ける）で行う。ホスティングは静的のまま。</p>
+</blockquote>
+<h3>QR シグナリングの仕組み</h3>
+<p>カメラ持ち同士では、WebRTC の offer/answer（SDP）を<strong>光学で交換</strong>する（既存の光学コーデックを再利用）。
+A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表示 → A が読み取る、の2往復で接続確立。SDP は数KBなので
+1枚に収まらなければ光学の LT ループでそのまま運ぶ。ICE は LAN のホスト候補のみに絞れば（STUN/TURN 不要）SDP も小さい。
+接続後はファイル本体を DataChannel で直接流す。ブローカー不要・完全ローカル。</p>
+<hr />
+
+<h2 id="12">12. 適応表示・キャリブレーション</h2>
+<p>半二重なので実時間の双方向フィードバックは流せない。<strong>密度は一度決めて転送中は固定</strong>、位置・ピントは
+受信側の<strong>メーター</strong>（復号率・QR位置・鮮鋭度）を人が見て合わせる。</p>
+<ul>
+<li>送信側はテストパターンを低→高密度でラダー表示。受信側が安定して通る最高密度を選定（<code>qrio.DENSITY_LADDER</code>）。</li>
+<li>オートフォーカス（getUserMedia / opencv）。ボケたら密度（block/QRバージョン）を下げて通す。</li>
+<li>解像度に余裕があれば ROI 切り出し。固定ジグを一度作ればゼロ調整。</li>
+</ul>
+<hr />
+
+<h2 id="13">13. 技術的な落とし穴</h2>
+<ul>
+<li><strong>getUserMedia はセキュアコンテキスト必須</strong>（最重要）。https:// か localhost。自己署名なら警告を「続行」、または chrome flag。</li>
+<li><strong>カメラが他プロセスに使用中</strong>。ブラウザのカメラ利用タブを閉じてから Python クライアントを走らせる（<code>can't grab frame</code> の主因）。</li>
+<li><strong>カメラ解像度</strong>。低解像度だと密なQRを落とす。block/QRバージョンを下げる。</li>
+<li><strong>クロスエンジンの浮動小数</strong>。LT次数分布の float 差を避けるため整数CDFにした（§7, §10）。parity はテストで担保。</li>
+<li><strong>自由PCにカメラが無い</strong>。光学で自由PCへは入れられない。持ち出しは P2P で着地（§4, §11）。</li>
+</ul>
+<hr />
+
+<h2 id="14">14. 開発フェーズと受け入れ基準</h2>
+<ol>
+<li><strong>P0 コーデック parity</strong>：JS↔Python が symbol/frame でバイト一致、相互復号で byte一致。<em>（達成）</em></li>
+<li><strong>P1 光学自己検証</strong>：ブラウザで encode→QR→jsQR→decode が byte一致（カメラ無し）。<em>（達成）</em></li>
+<li><strong>P2 光学実機</strong>：Webアプリ⇄Python で 1KB を実カメラ越しに byte一致（上り・下り）。</li>
+<li><strong>P3 ブートストラップ</strong>：stage-0 手打ち → stage-1 投下 → sha一致 → 起動。</li>
+<li><strong>P4 P2P</strong>：2端末で WebRTC 接続（PeerJS / QR）→ ファイル byte一致。</li>
+<li><strong>P5 hero 往復</strong>：30KB投下→実行→10KB持ち出し（光学＋P2P）を byte一致で。</li>
+</ol>
+<p><strong>記録する値</strong>：各方向の実効KB/s、確定した密度、手打ち行数、往復総時間。</p>
+<hr />
+
+<h2 id="15">15. テスト計画</h2>
+<ul>
+<li><strong>単体（Python, pytest）</strong>：frame / fountain / qrio / T0ソフトloopback / 光学統合（画像）。</li>
+<li><strong>単体（TS, Vitest）</strong>：codec の振る舞い（デコーダ・K=1・境界）。</li>
+<li><strong>parity / ゴールデン</strong>：<code>gen_vectors.py</code> → <code>fixtures/vectors.json</code>（固定）。TS(Vitest) と Python(pytest)
+が同じ固定ベクタに対し symbol/frame のバイト一致・全フィールド・相互復号を検証（複数Kを含む）。</li>
+<li><strong>E2E（Playwright）</strong>：送信QRを <code>captureStream</code> で仮想カメラに流し、受信で復元する光学ループバック。実機不要・決定的。</li>
+<li><strong>ミューテーション</strong>：Stryker（TS codec）・cosmic-ray（Python codec）。<strong>公開APIの振る舞いだけを見るゴールデンテスト</strong>で
+内部に密結合させず変異を殺す。残 survivor の多くは等価変異（crc と magic/長さの冗長、整数CDFの摂動耐性）。
+数字を100%へ追わず <strong>退行ガード</strong>として使う（Stryker <code>thresholds.break</code>）。</li>
+<li><strong>実機</strong>：光学（P2）・P2P 実転送（P4）は2端末/カメラが要る＝人の検証。</li>
+</ul>
+<hr />
+
+<h2 id="16">16. 検証状況と未決</h2>
+<p><strong>検証済み（自動）</strong>：P0 コーデック parity（TS↔Python バイト一致）、P1 光学ループバック（Vitest 自己検証＋Playwright 仮想カメラ E2E）、
+Webアプリのビルド・型・光学送信描画、uv クライアントの隔離環境実行、pytest／Vitest 一式、ミューテーション（Stryker／cosmic-ray）。</p>
+<p><strong>人の検証待ち</strong>：P2 光学実機、P4 P2P 実転送（2端末）。</p>
+<p><strong>未決</strong>：QR経由のP2Pシグナリング実装、密度ラダーの実測チューニング、LTパラメータ（c, δ, B）の実測、hero シナリオの確定。</p>
+</main>
+</body>
+</html>

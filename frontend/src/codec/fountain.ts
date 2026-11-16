@@ -1,0 +1,283 @@
+// PhotonRelay LT符号（設計書 §10）の TS 実装。photonrelay/fountain.py と同一仕様。
+// PRNG(splitmix64) は BigInt で 64bit を厳密再現し、次数サンプリングは 2^32 スケールの
+// 整数CDFで行う。これで Python と「同じ seed・同じデータ → 同じ symbol バイト列」になる。
+
+const MASK64 = (1n << 64n) - 1n;
+const U32 = 2 ** 32;
+
+export const DEFAULT_BLOCK_SIZE = 256;
+export const DEFAULT_C = 0.1;
+export const DEFAULT_DELTA = 0.5;
+
+// =============================================================================
+// MARK: 決定的 PRNG（splitmix64）
+
+class Rng
+{
+  private state: bigint;
+
+  constructor(seed: number)
+  {
+    this.state = BigInt(seed) & MASK64;
+  }
+
+  nextU64(): bigint
+  {
+    this.state = (this.state + 0x9e3779b97f4a7c15n) & MASK64;
+    let z = this.state;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  }
+
+  nextBelow(n: number): number
+  {
+    return Number(this.nextU64() % BigInt(n));
+  }
+}
+
+// =============================================================================
+// MARK: Robust Soliton 分布 / 選択
+
+function buildCdf(k: number, c: number, delta: number): number[]
+{
+  if(k === 1)
+  {
+    return [0, U32];
+  }
+  const rho = new Array<number>(k + 1).fill(0);
+  rho[1] = 1.0 / k;
+  for(let i = 2; i <= k; i++)
+  {
+    rho[i] = 1.0 / (i * (i - 1));
+  }
+  const tau = new Array<number>(k + 1).fill(0);
+  const r = c * Math.log(k / delta) * Math.sqrt(k);
+  const pivot = r > 0 ? Math.min(k, Math.floor(k / r)) : 0;
+  for(let i = 1; i < pivot; i++)
+  {
+    tau[i] = r / (i * k);
+  }
+  if(pivot >= 1 && pivot <= k)
+  {
+    tau[pivot] = (r * Math.log(r / delta)) / k;
+  }
+  let total = 0;
+  for(let i = 0; i <= k; i++)
+  {
+    total += rho[i] + tau[i];
+  }
+  const cdf = new Array<number>(k + 1).fill(0);
+  let acc = 0.0;
+  for(let i = 1; i <= k; i++)
+  {
+    acc += (rho[i] + tau[i]) / total;
+    cdf[i] = Math.floor(acc * U32);
+  }
+  cdf[k] = U32;
+  return cdf;
+}
+
+function sampleDegree(cdf: number[], u32: number, k: number): number
+{
+  for(let d = 1; d <= k; d++)
+  {
+    if(u32 < cdf[d])
+    {
+      return d;
+    }
+  }
+  return k;
+}
+
+function pickIndices(rng: Rng, degree: number, k: number): number[]
+{
+  if(degree >= k)
+  {
+    const all: number[] = [];
+    for(let i = 0; i < k; i++)
+    {
+      all.push(i);
+    }
+    return all;
+  }
+  const chosen = new Set<number>();
+  while(chosen.size < degree)
+  {
+    chosen.add(rng.nextBelow(k));
+  }
+  return [...chosen].sort((a, b) => a - b);
+}
+
+function selection(seed: number, k: number, cdf: number[]): number[]
+{
+  const rng = new Rng(seed);
+  const u32 = Number(rng.nextU64() >> 32n);
+  const degree = sampleDegree(cdf, u32, k);
+  return pickIndices(rng, degree, k);
+}
+
+function xorInto(out: Uint8Array, block: Uint8Array): Uint8Array
+{
+  for(let i = 0; i < out.length; i++)
+  {
+    out[i] ^= block[i];
+  }
+  return out;
+}
+
+// =============================================================================
+// MARK: エンコーダ
+
+export class Encoder
+{
+  readonly totalLen: number;
+  readonly blockSize: number;
+  readonly k: number;
+  private readonly blocks: Uint8Array[];
+  private readonly cdf: number[];
+
+  constructor(data: Uint8Array, blockSize = DEFAULT_BLOCK_SIZE, c = DEFAULT_C, delta = DEFAULT_DELTA)
+  {
+    this.totalLen = data.length;
+    this.blockSize = blockSize;
+    this.k = Math.max(1, Math.ceil(this.totalLen / blockSize));
+    this.blocks = this.split(data);
+    this.cdf = buildCdf(this.k, c, delta);
+  }
+
+  symbol(seed: number): Uint8Array
+  {
+    const out = new Uint8Array(this.blockSize);
+    for(const i of selection(seed, this.k, this.cdf))
+    {
+      xorInto(out, this.blocks[i]);
+    }
+    return out;
+  }
+
+  private split(data: Uint8Array): Uint8Array[]
+  {
+    const blocks: Uint8Array[] = [];
+    for(let i = 0; i < this.k; i++)
+    {
+      const chunk = new Uint8Array(this.blockSize);
+      chunk.set(data.subarray(i * this.blockSize, Math.min((i + 1) * this.blockSize, data.length)));
+      blocks.push(chunk);
+    }
+    return blocks;
+  }
+}
+
+// =============================================================================
+// MARK: デコーダ
+
+type Symbol = [Set<number>, Uint8Array];
+
+export class Decoder
+{
+  readonly k: number;
+  readonly totalLen: number;
+  private readonly cdf: number[];
+  private readonly decoded: (Uint8Array | null)[];
+  private count: number;
+  private readonly symbols: Symbol[];
+
+  constructor(k: number, totalLen: number, c = DEFAULT_C, delta = DEFAULT_DELTA)
+  {
+    this.k = k;
+    this.totalLen = totalLen;
+    this.cdf = buildCdf(k, c, delta);
+    this.decoded = new Array<Uint8Array | null>(k).fill(null);
+    this.count = 0;
+    this.symbols = [];
+  }
+
+  addSymbol(seed: number, payload: Uint8Array): boolean
+  {
+    const unknown = new Set<number>();
+    let buf = payload;
+    for(const i of selection(seed, this.k, this.cdf))
+    {
+      const known = this.decoded[i];
+      if(known !== null)
+      {
+        buf = xorInto(buf.slice(), known);
+      }
+      else
+      {
+        unknown.add(i);
+      }
+    }
+    this.symbols.push([unknown, buf]);
+    this.reduce();
+    return this.isDone();
+  }
+
+  isDone(): boolean
+  {
+    return this.count === this.k;
+  }
+
+  progress(): number
+  {
+    return this.count / this.k;
+  }
+
+  result(): Uint8Array
+  {
+    if(!this.isDone())
+    {
+      throw new Error("まだ復元できていない");
+    }
+    const first = this.decoded[0];
+    const bs = first !== null ? first.length : 0;
+    const out = new Uint8Array(this.k * bs);
+    for(let i = 0; i < this.k; i++)
+    {
+      out.set(this.decoded[i] as Uint8Array, i * bs);
+    }
+    return out.slice(0, this.totalLen);
+  }
+
+  private reduce(): void
+  {
+    let progress = true;
+    while(progress)
+    {
+      progress = false;
+      for(const sym of this.symbols)
+      {
+        const unknown = sym[0];
+        if(unknown.size !== 1)
+        {
+          continue;
+        }
+        const i = unknown.values().next().value as number;
+        unknown.clear();
+        if(this.decoded[i] !== null)
+        {
+          continue;
+        }
+        this.decoded[i] = sym[1];
+        this.count++;
+        this.apply(i);
+        progress = true;
+      }
+    }
+  }
+
+  private apply(i: number): void
+  {
+    const block = this.decoded[i] as Uint8Array;
+    for(const sym of this.symbols)
+    {
+      const unknown = sym[0];
+      if(unknown.has(i))
+      {
+        sym[1] = xorInto(sym[1].slice(), block);
+        unknown.delete(i);
+      }
+    }
+  }
+}

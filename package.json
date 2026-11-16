@@ -1,0 +1,19 @@
+{
+  "name": "photon-relay",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "mock"
+  ],
+  "scripts": {
+    "dev": "npm --workspace frontend run dev",
+    "build": "npm --workspace frontend run build",
+    "test": "npm --workspace frontend run test",
+    "e2e": "npm --workspace frontend run e2e",
+    "mutation": "npm --workspace frontend run mutation",
+    "gen:vectors": "python client/tool/gen_vectors.py",
+    "mock": "npm --workspace mock run dev",
+    "mock:shots": "npm --workspace mock run shots"
+  }
+}
