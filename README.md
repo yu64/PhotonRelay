@@ -11,26 +11,27 @@
 ```
 photon-relay/
 ├─ package.json / pyproject.toml   ルート（npm workspace / uv workspace）
-├─ frontend/   TS＋Vite 静的Webアプリ（光学アップ/ダウン＋P2P）
-│  ├─ src/codec/   frame / fountain(LT) / b64（Python と同一仕様）
-│  ├─ src/app.ts, index.html
-│  ├─ tests/   Vitest（単体＋parity）
-│  └─ e2e/     Playwright（fakeカメラで光学ループバック）
+├─ photon/     2次元コードで運ぶ部品（"photon" は下の3つをまとめたもの）
+│  ├─ photon-core/    形式の型・封筒・データ形式・LT・封書（Python と同一仕様）, tests/
+│  ├─ photon-react/   useSender / useReader / on
+│  └─ photon-qr/      QrCodeFormat
+├─ frontend/   Webアプリ（mock/ をもとに作り直し中。まだ空）
+├─ mock/       画面のモック（React＋Vite。全画面のスクリーンショットを撮る）
 ├─ client/     Python 光学クライアント＋共有コーデック
 │  ├─ photonrelay/   frame / fountain / qrio / session / optical
 │  ├─ client.py（uv 入口）, iso/（stage-0 / stage-1）
 │  └─ tests/   pytest
 ├─ fixtures/   parity 用ベクタ（gen_vectors.py が生成）
-└─ docs/       design.html, bootstrap.md, T1.md
+└─ docs/       design.html, bootstrap.md
 ```
 
 ## 使い方
 
-静的Webアプリ（スマホ・PCのブラウザ。カメラ利用は https:// か localhost が必要）:
+Webアプリは作り直し中。画面のモックは次で開ける（http://localhost:5180）:
 
 ```
 npm install
-npm run dev
+npm run mock
 ```
 
 光学クライアント（uv で環境を汚さず実行。隔離PCは投入済み依存で `python relay.py …`）:
@@ -42,14 +43,13 @@ uv run client/client.py send --in file.bin --block 96
 
 ## 開発・テスト
 
-フロントエンド（TypeScript）:
+photon（TypeScript）:
 
 ```
-npm --workspace frontend run typecheck
-npm --workspace frontend run test        # Vitest（単体＋parity）
-npm --workspace frontend run build       # 静的ビルド（dist/）
-npm --workspace frontend run e2e         # Playwright（要: npx playwright install chromium）
-npm --workspace frontend run mutation    # Stryker（コーデックのミューテーション）
+npm run typecheck    # photon の全パッケージ
+npm run lint         # ESLint（package.json に無い import・相対パスの import を禁止）
+npm test             # Vitest（photon-core の単体＋parity）
+npm run mutation     # Stryker（LT・封書・Base64 のミューテーション）
 ```
 
 parity（TS↔Python のバイト一致）は、先に Python でベクタを生成する:

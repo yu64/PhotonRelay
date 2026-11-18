@@ -107,7 +107,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <p><strong>効いてくる制約：自由PCにカメラが無い。</strong> だから光学で自由PCへ“入れる”ことはできない。
 持ち出しデータは一度スマホ（カメラ持ち）に入り、そこから P2P で自由PCへ渡す。この非対称が §4 と §11 を決める。</p>
 </blockquote>
-<p>その他：信頼ライブラリ（opencv・pyzbar・qrcode・numpy、JS側は jsQR / qrcode-generator）は、隔離PCでは
+<p>その他：信頼ライブラリ（opencv・pyzbar・qrcode・numpy、JS側は zxing-wasm / qrcode-generator）は、隔離PCでは
 隔離前に投入済み。LT（噴水符号）は自前実装で JS/Python 両方に持つ（§7）。</p>
 <hr />
 
@@ -133,20 +133,22 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 ツールは proto（<code>.prototools</code>）で node・uv を固定。</p>
 <pre><code>photon-relay/
 ├─ package.json / pyproject.toml / .prototools   # npm workspace / uv workspace / proto
-├─ frontend/                             # TS＋Vite 静的Webアプリ（端点）
-│  ├─ src/codec/   frame.ts / fountain.ts / b64.ts   # photonrelay と同一仕様
-│  ├─ src/app.ts, index.html             # 光学up/down + P2P
-│  ├─ tests/       Vitest（単体＋parity）
-│  └─ e2e/         Playwright（fakeカメラで光学ループバック）
+├─ eslint.config.mjs                     # photon の import の決まり（§7）
+├─ photon/                               # 2次元コードで運ぶ部品（パッケージ "photon"＝下の3つをまとめたもの）
+│  ├─ photon-core/   形式の型、封筒（Frame / Url）、データ形式（Text / File）、LT・封書・Base64、tests/
+│  ├─ photon-react/  useSender / useReader / on
+│  └─ photon-qr/     QrCodeFormat（qrcode-generator / zxing-wasm）
+├─ frontend/                             # Webアプリ（mock/ をもとに作り直し中。まだ空）
+├─ mock/                                 # 画面のモック（React＋Vite）
 ├─ client/                               # Python 光学クライアント＋共有コーデック
 │  ├─ photonrelay/   frame / fountain / qrio / session / optical
 │  ├─ client.py（uv 入口）, iso/（stage-0 / stage-1）, boot/（投下用送信ページ）
 │  ├─ tests/   pytest, cosmic-ray.toml   # 単体・ゴールデン・ミューテーション
 │  └─ tool/    build_bundle.py / gen_vectors.py
 ├─ fixtures/   vectors.json              # parity・ゴールデン用（gen_vectors が生成）
-└─ docs/       design.html / bootstrap.md / T1.md
+└─ docs/       design.html / bootstrap.md
 </code></pre>
-<p>コーデックは TS(frontend/src/codec) と Python(client/photonrelay) に両持ちし、<strong>parity テスト</strong>で
+<p>コーデックは TS(photon/photon-core) と Python(client/photonrelay) に両持ちし、<strong>parity テスト</strong>で
 バイト一致を担保する（§7）。旧 Flask 中継（<code>free/server.py</code>）と旧 relay ページは撤去済み。</p>
 <hr />
 
@@ -154,11 +156,11 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <table>
 <thead><tr><th>層</th><th>言語/実行</th><th>主要ライブラリ</th></tr></thead>
 <tbody>
-<tr><td>静的Webアプリ（端点）</td><td>TypeScript / Vite</td><td>jsqr, qrcode-generator, peerjs（P2P）</td></tr>
-<tr><td>JS コーデック</td><td>TS（BigInt）</td><td>標準のみ（frame＋LT 自前）</td></tr>
+<tr><td>静的Webアプリ（端点）</td><td>TypeScript / Vite / React / TanStack Router</td><td>photon, peerjs（P2P）</td></tr>
+<tr><td>photon</td><td>TS（BigInt）</td><td>photon-core は標準のみ（封書＋LT 自前）、photon-react は React、photon-qr は qrcode-generator / zxing-wasm</td></tr>
 <tr><td>Python 光学クライアント</td><td>Python / <strong>uv</strong></td><td>opencv-python, pyzbar, qrcode, numpy, <code>photonrelay</code></td></tr>
 <tr><td>隔離PC stage-0/1</td><td>Python（投入済み依存）</td><td>opencv, pyzbar, qrcode, numpy</td></tr>
-<tr><td>テスト</td><td>Vitest / Playwright / Stryker（TS）<br>pytest / cosmic-ray（Python）</td><td>— </td></tr>
+<tr><td>テスト・検査</td><td>Vitest / Stryker / ESLint（TS）<br>pytest / cosmic-ray（Python）</td><td>— </td></tr>
 <tr><td>ツール管理</td><td>proto</td><td>node / uv を <code>.prototools</code> で固定</td></tr>
 </tbody>
 </table>
@@ -177,9 +179,26 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <ul>
 <li>PRNG は <strong>splitmix64</strong>（JSは BigInt で 64bit を厳密再現）。</li>
 <li>次数サンプリングは <strong>2^32 スケールの整数CDF</strong>（浮動小数比較を避け、エンジン差に強くする）。</li>
-<li>CRC32・base64・フレーム並びも共通仕様。</li>
+<li>CRC32・封書の並びも共通仕様。</li>
 </ul></li>
-<li><strong>検証</strong>：Python が出したテストベクタ（symbol/frame）を JS が再現し、<strong>完全バイト一致</strong>を自動テスト（<code>tests/parity.mjs</code>）。</li>
+<li><strong>検証</strong>：Python が出したテストベクタ（symbol/frame）を JS が再現し、<strong>完全バイト一致</strong>を自動テスト（<code>photon/photon-core/tests/parity.test.ts</code>）。</li>
+</ul>
+<h3>photon の部品の分け方</h3>
+<p>2次元コードで運ぶ部分は、画面から切り離した部品にする。読み書きの手順を3つの形式に分け、どれも差し替えられる。</p>
+<table>
+<thead><tr><th>形式</th><th>役目</th><th>用意しているもの</th></tr></thead>
+<tbody>
+<tr><td><code>DataFormat</code></td><td>値 ⇄ 本体のバイト列。中身の種類 <code>type</code>（文字列）と、入れる封筒を持つ</td><td><code>DataFormat.TEXT</code> / <code>DataFormat.FILE</code>（FRAME に入れる）。<code>new TextDataFormat(type, envelope)</code> で種類と封筒を選べる</td></tr>
+<tr><td><code>EnvelopeFormat</code></td><td>本体を2次元コード1枚ずつの中身に分け（<code>split</code>）、ばらばらに届いたものを集めて戻す（<code>createMerger</code>）。中身の種類も封筒に書く</td><td><code>EnvelopeFormat.FRAME</code>（LT＋封書）、<code>new UrlEnvelopeFormat(baseUrl)</code>（<code>&lt;baseUrl&gt;#&lt;type&gt;/&lt;本体&gt;</code>。外のカメラで読んでもアプリが開く）</td></tr>
+<tr><td><code>CodeFormat</code></td><td>バイト列 ⇄ 2次元コードの絵（SVG）</td><td><code>QrCodeFormat</code>（photon-qr）</td></tr>
+</tbody>
+</table>
+<ul>
+<li>読み取った中身は、全部の封筒の merger（封筒ごとに1つ。読み取り1回分の状態を持つ）に渡す。merger は自分の目印で判断し、自分のものでなければ skip する。揃ったら、封筒に書かれた種類が合う <code>on(format, handle)</code> に渡す。</li>
+<li>中身の種類は、誰が形式を足してもぶつからないよう文字列にする。FRAME は名前の crc32（4バイト）を封書ごとに書く（予定）。</li>
+<li>カメラと P2P は hook に入れない。カメラの映像は画面が用意して <code>useReader</code> に渡し、P2P は別にする。</li>
+<li>依存は photon-react / photon-qr → photon-core の一方向。各パッケージは自分の package.json に書いたものだけを import する（ESLint で検査。相対パスの import も禁止）。</li>
+<li><strong>未決</strong>：封書のヘッダーに種類を入れると、Python 版とはバイトが合わなくなる。Web 側は2次元コードをバイト列のまま読むが、Python 版は base64 の文字列で運んでいる。隔離PCとつなぐ前に、Python 版をどう合わせるかを決める。</li>
 </ul>
 <hr />
 
@@ -194,9 +213,10 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 </ul>
 <hr />
 
-<h2 id="9">9. フレーム／パケット仕様</h2>
-<p>光学の1フレーム＝1つのQRに、1つの symbol（パケット）を載せる。QRの中身は <code>base64(パケット)</code> のASCII文字列
-（生バイト格納はライブラリ都合で不安定なため）。パケットは固定長ヘッダ＋ペイロード＋crc32、ネットワークバイトオーダ。</p>
+<h2 id="9">9. 封書（Letter）仕様</h2>
+<p>FRAME の封筒では、1つの2次元コードに1通の封書（1つの LT symbol）を載せる。封書は固定長ヘッダ＋ペイロード＋crc32、ネットワークバイトオーダ。
+下の表は今の並び（Python 版と同じ）。<code>type</code>（DATA/CTRL）は、中身の種類（4バイト）に置き換える予定（§7）。
+Python 版は QR に <code>base64(封書)</code> の文字列を入れている。Web 側はバイト列のまま読む。</p>
 <table>
 <thead><tr><th>フィールド</th><th>バイト</th><th>内容</th></tr></thead>
 <tbody>
@@ -211,11 +231,11 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 </tbody>
 </table>
 <p>block サイズ B は既定 256。小さくするとQRが疎になり読み取りが安定する（送信側で可変）。JS/Python 同一実装
-（<code>photonrelay/frame.py</code> ↔ <code>web/codec/frame.js</code>）。</p>
+（<code>photonrelay/frame.py</code> ↔ <code>photon-core/envelope/Letter.ts</code>）。</p>
 <hr />
 
 <h2 id="10">10. LT符号（噴水符号）仕様</h2>
-<p>レートレスなので「任意の K(1+ε) symbol が揃えば復元」。自前実装で JS/Python 両方に持つ（<code>fountain.py</code> ↔ <code>fountain.js</code>）。</p>
+<p>レートレスなので「任意の K(1+ε) symbol が揃えば復元」。自前実装で JS/Python 両方に持つ（<code>fountain.py</code> ↔ <code>photon-core/envelope/LubyTransform.ts</code>）。</p>
 <ul>
 <li><strong>次数分布</strong>：Robust Soliton（既定 c=0.1, δ=0.5）。累積分布は <strong>2^32 スケールの整数</strong>にして、32bit の一様値と整数比較で次数を引く。</li>
 <li><strong>PRNG</strong>：splitmix64 で決定的。各 symbol は seed から「XOR する block 集合」を再現。</li>
@@ -226,7 +246,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 
 <h2 id="11">11. 転送路とシグナリング（改訂）</h2>
 <h3>光学（QR）</h3>
-<p>QRの中身は <code>base64(frame)</code>。送信は LT symbol を次々QR表示、受信はカメラ→jsQR/pyzbar→復号→LT。
+<p>送信は封書を次々QR表示、受信はカメラ→zxing-wasm/pyzbar→封書→LT。
 相手はWebアプリの光学up/down、または隔離PCの Python。半二重。</p>
 <h3>P2P（WebRTC DataChannel）</h3>
 <p>接続後はファイル本体を端末間で直接・暗号化(DTLS)で転送。ブローカーを通るのはシグナリングのメタだけ。
@@ -272,7 +292,7 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 <h2 id="14">14. 開発フェーズと受け入れ基準</h2>
 <ol>
 <li><strong>P0 コーデック parity</strong>：JS↔Python が symbol/frame でバイト一致、相互復号で byte一致。<em>（達成）</em></li>
-<li><strong>P1 光学自己検証</strong>：ブラウザで encode→QR→jsQR→decode が byte一致（カメラ無し）。<em>（達成）</em></li>
+<li><strong>P1 光学自己検証</strong>：ブラウザで encode→QR→読み取り→decode が byte一致（カメラ無し）。<em>（旧Webアプリで達成。作り直し後に再確認）</em></li>
 <li><strong>P2 光学実機</strong>：Webアプリ⇄Python で 1KB を実カメラ越しに byte一致（上り・下り）。</li>
 <li><strong>P3 ブートストラップ</strong>：stage-0 手打ち → stage-1 投下 → sha一致 → 起動。</li>
 <li><strong>P4 P2P</strong>：2端末で WebRTC 接続（PeerJS / QR）→ ファイル byte一致。</li>
@@ -284,11 +304,11 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 <h2 id="15">15. テスト計画</h2>
 <ul>
 <li><strong>単体（Python, pytest）</strong>：frame / fountain / qrio / T0ソフトloopback / 光学統合（画像）。</li>
-<li><strong>単体（TS, Vitest）</strong>：codec の振る舞い（デコーダ・K=1・境界）。</li>
+<li><strong>単体（TS, Vitest）</strong>：photon-core の振る舞い（LT のデコーダ・K=1・境界、封書、FileDataFormat）。<code>npm test</code>。</li>
 <li><strong>parity / ゴールデン</strong>：<code>gen_vectors.py</code> → <code>fixtures/vectors.json</code>（固定）。TS(Vitest) と Python(pytest)
 が同じ固定ベクタに対し symbol/frame のバイト一致・全フィールド・相互復号を検証（複数Kを含む）。</li>
-<li><strong>E2E（Playwright）</strong>：送信QRを <code>captureStream</code> で仮想カメラに流し、受信で復元する光学ループバック。実機不要・決定的。</li>
-<li><strong>ミューテーション</strong>：Stryker（TS codec）・cosmic-ray（Python codec）。<strong>公開APIの振る舞いだけを見るゴールデンテスト</strong>で
+<li><strong>E2E（Playwright）</strong>：送信QRを <code>captureStream</code> で仮想カメラに流し、受信で復元する光学ループバック。実機不要・決定的。旧Webアプリと一緒に撤去したので、作り直し後に用意する。</li>
+<li><strong>ミューテーション</strong>：Stryker（photon-core の LT・封書・Base64）・cosmic-ray（Python codec）。<strong>公開APIの振る舞いだけを見るゴールデンテスト</strong>で
 内部に密結合させず変異を殺す。残 survivor の多くは等価変異（crc と magic/長さの冗長、整数CDFの摂動耐性）。
 数字を100%へ追わず <strong>退行ガード</strong>として使う（Stryker <code>thresholds.break</code>）。</li>
 <li><strong>実機</strong>：光学（P2）・P2P 実転送（P4）は2端末/カメラが要る＝人の検証。</li>
@@ -296,10 +316,10 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 <hr />
 
 <h2 id="16">16. 検証状況と未決</h2>
-<p><strong>検証済み（自動）</strong>：P0 コーデック parity（TS↔Python バイト一致）、P1 光学ループバック（Vitest 自己検証＋Playwright 仮想カメラ E2E）、
-Webアプリのビルド・型・光学送信描画、uv クライアントの隔離環境実行、pytest／Vitest 一式、ミューテーション（Stryker／cosmic-ray）。</p>
+<p><strong>検証済み（自動）</strong>：P0 コーデック parity（TS↔Python バイト一致）、uv クライアントの隔離環境実行、pytest／Vitest 一式、ミューテーション（Stryker／cosmic-ray）。
+P1 光学ループバックは旧Webアプリで確認済みだが、Webアプリと photon は作り直し中（photon は骨組みのみ、型チェックと ESLint は通る）。</p>
 <p><strong>人の検証待ち</strong>：P2 光学実機、P4 P2P 実転送（2端末）。</p>
-<p><strong>未決</strong>：QR経由のP2Pシグナリング実装、密度ラダーの実測チューニング、LTパラメータ（c, δ, B）の実測、hero シナリオの確定。</p>
+<p><strong>未決</strong>：Python 版を新しい封書に合わせる方法（§7）、QR経由のP2Pシグナリング実装、密度ラダーの実測チューニング、LTパラメータ（c, δ, B）の実測、hero シナリオの確定。</p>
 </main>
 </body>
 </html>

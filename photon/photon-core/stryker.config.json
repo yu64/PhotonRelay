@@ -1,10 +1,10 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-  "_comment": "コーデック（frame/fountain/b64）だけをミューテーション対象にする。app.ts は UI なので除外。",
+  "_comment": "コーデック（Letter/LubyTransform/Base64）だけをミューテーション対象にする。",
   "packageManager": "npm",
   "testRunner": "vitest",
-  "vitest": { "configFile": "vite.config.ts" },
-  "mutate": ["src/codec/**/*.ts"],
+  "vitest": { "configFile": "vitest.config.ts" },
+  "mutate": ["envelope/LubyTransform.ts", "envelope/Letter.ts", "util/Base64.ts"],
   "reporters": ["progress", "clear-text"],
   "coverageAnalysis": "perTest",
   "concurrency": 2,

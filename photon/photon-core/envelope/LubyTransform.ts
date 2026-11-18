@@ -129,7 +129,7 @@ function xorInto(out: Uint8Array, block: Uint8Array): Uint8Array
 // =============================================================================
 // MARK: エンコーダ
 
-export class Encoder
+export class LtEncoder
 {
   readonly totalLen: number;
   readonly blockSize: number;
@@ -174,7 +174,7 @@ export class Encoder
 
 type Symbol = [Set<number>, Uint8Array];
 
-export class Decoder
+export class LtDecoder
 {
   readonly k: number;
   readonly totalLen: number;

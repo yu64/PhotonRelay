@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { Encoder, Decoder } from "../src/codec/fountain";
-import * as frame from "../src/codec/frame";
-import { bytesToB64, b64ToBytes } from "../src/codec/b64";
+import { LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
+import * as Letter from "photon-core/envelope/Letter";
+import * as Base64 from "photon-core/util/Base64";
 
 // 決定的な擬似乱数（テストを再現可能にし、ミューテーション結果を安定させる）。
 function makeRng(seed: number): () => number
@@ -41,14 +41,14 @@ function eq(a: Uint8Array, b: Uint8Array): boolean
   return true;
 }
 
-describe("fountain", () =>
+describe("LubyTransform", () =>
 {
   it("順不同＋重複＋3割ロスでも byte一致で復元", () =>
   {
     // 準備
     const data = fillBytes(3000, 7);
-    const enc = new Encoder(data, 80);
-    const dec = new Decoder(enc.k, enc.totalLen);
+    const enc = new LtEncoder(data, 80);
+    const dec = new LtDecoder(enc.k, enc.totalLen);
     const rng = makeRng(99);
     const order: number[] = [];
     for(let s = 0; s < enc.k * 4; s++)
@@ -83,7 +83,7 @@ describe("fountain", () =>
   it("K=1 は全 symbol が同一（単一ブロック経路）", () =>
   {
     const data = fillBytes(50, 3);
-    const enc = new Encoder(data, 256);
+    const enc = new LtEncoder(data, 256);
     expect(enc.k).toBe(1);
     const s0 = enc.symbol(0);
     expect(eq(enc.symbol(5), s0)).toBe(true);
@@ -93,8 +93,8 @@ describe("fountain", () =>
   it("未完了は result throw・progress 0、完了で progress 1", () =>
   {
     const data = fillBytes(500, 1);
-    const enc = new Encoder(data, 64);
-    const dec = new Decoder(enc.k, enc.totalLen);
+    const enc = new LtEncoder(data, 64);
+    const dec = new LtDecoder(enc.k, enc.totalLen);
     expect(() => dec.result()).toThrow();
     expect(dec.progress()).toBe(0);
     let s = 0;
@@ -108,20 +108,20 @@ describe("fountain", () =>
   });
 });
 
-describe("frame", () =>
+describe("Letter", () =>
 {
   it("往復で全フィールドを保持する", () =>
   {
     const payload = fillBytes(40, 2);
-    const d = frame.decode(frame.encode({
-      type: frame.PacketType.CTRL,
+    const d = Letter.decode(Letter.encode({
+      type: Letter.LetterType.CTRL,
       session_id: 0xabcd,
       seed: 0x01020304,
       k: 9,
       total_len: 70000,
       payload,
     }));
-    expect(d.type).toBe(frame.PacketType.CTRL);
+    expect(d.type).toBe(Letter.LetterType.CTRL);
     expect(d.session_id).toBe(0xabcd);
     expect(d.seed).toBe(0x01020304);
     expect(d.k).toBe(9);
@@ -131,8 +131,8 @@ describe("frame", () =>
 
   it("crc が壊れたら弾く", () =>
   {
-    const wire = frame.encode({
-      type: frame.PacketType.DATA,
+    const wire = Letter.encode({
+      type: Letter.LetterType.DATA,
       session_id: 1,
       seed: 2,
       k: 3,
@@ -140,25 +140,25 @@ describe("frame", () =>
       payload: new Uint8Array([1, 2, 3]),
     });
     wire[wire.length - 1] ^= 0xff;
-    expect(() => frame.decode(wire)).toThrow();
+    expect(() => Letter.decode(wire)).toThrow();
   });
 
   it("短すぎると弾く", () =>
   {
-    expect(() => frame.decode(new Uint8Array([1, 2, 3]))).toThrow();
+    expect(() => Letter.decode(new Uint8Array([1, 2, 3]))).toThrow();
   });
 });
 
-describe("b64", () =>
+describe("Base64", () =>
 {
   it("往復する", () =>
   {
     const data = fillBytes(300, 5);
-    expect(eq(b64ToBytes(bytesToB64(data)), data)).toBe(true);
+    expect(eq(Base64.decode(Base64.encode(data)), data)).toBe(true);
   });
 
   it("空でも往復する", () =>
   {
-    expect(b64ToBytes(bytesToB64(new Uint8Array(0))).length).toBe(0);
+    expect(Base64.decode(Base64.encode(new Uint8Array(0))).length).toBe(0);
   });
 });

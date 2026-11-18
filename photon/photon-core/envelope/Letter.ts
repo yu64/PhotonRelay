@@ -1,11 +1,11 @@
-// PhotonRelay フレーム（設計書 §9）の TS 実装。photonrelay/frame.py と同一仕様。
+// 封書（設計書 §9）の TS 実装。FRAME の封筒が1枚ずつ使う。photonrelay/frame.py と同一仕様。
 // ヘッダ: magic(B) type(B) session_id(H) seed(I) K(H) total_len(I) + payload + crc32(I)。
 // すべてネットワークバイトオーダ（ビッグエンディアン）。
 
-export const PacketType = { DATA: 0, CTRL: 1 } as const;
-export type PacketType = (typeof PacketType)[keyof typeof PacketType];
+export const LetterType = { DATA: 0, CTRL: 1 } as const;
+export type LetterType = (typeof LetterType)[keyof typeof LetterType];
 
-export interface Packet
+export interface Letter
 {
   readonly type: number;
   readonly session_id: number;
@@ -45,25 +45,25 @@ function crc32(bytes: Uint8Array): number
   return (c ^ 0xffffffff) >>> 0;
 }
 
-// パケットをバイト列へ。
-export function encode(packet: Packet): Uint8Array
+// 封書をバイト列へ。
+export function encode(letter: Letter): Uint8Array
 {
-  const out = new Uint8Array(HEADER_SIZE + packet.payload.length + CRC_SIZE);
+  const out = new Uint8Array(HEADER_SIZE + letter.payload.length + CRC_SIZE);
   const dv = new DataView(out.buffer);
   dv.setUint8(0, MAGIC_VERSION);
-  dv.setUint8(1, packet.type);
-  dv.setUint16(2, packet.session_id, false);
-  dv.setUint32(4, packet.seed >>> 0, false);
-  dv.setUint16(8, packet.k, false);
-  dv.setUint32(10, packet.total_len, false);
-  out.set(packet.payload, HEADER_SIZE);
-  const bodyLen = HEADER_SIZE + packet.payload.length;
+  dv.setUint8(1, letter.type);
+  dv.setUint16(2, letter.session_id, false);
+  dv.setUint32(4, letter.seed >>> 0, false);
+  dv.setUint16(8, letter.k, false);
+  dv.setUint32(10, letter.total_len, false);
+  out.set(letter.payload, HEADER_SIZE);
+  const bodyLen = HEADER_SIZE + letter.payload.length;
   dv.setUint32(bodyLen, crc32(out.subarray(0, bodyLen)), false);
   return out;
 }
 
-// バイト列をパケットへ。長さ・crc・magic を検査する。
-export function decode(data: Uint8Array): Packet
+// バイト列を封書へ。長さ・crc・magic を検査する。
+export function decode(data: Uint8Array): Letter
 {
   if(data.length < HEADER_SIZE + CRC_SIZE)
   {

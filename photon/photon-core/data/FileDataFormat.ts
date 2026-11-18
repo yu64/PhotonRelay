@@ -1,0 +1,45 @@
+import type { DataFormat } from "photon-core/DataFormat";
+import type { EnvelopeFormat } from "photon-core/EnvelopeFormat";
+
+// ファイルの形式で運ぶ中身。
+export interface FileContent
+{
+  readonly name: string;
+  readonly data: Uint8Array;
+}
+
+// ファイル名とデータ。種類と、入れる封筒は作るときに決める。
+// 本体: [nameLen(2B, ビッグエンディアン)][name(UTF-8)][data]。拡張子込みの名前を運び、受信側が元の名前で保存できるようにする。
+export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgress>
+{
+  readonly type: string;
+  readonly envelope: EnvelopeFormat<TProgress>;
+
+  constructor(type: string, envelope: EnvelopeFormat<TProgress>)
+  {
+    this.type = type;
+    this.envelope = envelope;
+  }
+
+  encode(content: FileContent): Uint8Array
+  {
+    const nameBytes = new TextEncoder().encode(content.name);
+    const out = new Uint8Array(2 + nameBytes.length + content.data.length);
+    new DataView(out.buffer).setUint16(0, nameBytes.length, false);
+    out.set(nameBytes, 2);
+    out.set(content.data, 2 + nameBytes.length);
+    return out;
+  }
+
+  decode(body: Uint8Array): FileContent | null
+  {
+    if(body.length < 2)
+    {
+      return { name: "", data: body };
+    }
+    const nameLen = new DataView(body.buffer, body.byteOffset, body.length).getUint16(0, false);
+    const end = Math.min(2 + nameLen, body.length);
+    const name = new TextDecoder().decode(body.subarray(2, end));
+    return { name, data: body.slice(end) };
+  }
+}

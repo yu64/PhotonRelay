@@ -6,12 +6,12 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { Encoder, Decoder } from "../src/codec/fountain";
-import * as frame from "../src/codec/frame";
-import { wrap, unwrap } from "../src/envelope";
+import { LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
+import * as Letter from "photon-core/envelope/Letter";
+import { DataFormat } from "photon-core/DataFormat";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const v = JSON.parse(readFileSync(join(here, "..", "..", "fixtures", "vectors.json"), "utf8"));
+const v = JSON.parse(readFileSync(join(here, "..", "..", "..", "fixtures", "vectors.json"), "utf8"));
 
 function hexToBytes(h: string): Uint8Array
 {
@@ -41,7 +41,7 @@ describe("parity (JS↔Python)", () =>
 
     it(`fountain encode が Python とバイト一致 (K=${c.k})`, () =>
     {
-      const enc = new Encoder(data, c.blockSize);
+      const enc = new LtEncoder(data, c.blockSize);
       expect(enc.k).toBe(c.k);
       expect(enc.totalLen).toBe(c.totalLen);
       for(const row of c.fountain)
@@ -52,7 +52,7 @@ describe("parity (JS↔Python)", () =>
 
     it(`Python生成symbolをTSが復号 (K=${c.k})`, () =>
     {
-      const dec = new Decoder(c.k, c.totalLen);
+      const dec = new LtDecoder(c.k, c.totalLen);
       for(const row of c.fountain)
       {
         dec.addSymbol(row.seed, hexToBytes(row.symbolHex));
@@ -66,11 +66,11 @@ describe("parity (JS↔Python)", () =>
     });
   }
 
-  it("frame が全フィールドでバイト一致", () =>
+  it("Letter が全フィールドでバイト一致", () =>
   {
     for(const f of v.frames)
     {
-      const wire = frame.encode({
+      const wire = Letter.encode({
         type: f.type,
         session_id: f.session_id,
         seed: f.seed,
@@ -79,7 +79,7 @@ describe("parity (JS↔Python)", () =>
         payload: hexToBytes(f.payloadHex),
       });
       expect(bytesToHex(wire)).toBe(f.wireHex);
-      const d = frame.decode(hexToBytes(f.wireHex));
+      const d = Letter.decode(hexToBytes(f.wireHex));
       expect(d.type).toBe(f.type);
       expect(d.session_id).toBe(f.session_id);
       expect(d.seed).toBe(f.seed);
@@ -94,10 +94,10 @@ describe("parity (JS↔Python)", () =>
     for(const e of v.envelopes)
     {
       const data = hexToBytes(e.dataHex);
-      expect(bytesToHex(wrap(e.name, data))).toBe(e.wrappedHex);
-      const got = unwrap(hexToBytes(e.wrappedHex));
-      expect(got.name).toBe(e.name);
-      expect(bytesToHex(got.data)).toBe(e.dataHex);
+      expect(bytesToHex(DataFormat.FILE.encode({ name: e.name, data }))).toBe(e.wrappedHex);
+      const got = DataFormat.FILE.decode(hexToBytes(e.wrappedHex));
+      expect(got?.name).toBe(e.name);
+      expect(bytesToHex(got?.data ?? new Uint8Array(0))).toBe(e.dataHex);
     }
   });
 });
