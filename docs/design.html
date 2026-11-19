@@ -135,7 +135,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 ├─ package.json / pyproject.toml / .prototools   # npm workspace / uv workspace / proto
 ├─ eslint.config.mjs                     # photon の import の決まり（§7）
 ├─ photon/                               # 2次元コードで運ぶ部品（パッケージ "photon"＝下の3つをまとめたもの）
-│  ├─ photon-core/   形式の型、封筒（Frame / Url）、データ形式（Text / File）、LT・封書・Base64、tests/
+│  ├─ photon-core/   形式の型、封筒（Frame / Url）、データ形式（Text / File）、LT・封書・Base64・CRC-32、tests/
 │  ├─ photon-react/  useSender / useReader / on
 │  └─ photon-qr/     QrCodeFormat（qrcode-generator / zxing-wasm）
 ├─ frontend/                             # Webアプリ（mock/ をもとに作り直し中。まだ空）
@@ -189,16 +189,16 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <thead><tr><th>形式</th><th>役目</th><th>用意しているもの</th></tr></thead>
 <tbody>
 <tr><td><code>DataFormat</code></td><td>値 ⇄ 本体のバイト列。中身の種類 <code>type</code>（文字列）と、入れる封筒を持つ</td><td><code>DataFormat.TEXT</code> / <code>DataFormat.FILE</code>（FRAME に入れる）。<code>new TextDataFormat(type, envelope)</code> で種類と封筒を選べる</td></tr>
-<tr><td><code>EnvelopeFormat</code></td><td>本体を2次元コード1枚ずつの中身に分け（<code>split</code>）、ばらばらに届いたものを集めて戻す（<code>createMerger</code>）。中身の種類も封筒に書く</td><td><code>EnvelopeFormat.FRAME</code>（LT＋封書）、<code>new UrlEnvelopeFormat(baseUrl)</code>（<code>&lt;baseUrl&gt;#&lt;type&gt;/&lt;本体&gt;</code>。外のカメラで読んでもアプリが開く）</td></tr>
+<tr><td><code>EnvelopeFormat</code></td><td>本体を2次元コード1枚ずつの中身に分け（<code>split</code>）、ばらばらに届いたものを集めて戻す（<code>createMerger</code>）。中身の種類も封筒に書く</td><td><code>EnvelopeFormat.FRAME</code>（LT＋封書）、<code>new UrlEnvelopeFormat(baseUrl)</code>（<code>&lt;baseUrl&gt;#&lt;種類の名前&gt;/&lt;本体の base64url&gt;</code>。外のカメラで読んでもアプリが開く）</td></tr>
 <tr><td><code>CodeFormat</code></td><td>バイト列 ⇄ 2次元コードの絵（SVG）</td><td><code>QrCodeFormat</code>（photon-qr）</td></tr>
 </tbody>
 </table>
 <ul>
 <li>読み取った中身は、全部の封筒の merger（封筒ごとに1つ。読み取り1回分の状態を持つ）に渡す。merger は自分の目印で判断し、自分のものでなければ skip する。揃ったら、封筒に書かれた種類が合う <code>on(format, handle)</code> に渡す。</li>
-<li>中身の種類は、誰が形式を足してもぶつからないよう文字列にする。FRAME は名前の crc32（4バイト）を封書ごとに書く（予定）。</li>
+<li>中身の種類は、誰が形式を足してもぶつからないよう文字列にする。FRAME は名前の crc32（4バイト）を封書ごとに書き、merger は受け取る種類の名前から同じ値を作って照らし合わせる。</li>
 <li>カメラと P2P は hook に入れない。カメラの映像は画面が用意して <code>useReader</code> に渡し、P2P は別にする。</li>
 <li>依存は photon-react / photon-qr → photon-core の一方向。各パッケージは自分の package.json に書いたものだけを import する（ESLint で検査。相対パスの import も禁止）。</li>
-<li><strong>未決</strong>：封書のヘッダーに種類を入れると、Python 版とはバイトが合わなくなる。Web 側は2次元コードをバイト列のまま読むが、Python 版は base64 の文字列で運んでいる。隔離PCとつなぐ前に、Python 版をどう合わせるかを決める。</li>
+<li><strong>未決</strong>：封書のヘッダーに種類を入れたので、Python 版とはバイトが合わない（parity の封書の検査は止めている）。Web 側は2次元コードをバイト列のまま読むが、Python 版は base64 の文字列で運んでいる。隔離PCとつなぐ前に、Python 版をどう合わせるかを決める。</li>
 </ul>
 <hr />
 
@@ -215,22 +215,22 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 
 <h2 id="9">9. 封書（Letter）仕様</h2>
 <p>FRAME の封筒では、1つの2次元コードに1通の封書（1つの LT symbol）を載せる。封書は固定長ヘッダ＋ペイロード＋crc32、ネットワークバイトオーダ。
-下の表は今の並び（Python 版と同じ）。<code>type</code>（DATA/CTRL）は、中身の種類（4バイト）に置き換える予定（§7）。
+下の表が今の並び。Python 版の <code>type</code>（DATA/CTRL、1バイト）を中身の種類（4バイト）に置き換えたので、Python 版とはまだ合わない（§7）。
 Python 版は QR に <code>base64(封書)</code> の文字列を入れている。Web 側はバイト列のまま読む。</p>
 <table>
 <thead><tr><th>フィールド</th><th>バイト</th><th>内容</th></tr></thead>
 <tbody>
-<tr><td>magic/version</td><td>1</td><td>0x01</td></tr>
-<tr><td>type</td><td>1</td><td>0=DATA(LT), 1=CTRL</td></tr>
-<tr><td>session_id</td><td>2</td><td>セッション識別</td></tr>
+<tr><td>magic/version</td><td>1</td><td>0x02</td></tr>
+<tr><td>data_type</td><td>4</td><td>中身の種類の名前（UTF-8）の crc32</td></tr>
+<tr><td>session_id</td><td>2</td><td>送信ごとの乱数。同じ種類の別の送信を見分ける</td></tr>
 <tr><td>seed</td><td>4</td><td>LT symbol の生成シード</td></tr>
-<tr><td>K</td><td>2</td><td>source block 総数</td></tr>
+<tr><td>K</td><td>4</td><td>source block 総数</td></tr>
 <tr><td>total_len</td><td>4</td><td>元データのバイト長</td></tr>
 <tr><td>payload</td><td>可変</td><td>XOR済み symbol（block サイズ分）</td></tr>
 <tr><td>crc32</td><td>4</td><td>ヘッダ＋ペイロードの端点チェック（QRのECCとは別）</td></tr>
 </tbody>
 </table>
-<p>block サイズ B は既定 256。小さくするとQRが疎になり読み取りが安定する（送信側で可変）。JS/Python 同一実装
+<p>block サイズ B は 256 に固めている（封書には書かない）。本体の上限は total_len で表せる 4GiB−1 バイト。JS/Python 同一実装
 （<code>photonrelay/frame.py</code> ↔ <code>photon-core/envelope/Letter.ts</code>）。</p>
 <hr />
 
@@ -241,6 +241,8 @@ Python 版は QR に <code>base64(封書)</code> の文字列を入れている�
 <li><strong>PRNG</strong>：splitmix64 で決定的。各 symbol は seed から「XOR する block 集合」を再現。</li>
 <li><strong>復号</strong>：belief propagation（peeling）。次数1から確定を伝播。</li>
 <li><strong>オーバーヘッド</strong>：K に対し +数%〜十数% の symbol で高確率復元。送信側は方向切替まで symbol を出し続ける。</li>
+<li><strong>戻せる枚数</strong>：どの block を XOR するかは seed と K だけで決まるので、seed 0 から何枚で戻せるかは K だけから数えられる（中身は使わない）。これを送信側の completeCount にする。</li>
+<li><strong>未決</strong>：今の復号は K の2乗に比例して遅い（4MB で約6秒）。大きな本体を送る前に速くする。</li>
 </ul>
 <hr />
 

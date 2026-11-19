@@ -11,10 +11,14 @@ export interface CodeResult
 
 // 値から、2次元コードの絵を1枚ずつ作る。時間は知らない（切り替えて見せるのは photon-react の useSender）。
 export function createCodes<TContent, TProgress>(
-  _content: TContent,
-  _dataFormat: DataFormat<TContent, TProgress>,
-  _codeFormat: CodeFormat
+  content: TContent,
+  dataFormat: DataFormat<TContent, TProgress>,
+  codeFormat: CodeFormat
 ): CodeResult
 {
-  throw new Error("未実装");
+  const { parts, completeCount } = dataFormat.envelope.split(dataFormat.encode(content), dataFormat.type);
+  return {
+    codes: parts.map((part) => codeFormat.draw(part)),
+    completeCount,
+  };
 }

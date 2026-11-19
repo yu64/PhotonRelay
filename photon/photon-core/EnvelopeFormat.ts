@@ -6,7 +6,8 @@ import { FrameEnvelopeFormat } from "photon-core/envelope/FrameEnvelopeFormat";
 export interface EnvelopeFormat<TProgress>
 {
   split(body: Uint8Array, dataType: string): SplitResult;
-  createMerger(): ((part: Uint8Array) => MergeResult<TProgress>);
+  // dataTypes は受け取りたい中身の種類。それ以外の種類のものは skip する。
+  createMerger(dataTypes: readonly string[]): ((part: Uint8Array) => MergeResult<TProgress>);
 }
 
 // 用意している封筒。型の EnvelopeFormat と同じ名前で、Photon.EnvelopeFormat.FRAME のように使う。
@@ -33,6 +34,7 @@ export type MergeResult<TProgress> = (
     readonly dataType: string
     readonly progress: TProgress
   }
+  // 新しく読むものが無い。自分の封筒でない、受け取らない種類、壊れている、もう読んだ、のどれか。
   | {
     readonly type: "skip"
   }

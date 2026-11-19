@@ -13,13 +13,21 @@ export class TextDataFormat<TProgress> implements DataFormat<string, TProgress>
     this.envelope = envelope;
   }
 
-  encode(_content: string): Uint8Array
+  encode(content: string): Uint8Array
   {
-    throw new Error("未実装");
+    return new TextEncoder().encode(content);
   }
 
-  decode(_body: Uint8Array): string | null
+  // UTF-8 として読めなければ null。
+  decode(body: Uint8Array): string | null
   {
-    throw new Error("未実装");
+    try
+    {
+      return new TextDecoder("utf-8", { fatal: true }).decode(body);
+    }
+    catch
+    {
+      return null;
+    }
   }
 }

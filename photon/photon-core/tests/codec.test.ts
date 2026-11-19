@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
+import { countToComplete, LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import * as Base64 from "photon-core/util/Base64";
 
@@ -108,31 +108,50 @@ describe("LubyTransform", () =>
   });
 });
 
+describe("countToComplete", () =>
+{
+  it("中身を使って復号したときと同じ枚数になる", () =>
+  {
+    for(const n of [1, 255, 256, 257, 3000, 20000])
+    {
+      const enc = new LtEncoder(fillBytes(n, n), 256);
+      const dec = new LtDecoder(enc.k, enc.totalLen);
+      let count = 0;
+      while(!dec.isDone())
+      {
+        dec.addSymbol(count, enc.symbol(count));
+        count++;
+      }
+      expect(countToComplete(enc.k)).toBe(count);
+    }
+  });
+});
+
 describe("Letter", () =>
 {
   it("往復で全フィールドを保持する", () =>
   {
     const payload = fillBytes(40, 2);
     const d = Letter.decode(Letter.encode({
-      type: Letter.LetterType.CTRL,
+      data_type: 0xdeadbeef,
       session_id: 0xabcd,
       seed: 0x01020304,
-      k: 9,
-      total_len: 70000,
+      k: 0x00012345,
+      total_len: 0xfedcba98,
       payload,
     }));
-    expect(d.type).toBe(Letter.LetterType.CTRL);
+    expect(d.data_type).toBe(0xdeadbeef);
     expect(d.session_id).toBe(0xabcd);
     expect(d.seed).toBe(0x01020304);
-    expect(d.k).toBe(9);
-    expect(d.total_len).toBe(70000);
+    expect(d.k).toBe(0x00012345);
+    expect(d.total_len).toBe(0xfedcba98);
     expect(eq(d.payload, payload)).toBe(true);
   });
 
   it("crc が壊れたら弾く", () =>
   {
     const wire = Letter.encode({
-      type: Letter.LetterType.DATA,
+      data_type: 1,
       session_id: 1,
       seed: 2,
       k: 3,
@@ -155,6 +174,20 @@ describe("Base64", () =>
   {
     const data = fillBytes(300, 5);
     expect(eq(Base64.decode(Base64.encode(data)), data)).toBe(true);
+  });
+
+  it("base64url で往復し、URL に使えない文字を含まない", () =>
+  {
+    const data = fillBytes(300, 8);
+    const text = Base64.encodeUrl(data);
+    expect(text).toMatch(/^[A-Za-z0-9_-]*$/);
+    expect(eq(Base64.decodeUrl(text) as Uint8Array, data)).toBe(true);
+  });
+
+  it("base64url で戻せないものは null", () =>
+  {
+    expect(Base64.decodeUrl("ab+c")).toBeNull();
+    expect(Base64.decodeUrl("a")).toBeNull();
   });
 
   it("空でも往復する", () =>

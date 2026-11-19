@@ -4,7 +4,7 @@
   "packageManager": "npm",
   "testRunner": "vitest",
   "vitest": { "configFile": "vitest.config.ts" },
-  "mutate": ["envelope/LubyTransform.ts", "envelope/Letter.ts", "util/Base64.ts"],
+  "mutate": ["envelope/LubyTransform.ts", "envelope/Letter.ts", "util/Base64.ts", "util/Crc32.ts"],
   "reporters": ["progress", "clear-text"],
   "coverageAnalysis": "perTest",
   "concurrency": 2,

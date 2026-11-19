@@ -1,8 +1,10 @@
 import type { EnvelopeFormat, MergeResult, SplitResult } from "photon-core/EnvelopeFormat";
+import * as Base64 from "photon-core/util/Base64";
 
-// URL の封筒。<baseUrl>#<dataType>/<本体> の形にして、Photon 以外のカメラで読んでもアプリが開くようにする。
+// URL の封筒。<baseUrl>#<dataType>/<本体の base64url> の形にして、Photon 以外のカメラで読んでもアプリが開くようにする。
 // 1枚で必ず戻せるので completeCount は 1、途中の状態は無い。
-// baseUrl で始まらない URL は自分の封筒ではないので skip にする。
+// baseUrl で始まらない URL、知らない種類、一度戻した URL は、新しく読むものが無いので skip にする。
+// 種類の名前に / や # が入っても区切りを壊さないよう、名前は encodeURIComponent で書く。
 export class UrlEnvelopeFormat implements EnvelopeFormat<null>
 {
   readonly baseUrl: string;
@@ -12,13 +14,75 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
     this.baseUrl = baseUrl;
   }
 
-  split(_body: Uint8Array, _dataType: string): SplitResult
+  split(body: Uint8Array, dataType: string): SplitResult
   {
-    throw new Error("未実装");
+    const url = `${this.baseUrl}#${encodeURIComponent(dataType)}/${Base64.encodeUrl(body)}`;
+    const part = new TextEncoder().encode(url);
+    return {
+      parts: repeat(part),
+      completeCount: 1,
+    };
   }
 
-  createMerger(): ((part: Uint8Array) => MergeResult<null>)
+  createMerger(dataTypes: readonly string[]): ((part: Uint8Array) => MergeResult<null>)
   {
-    throw new Error("未実装");
+    const prefix = `${this.baseUrl}#`;
+    // 同じ2次元コードは映っている間ずっと読めるので、一度戻したものは二度目から読まない。
+    const finished = new Set<string>();
+    return (part) =>
+    {
+      const url = tryDecodeUtf8(part);
+      if(url === null || !url.startsWith(prefix) || finished.has(url))
+      {
+        return { type: "skip" };
+      }
+      const rest = url.slice(prefix.length);
+      const slash = rest.indexOf("/");
+      if(slash < 0)
+      {
+        return { type: "skip" };
+      }
+      const dataType = tryDecodeUriComponent(rest.slice(0, slash));
+      const body = Base64.decodeUrl(rest.slice(slash + 1));
+      if(dataType === null || body === null || !dataTypes.includes(dataType))
+      {
+        return { type: "skip" };
+      }
+      finished.add(url);
+      return { type: "finish", dataType, body };
+    };
+  }
+}
+
+// 同じものを終わりなく。
+function* repeat(part: Uint8Array): Generator<Uint8Array, never, undefined>
+{
+  for(;;)
+  {
+    yield part;
+  }
+}
+
+function tryDecodeUtf8(bytes: Uint8Array): string | null
+{
+  try
+  {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  }
+  catch
+  {
+    return null;
+  }
+}
+
+function tryDecodeUriComponent(text: string): string | null
+{
+  try
+  {
+    return decodeURIComponent(text);
+  }
+  catch
+  {
+    return null;
   }
 }

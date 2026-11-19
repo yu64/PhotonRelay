@@ -127,6 +127,53 @@ function xorInto(out: Uint8Array, block: Uint8Array): Uint8Array
 }
 
 // =============================================================================
+// MARK: 戻せる枚数
+
+// seed 0 から順に何枚あれば戻せるか。
+// どの block を XOR するかは seed と k だけで決まるので、中身を使わずに、block の番号だけで復号をなぞって数える。
+export function countToComplete(k: number, c = DEFAULT_C, delta = DEFAULT_DELTA): number
+{
+  const cdf = buildCdf(k, c, delta);
+  const decoded = new Array<boolean>(k).fill(false);
+  // block ごとに、それを未知として含む symbol。
+  const waiting: Set<number>[][] = Array.from({ length: k }, () => []);
+  let count = 0;
+  for(let seed = 0; ; seed++)
+  {
+    const unknown = new Set(selection(seed, k, cdf).filter((i) => !decoded[i]));
+    for(const i of unknown)
+    {
+      waiting[i].push(unknown);
+    }
+    const queue = unknown.size === 1 ? [unknown] : [];
+    while(queue.length > 0)
+    {
+      const sym = queue.pop() as Set<number>;
+      if(sym.size !== 1)
+      {
+        continue;
+      }
+      const i = sym.values().next().value as number;
+      decoded[i] = true;
+      count++;
+      for(const other of waiting[i])
+      {
+        other.delete(i);
+        if(other.size === 1)
+        {
+          queue.push(other);
+        }
+      }
+      waiting[i] = [];
+    }
+    if(count === k)
+    {
+      return seed + 1;
+    }
+  }
+}
+
+// =============================================================================
 // MARK: エンコーダ
 
 export class LtEncoder
