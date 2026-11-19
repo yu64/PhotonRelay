@@ -5,7 +5,8 @@ import { FileDataFormat } from "photon-core/data/FileDataFormat";
 // 値と、封筒に入れる本体のバイト列とを変換する形式。どの封筒に入れるかも形式が決める。
 export interface DataFormat<TContent, TProgress>
 {
-  // 中身の種類。封筒に書いておき、受け取ったときにどの形式で戻すかを決める。他の形式とぶつからない文字列にする。
+  // 中身の種類。封筒に書いておき、受け取ったときにどの形式で戻すかを決める。
+  // 中身の違う形式とはぶつからない文字列にする。同じ中身を設定の違う封筒に入れるときは、同じ種類を使ってよい。
   readonly type: string;
   readonly envelope: EnvelopeFormat<TProgress>
   encode(content: TContent): Uint8Array;

@@ -1,11 +1,12 @@
 import type { DataFormat } from "photon-core";
 
 // useReader に渡す、読み取りの受け持ち1件。
+// format は送る側と同じもの（同じ種類・同じ設定の封筒）にする。設定の違う封筒の封書は skip され、何も届かない。
 // 値の型は on の中で閉じるので、ここには型引数が要らない。
 export interface ReadHandler
 {
   readonly format: DataFormat<unknown, unknown>;
-  // 揃った本体を decode して、値があればハンドラに渡す。どの形式の本体かは、useReader が封筒に書かれた種類で選んでから渡す。
+  // 揃った本体を decode して、値があればハンドラに渡す。どの形式の本体かは、useReader が「どの封筒の merger から揃ったか」と封筒に書かれた種類で選んでから渡す。
   receive(body: Uint8Array): void;
 }
 

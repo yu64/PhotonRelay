@@ -150,9 +150,10 @@ describe("FrameEnvelopeFormat", () =>
     }
   });
 
-  it("blockSize の違う封筒の封書は skip", () =>
+  it("blockSize の違う封筒の封書は、k が合っていても skip", () =>
   {
-    const split = new FrameEnvelopeFormat(100).split(fillBytes(1000, 13), "test.a");
+    // 500 バイトなら、blockSize 250 でも 256 でも k は 2。
+    const split = new FrameEnvelopeFormat(250).split(fillBytes(500, 13), "test.a");
     const results = feed(frame.createMerger(["test.a"]), split.parts.take(split.completeCount).toArray());
     expect(results.every((r) => r.type === "skip")).toBe(true);
   });

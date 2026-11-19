@@ -1,5 +1,4 @@
 import { FrameEnvelopeFormat } from "photon-core/envelope/FrameEnvelopeFormat";
-import { DEFAULT_BLOCK_SIZE } from "photon-core/envelope/LubyTransform";
 
 // 本体のバイト列を、2次元コード1枚ずつの中身に分け、また集めて戻す封筒。
 // 自分の封筒かどうかを見分ける目印を持つ。封筒そのものは状態を持たず、組み立ての状態は merger の中に閉じる。
@@ -13,8 +12,8 @@ export interface EnvelopeFormat<TProgress>
 
 // 用意している封筒。型の EnvelopeFormat と同じ名前で、Photon.EnvelopeFormat.FRAME のように使う。
 export const EnvelopeFormat = {
-  // 1通に DEFAULT_BLOCK_SIZE（256）バイト。
-  FRAME: new FrameEnvelopeFormat(DEFAULT_BLOCK_SIZE),
+  // 1通に 256 バイト。LT の DEFAULT_BLOCK_SIZE とは別に、この封筒の決まりとして持つ。
+  FRAME: new FrameEnvelopeFormat(256),
 } as const;
 
 export interface SplitResult
