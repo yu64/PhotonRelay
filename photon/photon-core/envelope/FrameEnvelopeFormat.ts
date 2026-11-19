@@ -4,7 +4,9 @@ import * as Letter from "photon-core/envelope/Letter";
 import { crc32 } from "photon-core/util/Crc32";
 
 // フレームの封筒。LT 符号（LubyTransform）で分割し、1枚ずつ Letter のヘッダーと CRC で包む。
-// 1通に入れる本体の量（blockSize）は送る側の設定。封書には書かないが、payload の長さがそのまま blockSize なので、読む側は設定なしでどの blockSize も読める。
+// 1通に入れる本体の量（blockSize）は封筒の設定。設定が違えば別の封筒で、merger は自分の blockSize の封書だけを読む。
+// 封書には blockSize を書かず、payload の長さで見分ける。送る側と読む側で同じ設定の封筒を使う。
+// 封筒は1回作って使い回す（作り直すと merger も作り直しになる）。
 // completeCount は、K（block の数）だけから数える（LubyTransform の countToComplete）。
 // 中身の種類は、名前の crc32（4バイト）にして封書ごとのヘッダーに書く。
 // 途中の状態は、集まった割合（0〜1）。
@@ -27,11 +29,6 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     if(body.length > MAX_BODY_LENGTH)
     {
       throw new Error(`本体が大きすぎる（${body.length} バイト。上限は ${MAX_BODY_LENGTH} バイト）`);
-    }
-    const k = Math.max(1, Math.ceil(body.length / this.blockSize));
-    if(k > MAX_K)
-    {
-      throw new Error(`block が多すぎる（${k} 個。上限は ${MAX_K} 個。blockSize を大きくする）`);
     }
     const encoder = new LtEncoder(body, this.blockSize);
     const dataTypeHash = hashDataType(dataType);
@@ -69,7 +66,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     return (part) =>
     {
       const letter = tryDecode(part);
-      if(letter === null || !isWellFormed(letter))
+      if(letter === null || !isWellFormed(letter, this.blockSize))
       {
         return { type: "skip" };
       }
@@ -86,12 +83,11 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       let session = sessions.get(key);
       if(session === undefined)
       {
-        session = { decoder: new LtDecoder(letter.k, letter.total_len), blockSize: letter.payload.length, seeds: new Set() };
+        session = { decoder: new LtDecoder(letter.k, letter.total_len), seeds: new Set() };
         sessions.set(key, session);
       }
       // 同じ seed の重複と、同じ送信なのに長さの食い違うものは読まない。
-      if(session.seeds.has(letter.seed)
-        || session.decoder.totalLen !== letter.total_len || session.blockSize !== letter.payload.length)
+      if(session.seeds.has(letter.seed) || session.decoder.totalLen !== letter.total_len)
       {
         return { type: "skip" };
       }
@@ -110,25 +106,18 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
 // 封書の total_len（4バイト）で表せる長さまで。
 const MAX_BODY_LENGTH = 0xffffffff;
 
-// block の数の上限。読む側が、作られた封書のために大きすぎる復号器を作らないようにする。
-// blockSize が 256 なら、本体の上限（4GiB−1）まで届く。
-const MAX_K = 2 ** 24;
-
 // 届いた封書を、同じ種類・同じ送信ごとにまとめて組み立てる。
 interface Session
 {
   readonly decoder: LtDecoder;
-  readonly blockSize: number;
   readonly seeds: Set<number>;
 }
 
-// 正しい送信から出てくる形か。k は total_len と blockSize（payload の長さ）から決まり、上限を超えない。
-// k が total_len と食い違う封書や、上限を超える k の封書を、ここで落とす。
-function isWellFormed(letter: Letter.Letter): boolean
+// この封筒の正しい送信から出てくる形か。payload は blockSize ちょうどで、k は total_len から決まる。
+// 別の blockSize の封筒の封書や、k が total_len と食い違う封書を、ここで落とす。
+function isWellFormed(letter: Letter.Letter, blockSize: number): boolean
 {
-  const blockSize = letter.payload.length;
-  return blockSize >= 1
-    && letter.k <= MAX_K
+  return letter.payload.length === blockSize
     && letter.k === Math.max(1, Math.ceil(letter.total_len / blockSize));
 }
 

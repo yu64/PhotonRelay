@@ -189,7 +189,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <thead><tr><th>形式</th><th>役目</th><th>用意しているもの</th></tr></thead>
 <tbody>
 <tr><td><code>DataFormat</code></td><td>値 ⇄ 本体のバイト列。中身の種類 <code>type</code>（文字列）と、入れる封筒を持つ</td><td><code>DataFormat.TEXT</code> / <code>DataFormat.FILE</code>（FRAME に入れる）。<code>new TextDataFormat(type, envelope)</code> で種類と封筒を選べる</td></tr>
-<tr><td><code>EnvelopeFormat</code></td><td>本体を2次元コード1枚ずつの中身に分け（<code>split</code>）、ばらばらに届いたものを集めて戻す（<code>createMerger</code>）。中身の種類も封筒に書く</td><td><code>EnvelopeFormat.FRAME</code>（LT＋封書、1通 256 バイト。<code>new FrameEnvelopeFormat(blockSize)</code> で量を選べる）、<code>new UrlEnvelopeFormat(baseUrl)</code>（<code>&lt;baseUrl&gt;#&lt;種類の名前&gt;/&lt;本体の base64url&gt;</code>。外のカメラで読んでもアプリが開く）</td></tr>
+<tr><td><code>EnvelopeFormat</code></td><td>本体を2次元コード1枚ずつの中身に分け（<code>split</code>）、ばらばらに届いたものを集めて戻す（<code>createMerger</code>）。中身の種類も封筒に書く</td><td><code>EnvelopeFormat.FRAME</code>（LT＋封書、B=256。<code>new FrameEnvelopeFormat(blockSize)</code> で量を選べる。B が違えば別の封筒）、<code>new UrlEnvelopeFormat(baseUrl)</code>（<code>&lt;baseUrl&gt;#&lt;種類の名前&gt;/&lt;本体の base64url&gt;</code>。外のカメラで読んでもアプリが開く）</td></tr>
 <tr><td><code>CodeFormat</code></td><td>バイト列 ⇄ 2次元コードの絵（SVG）</td><td><code>QrCodeFormat</code>（photon-qr）</td></tr>
 </tbody>
 </table>
@@ -230,8 +230,8 @@ Python 版は QR に <code>base64(封書)</code> の文字列を入れている�
 <tr><td>crc32</td><td>4</td><td>ヘッダ＋ペイロードの端点チェック（QRのECCとは別）</td></tr>
 </tbody>
 </table>
-<p>block サイズ B は送る側が封筒を作るときに決める（既定 256）。封書には書かないが、payload の長さが B なので、読む側は設定なしでどの B も読める。
-本体の上限は total_len で表せる 4GiB−1 バイト、K の上限は 2^24。K が total_len と B から決まる値と違うもの、K が上限を超えるもの、同じ送信で B が変わるものは読まない。
+<p>block サイズ B は封筒を作るときに決める（<code>EnvelopeFormat.FRAME</code> は B=256）。B が違えば別の封筒で、送る側と読む側は同じ B の封筒を使う。
+封書には B を書かず、payload の長さで見分ける。payload が B ちょうどでないもの、K が total_len と B から決まる値と違うものは読まない。本体の上限は total_len で表せる 4GiB−1 バイト。
 実装は <code>photon-core/envelope/Letter.ts</code>（<code>photonrelay/frame.py</code> は古い並びのまま）。</p>
 <hr />
 
@@ -277,7 +277,7 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 受信側の<strong>メーター</strong>（復号率・QR位置・鮮鋭度）を人が見て合わせる。</p>
 <ul>
 <li>送信側はテストパターンを低→高密度でラダー表示。受信側が安定して通る最高密度を選定（<code>qrio.DENSITY_LADDER</code>）。</li>
-<li>オートフォーカス（getUserMedia / opencv）。ボケたら密度（block サイズ B・QRバージョン）を下げて通す。B を変えると別の送信になり、受信側は最初から集め直す。</li>
+<li>オートフォーカス（getUserMedia / opencv）。ボケたら密度（block サイズ B・QRバージョン）を下げて通す。B が違えば別の封筒なので、B を切り替えるなら受信側にも両方の封筒を渡す。</li>
 <li>解像度に余裕があれば ROI 切り出し。固定ジグを一度作ればゼロ調整。</li>
 </ul>
 <hr />

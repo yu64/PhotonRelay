@@ -137,38 +137,30 @@ describe("FrameEnvelopeFormat", () =>
     expect(merge(Letter.encode({ ...letter, total_len: 999 }))).toEqual({ type: "skip" });
   });
 
-  it("読む側は設定なしで、どの blockSize の送信も読める", () =>
+  it("どの blockSize でも、同じ設定の封筒どうしで戻せる", () =>
   {
     const body = fillBytes(1000, 12);
-    const merge = frame.createMerger(["test.a"]);
     for(const blockSize of [1, 100, 1000, 4096])
     {
-      const split = new FrameEnvelopeFormat(blockSize).split(body, "test.a");
-      const done = finishes(feed(merge, split.parts.take(split.completeCount).toArray()));
+      const format = new FrameEnvelopeFormat(blockSize);
+      const split = format.split(body, "test.a");
+      const done = finishes(feed(format.createMerger(["test.a"]), split.parts.take(split.completeCount).toArray()));
       expect(done).toHaveLength(1);
       expect([...done[0].body]).toEqual([...body]);
     }
   });
 
-  it("同じ送信なのに payload の長さが違う封書は skip", () =>
+  it("blockSize の違う封筒の封書は skip", () =>
   {
-    const merge = frame.createMerger(["test.a"]);
-    const [part, next] = new FrameEnvelopeFormat(100).split(fillBytes(1000, 13), "test.a").parts.take(2).toArray();
-    expect(merge(part).type).toBe("reading");
-    // total_len 1000 は blockSize 200 でも k が 5 で合うが、この送信の blockSize は 100。
-    const letter = Letter.decode(next);
-    expect(merge(Letter.encode({ ...letter, k: 5, payload: new Uint8Array(200) }))).toEqual({ type: "skip" });
+    const split = new FrameEnvelopeFormat(100).split(fillBytes(1000, 13), "test.a");
+    const results = feed(frame.createMerger(["test.a"]), split.parts.take(split.completeCount).toArray());
+    expect(results.every((r) => r.type === "skip")).toBe(true);
   });
 
   it("blockSize は 1 以上の整数", () =>
   {
     expect(() => new FrameEnvelopeFormat(0)).toThrow();
     expect(() => new FrameEnvelopeFormat(1.5)).toThrow();
-  });
-
-  it("block が上限（2^24 個）を超える本体は split で例外", () =>
-  {
-    expect(() => new FrameEnvelopeFormat(1).split(new Uint8Array(2 ** 24 + 1), "test.a")).toThrow();
   });
 
   it("payload の長さや k が送信の決まりに合わない封書は skip", () =>
@@ -178,8 +170,6 @@ describe("FrameEnvelopeFormat", () =>
     const letter = Letter.decode(split.parts.take(1).toArray()[0]);
     expect(merge(Letter.encode({ ...letter, payload: letter.payload.subarray(0, 100) }))).toEqual({ type: "skip" });
     expect(merge(Letter.encode({ ...letter, k: 0xffffffff }))).toEqual({ type: "skip" });
-    // k は total_len と合っているが、上限（2^24）を超える。
-    expect(merge(Letter.encode({ ...letter, k: 2 ** 24 + 1, total_len: 2 ** 24 + 1, payload: new Uint8Array(1) }))).toEqual({ type: "skip" });
     expect(merge(Letter.encode({ ...letter, k: letter.k + 1 }))).toEqual({ type: "skip" });
   });
 
