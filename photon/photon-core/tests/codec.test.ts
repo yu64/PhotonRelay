@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { countToComplete, LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import * as Base64 from "photon-core/util/Base64";
+import { crc32 } from "photon-core/util/Crc32";
 
 // 決定的な擬似乱数（テストを再現可能にし、ミューテーション結果を安定させる）。
 function makeRng(seed: number): () => number
@@ -159,6 +160,38 @@ describe("Letter", () =>
       payload: new Uint8Array([1, 2, 3]),
     });
     wire[wire.length - 1] ^= 0xff;
+    expect(() => Letter.decode(wire)).toThrow();
+  });
+
+  it("決まったバイトの並びになる", () =>
+  {
+    const letter = {
+      data_type: 0xdeadbeef,
+      session_id: 0xabcd,
+      seed: 0x01020304,
+      k: 0x00012345,
+      total_len: 0xfedcba98,
+      payload: new Uint8Array([0xaa, 0xbb]),
+    };
+    // magic data_type session_id seed k total_len payload crc32（crc32 は Python の zlib で求めた値）。
+    const hex = [...Letter.encode(letter)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    expect(hex).toBe("02" + "deadbeef" + "abcd" + "01020304" + "00012345" + "fedcba98" + "aabb" + "8dc64c9f");
+  });
+
+  it("magic が違えば弾く", () =>
+  {
+    const body = Letter.encode({
+      data_type: 1,
+      session_id: 1,
+      seed: 2,
+      k: 3,
+      total_len: 4,
+      payload: new Uint8Array([1, 2, 3]),
+    }).subarray(0, -4).slice();
+    body[0] = 0x01;
+    const wire = new Uint8Array(body.length + 4);
+    wire.set(body);
+    new DataView(wire.buffer).setUint32(body.length, crc32(body), false);
     expect(() => Letter.decode(wire)).toThrow();
   });
 

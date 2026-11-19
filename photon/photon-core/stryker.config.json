@@ -1,10 +1,13 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-  "_comment": "コーデック（Letter/LubyTransform/Base64）だけをミューテーション対象にする。",
+  "_comment": "コーデック（LubyTransform/Letter/Base64/Crc32）と、封筒・データ形式をミューテーション対象にする。",
   "packageManager": "npm",
   "testRunner": "vitest",
   "vitest": { "configFile": "vitest.config.ts" },
-  "mutate": ["envelope/LubyTransform.ts", "envelope/Letter.ts", "util/Base64.ts", "util/Crc32.ts"],
+  "mutate": [
+    "envelope/LubyTransform.ts", "envelope/Letter.ts", "util/Base64.ts", "util/Crc32.ts",
+    "envelope/FrameEnvelopeFormat.ts", "envelope/UrlEnvelopeFormat.ts", "data/TextDataFormat.ts", "data/FileDataFormat.ts"
+  ],
   "reporters": ["progress", "clear-text"],
   "coverageAnalysis": "perTest",
   "concurrency": 2,

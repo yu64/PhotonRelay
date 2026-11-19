@@ -1,7 +1,7 @@
 import { FrameEnvelopeFormat } from "photon-core/envelope/FrameEnvelopeFormat";
 
 // 本体のバイト列を、2次元コード1枚ずつの中身に分け、また集めて戻す封筒。
-// 自分の封筒かどうかを見分ける目印を持ち、分割と組み立ての状態は封筒の中に閉じる。
+// 自分の封筒かどうかを見分ける目印を持つ。封筒そのものは状態を持たず、組み立ての状態は merger の中に閉じる。
 // 中身の種類（DataFormat の type）も封筒に書く。どう書くかは封筒が決める。
 export interface EnvelopeFormat<TProgress>
 {

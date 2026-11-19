@@ -21,6 +21,13 @@ describe("FileDataFormat", () =>
     expect([...r.data]).toEqual([...data]);
   });
 
+  it("名前が UTF-8 で 65535 バイトを超えると例外", () =>
+  {
+    const data = new Uint8Array(0);
+    expect(() => DataFormat.FILE.encode({ name: "a".repeat(65535), data })).not.toThrow();
+    expect(() => DataFormat.FILE.encode({ name: "a".repeat(65536), data })).toThrow();
+  });
+
   it("名前なしも往復する", () =>
   {
     const r = roundTrip("", new TextEncoder().encode("hello"));

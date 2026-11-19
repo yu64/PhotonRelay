@@ -1,10 +1,10 @@
 import type { EnvelopeFormat, MergeResult, SplitResult } from "photon-core/EnvelopeFormat";
-import { countToComplete, DEFAULT_BLOCK_SIZE, LtDecoder, LtEncoder } from "photon-core/envelope/LubyTransform";
+import { countToComplete, LtDecoder, LtEncoder } from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import { crc32 } from "photon-core/util/Crc32";
 
 // フレームの封筒。LT 符号（LubyTransform）で分割し、1枚ずつ Letter のヘッダーと CRC で包む。
-// 1通に入れる本体の量は DEFAULT_BLOCK_SIZE に固める。
+// 1通に入れる本体の量は BLOCK_SIZE に固める（封書には書かない）。
 // completeCount は、K（block の数）だけから数える（LubyTransform の countToComplete）。
 // 中身の種類は、名前の crc32（4バイト）にして封書ごとのヘッダーに書く。
 // 途中の状態は、集まった割合（0〜1）。
@@ -15,7 +15,7 @@ export const FrameEnvelopeFormat: EnvelopeFormat<number> = {
     {
       throw new Error(`本体が大きすぎる（${body.length} バイト。上限は ${MAX_BODY_LENGTH} バイト）`);
     }
-    const encoder = new LtEncoder(body, DEFAULT_BLOCK_SIZE);
+    const encoder = new LtEncoder(body, BLOCK_SIZE);
     const dataTypeHash = hashDataType(dataType);
     const sessionId = randomSessionId();
     const toLetter = (seed: number): Uint8Array => Letter.encode({
@@ -45,11 +45,12 @@ export const FrameEnvelopeFormat: EnvelopeFormat<number> = {
       known.set(hash, dataType);
     }
     const sessions = new Map<string, Session>();
+    // 揃った送信。復号器は手放し、印だけ残す。
+    const finished = new Set<string>();
     return (part): MergeResult<number> =>
     {
       const letter = tryDecode(part);
-      // k が 0 の封書は、正しい送信からは出てこない。
-      if(letter === null || letter.k === 0)
+      if(letter === null || !isWellFormed(letter))
       {
         return { type: "skip" };
       }
@@ -59,28 +60,35 @@ export const FrameEnvelopeFormat: EnvelopeFormat<number> = {
         return { type: "skip" };
       }
       const key = `${letter.data_type}:${letter.session_id}`;
+      if(finished.has(key))
+      {
+        return { type: "skip" };
+      }
       let session = sessions.get(key);
       if(session === undefined)
       {
-        session = { decoder: new LtDecoder(letter.k, letter.total_len), seeds: new Set(), isFinished: false };
+        session = { decoder: new LtDecoder(letter.k, letter.total_len), seeds: new Set() };
         sessions.set(key, session);
       }
-      // 揃った後に届いたもの、同じ seed の重複、ヘッダーの食い違うものは読まない。
-      if(session.isFinished || session.seeds.has(letter.seed)
-        || session.decoder.k !== letter.k || session.decoder.totalLen !== letter.total_len)
+      // 同じ seed の重複と、同じ送信なのに長さの食い違うものは読まない。
+      if(session.seeds.has(letter.seed) || session.decoder.totalLen !== letter.total_len)
       {
         return { type: "skip" };
       }
       session.seeds.add(letter.seed);
       if(session.decoder.addSymbol(letter.seed, letter.payload))
       {
-        session.isFinished = true;
+        sessions.delete(key);
+        finished.add(key);
         return { type: "finish", dataType, body: session.decoder.result() };
       }
       return { type: "reading", dataType, progress: session.decoder.progress() };
     };
   },
 };
+
+// 1通の封書に入れる本体の量。封書には書かず、送る側と読む側で同じ値を使う決まりにする。
+const BLOCK_SIZE = 256;
 
 // 封書の total_len（4バイト）で表せる長さまで。
 const MAX_BODY_LENGTH = 0xffffffff;
@@ -90,7 +98,14 @@ interface Session
 {
   readonly decoder: LtDecoder;
   readonly seeds: Set<number>;
-  isFinished: boolean;
+}
+
+// 正しい送信から出てくる形か。payload は BLOCK_SIZE ちょうどで、k は total_len から決まる。
+// k が大きすぎて復号器を作れない封書や、長さの違う payload を、ここで落とす。
+function isWellFormed(letter: Letter.Letter): boolean
+{
+  return letter.payload.length === BLOCK_SIZE
+    && letter.k === Math.max(1, Math.ceil(letter.total_len / BLOCK_SIZE));
 }
 
 function hashDataType(dataType: string): number

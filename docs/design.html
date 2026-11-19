@@ -179,7 +179,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <ul>
 <li>PRNG は <strong>splitmix64</strong>（JSは BigInt で 64bit を厳密再現）。</li>
 <li>次数サンプリングは <strong>2^32 スケールの整数CDF</strong>（浮動小数比較を避け、エンジン差に強くする）。</li>
-<li>CRC32・封書の並びも共通仕様。</li>
+<li>CRC32 も共通。封書の並びは Web 側で変えたので、Python 版との合わせ方は未決（下の「photon の部品の分け方」）。</li>
 </ul></li>
 <li><strong>検証</strong>：Python が出したテストベクタ（symbol/frame）を JS が再現し、<strong>完全バイト一致</strong>を自動テスト（<code>photon/photon-core/tests/parity.test.ts</code>）。</li>
 </ul>
@@ -194,8 +194,8 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 </tbody>
 </table>
 <ul>
-<li>読み取った中身は、全部の封筒の merger（封筒ごとに1つ。読み取り1回分の状態を持つ）に渡す。merger は自分の目印で判断し、自分のものでなければ skip する。揃ったら、封筒に書かれた種類が合う <code>on(format, handle)</code> に渡す。</li>
-<li>中身の種類は、誰が形式を足してもぶつからないよう文字列にする。FRAME は名前の crc32（4バイト）を封書ごとに書き、merger は受け取る種類の名前から同じ値を作って照らし合わせる。</li>
+<li>読み取った中身は、全部の封筒の merger（封筒ごとに1つ。読み取り1回分の状態を持つ）に渡す。merger は自分の目印で判断し、新しく読むものが無ければ（自分の封筒でない、受け取らない種類、壊れている、もう読んだ）skip する。揃ったら、封筒に書かれた種類が合う <code>on(format, handle)</code> に渡す。</li>
+<li>中身の種類は、誰が形式を足してもぶつからないよう文字列にする。FRAME は名前の crc32（4バイト）を封書ごとに書き、merger は受け取る種類の名前から同じ値を作って照らし合わせる。受け取る種類どうしで crc32 がぶつかるときは、createMerger が例外を投げる。</li>
 <li>カメラと P2P は hook に入れない。カメラの映像は画面が用意して <code>useReader</code> に渡し、P2P は別にする。</li>
 <li>依存は photon-react / photon-qr → photon-core の一方向。各パッケージは自分の package.json に書いたものだけを import する（ESLint で検査。相対パスの import も禁止）。</li>
 <li><strong>未決</strong>：封書のヘッダーに種類を入れたので、Python 版とはバイトが合わない（parity の封書の検査は止めている）。Web 側は2次元コードをバイト列のまま読むが、Python 版は base64 の文字列で運んでいる。隔離PCとつなぐ前に、Python 版をどう合わせるかを決める。</li>
@@ -230,8 +230,8 @@ Python 版は QR に <code>base64(封書)</code> の文字列を入れている�
 <tr><td>crc32</td><td>4</td><td>ヘッダ＋ペイロードの端点チェック（QRのECCとは別）</td></tr>
 </tbody>
 </table>
-<p>block サイズ B は 256 に固めている（封書には書かない）。本体の上限は total_len で表せる 4GiB−1 バイト。JS/Python 同一実装
-（<code>photonrelay/frame.py</code> ↔ <code>photon-core/envelope/Letter.ts</code>）。</p>
+<p>block サイズ B は 256 に固めている（封書には書かない）。本体の上限は total_len で表せる 4GiB−1 バイト。payload が B ちょうどでないもの、K が total_len から決まる値と違うものは読まない。
+実装は <code>photon-core/envelope/Letter.ts</code>（<code>photonrelay/frame.py</code> は古い並びのまま）。</p>
 <hr />
 
 <h2 id="10">10. LT符号（噴水符号）仕様</h2>

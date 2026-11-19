@@ -90,7 +90,7 @@ describe("parity (JS↔Python)", () =>
     }
   });
 
-  it("封筒が Python とバイト一致し、往復で名前とデータが戻る", () =>
+  it("ファイルの形式が Python とバイト一致し、往復で名前とデータが戻る", () =>
   {
     for(const e of v.envelopes)
     {

@@ -24,6 +24,10 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
   encode(content: FileContent): Uint8Array
   {
     const nameBytes = new TextEncoder().encode(content.name);
+    if(nameBytes.length > MAX_NAME_LENGTH)
+    {
+      throw new Error(`ファイル名が長すぎる（UTF-8 で ${nameBytes.length} バイト。上限は ${MAX_NAME_LENGTH} バイト）`);
+    }
     const out = new Uint8Array(2 + nameBytes.length + content.data.length);
     new DataView(out.buffer).setUint16(0, nameBytes.length, false);
     out.set(nameBytes, 2);
@@ -43,3 +47,6 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
     return { name, data: body.slice(end) };
   }
 }
+
+// nameLen（2バイト）で表せる長さまで。
+const MAX_NAME_LENGTH = 0xffff;

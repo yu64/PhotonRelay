@@ -123,6 +123,28 @@ describe("FrameEnvelopeFormat", () =>
     expect(merge(Letter.encode({ ...letter, k: 0 }))).toEqual({ type: "skip" });
   });
 
+  it("揃う前の同じ seed の重複と、同じ送信なのに長さの食い違う封書は skip", () =>
+  {
+    const merge = FrameEnvelopeFormat.createMerger(["test.a"]);
+    const split = FrameEnvelopeFormat.split(fillBytes(1000, 11), "test.a");
+    const [part, next] = split.parts.take(2).toArray();
+    expect(merge(part).type).toBe("reading");
+    expect(merge(part)).toEqual({ type: "skip" });
+    // k は同じ（4）まま total_len だけ違う、形は正しい封書。
+    const letter = Letter.decode(next);
+    expect(merge(Letter.encode({ ...letter, total_len: 999 }))).toEqual({ type: "skip" });
+  });
+
+  it("payload の長さや k が送信の決まりに合わない封書は skip", () =>
+  {
+    const merge = FrameEnvelopeFormat.createMerger(["test.a"]);
+    const split = FrameEnvelopeFormat.split(fillBytes(1000, 10), "test.a");
+    const letter = Letter.decode(split.parts.take(1).toArray()[0]);
+    expect(merge(Letter.encode({ ...letter, payload: letter.payload.subarray(0, 100) }))).toEqual({ type: "skip" });
+    expect(merge(Letter.encode({ ...letter, k: 0xffffffff }))).toEqual({ type: "skip" });
+    expect(merge(Letter.encode({ ...letter, k: letter.k + 1 }))).toEqual({ type: "skip" });
+  });
+
   it("crc32 が同じ種類を一緒に受け取ろうとすると例外", () =>
   {
     // "plumless" と "buckeroo" は crc32 が同じ。

@@ -40,6 +40,8 @@ describe("UrlEnvelopeFormat", () =>
     expect(merge(first(format, new Uint8Array([1]), "app.y")).type).toBe("skip");
     expect(merge(encode(`${BASE}#app.x/!!`)).type).toBe("skip");
     expect(merge(encode(`${BASE}#app.x`)).type).toBe("skip");
+    // 区切りの / が無いものは、種類の名前で始まり、残りが base64url として読めても読まない。
+    expect(format.createMerger(["abc"])(encode(`${BASE}#abcd`)).type).toBe("skip");
     expect(merge(new Uint8Array([0xff, 0xfe])).type).toBe("skip");
   });
 });

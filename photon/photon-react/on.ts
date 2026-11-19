@@ -20,7 +20,10 @@ export function on<TContent, TProgress>(
     receive(body)
     {
       const content = format.decode(body);
-      if(content !== null) handle(content);
+      if(content !== null)
+      {
+        handle(content);
+      }
     },
   };
 }

@@ -12,7 +12,7 @@
 photon-relay/
 ├─ package.json / pyproject.toml   ルート（npm workspace / uv workspace）
 ├─ photon/     2次元コードで運ぶ部品（"photon" は下の3つをまとめたもの）
-│  ├─ photon-core/    形式の型・封筒・データ形式・LT・封書（Python と同一仕様）, tests/
+│  ├─ photon-core/    形式の型・封筒・データ形式・LT（Python と同一仕様）・封書, tests/
 │  ├─ photon-react/   useSender / useReader / on
 │  └─ photon-qr/      QrCodeFormat
 ├─ frontend/   Webアプリ（mock/ をもとに作り直し中。まだ空）
@@ -49,7 +49,7 @@ photon（TypeScript）:
 npm run typecheck    # photon の全パッケージ
 npm run lint         # ESLint（package.json に無い import・相対パスの import を禁止）
 npm test             # Vitest（photon-core の単体＋parity）
-npm run mutation     # Stryker（LT・封書・Base64 のミューテーション）
+npm run mutation     # Stryker（LT・封書・Base64・CRC-32・封筒・データ形式のミューテーション）
 ```
 
 parity（TS↔Python のバイト一致）は、先に Python でベクタを生成する:
