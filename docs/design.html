@@ -181,7 +181,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <li>次数サンプリングは <strong>2^32 スケールの整数CDF</strong>（浮動小数比較を避け、エンジン差に強くする）。</li>
 <li>CRC32 も共通。封書の並びは Web 側で変えたので、Python 版との合わせ方は未決（下の「photon の部品の分け方」）。</li>
 </ul></li>
-<li><strong>検証</strong>：Python が出したテストベクタ（symbol/frame）を JS が再現し、<strong>完全バイト一致</strong>を自動テスト（<code>photon/photon-core/tests/parity.test.ts</code>）。</li>
+<li><strong>検証</strong>：Python が出したテストベクタ（LT の symbol）を JS が再現し、<strong>完全バイト一致</strong>を自動テスト。封書の並びは未決なので止めている（<code>photon/photon-core/tests/parity.test.ts</code>）。</li>
 </ul>
 <h3>photon の部品の分け方</h3>
 <p>2次元コードで運ぶ部分は、画面から切り離した部品にする。読み書きの手順を3つの形式に分け、どれも差し替えられる。</p>
@@ -189,7 +189,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <thead><tr><th>形式</th><th>役目</th><th>用意しているもの</th></tr></thead>
 <tbody>
 <tr><td><code>DataFormat</code></td><td>値 ⇄ 本体のバイト列。中身の種類 <code>type</code>（文字列）と、入れる封筒を持つ</td><td><code>DataFormat.TEXT</code> / <code>DataFormat.FILE</code>（FRAME に入れる）。<code>new TextDataFormat(type, envelope)</code> で種類と封筒を選べる</td></tr>
-<tr><td><code>EnvelopeFormat</code></td><td>本体を2次元コード1枚ずつの中身に分け（<code>split</code>）、ばらばらに届いたものを集めて戻す（<code>createMerger</code>）。中身の種類も封筒に書く</td><td><code>EnvelopeFormat.FRAME</code>（LT＋封書）、<code>new UrlEnvelopeFormat(baseUrl)</code>（<code>&lt;baseUrl&gt;#&lt;種類の名前&gt;/&lt;本体の base64url&gt;</code>。外のカメラで読んでもアプリが開く）</td></tr>
+<tr><td><code>EnvelopeFormat</code></td><td>本体を2次元コード1枚ずつの中身に分け（<code>split</code>）、ばらばらに届いたものを集めて戻す（<code>createMerger</code>）。中身の種類も封筒に書く</td><td><code>EnvelopeFormat.FRAME</code>（LT＋封書、1通 256 バイト。<code>new FrameEnvelopeFormat(blockSize)</code> で量を選べる）、<code>new UrlEnvelopeFormat(baseUrl)</code>（<code>&lt;baseUrl&gt;#&lt;種類の名前&gt;/&lt;本体の base64url&gt;</code>。外のカメラで読んでもアプリが開く）</td></tr>
 <tr><td><code>CodeFormat</code></td><td>バイト列 ⇄ 2次元コードの絵（SVG）</td><td><code>QrCodeFormat</code>（photon-qr）</td></tr>
 </tbody>
 </table>
@@ -226,11 +226,12 @@ Python 版は QR に <code>base64(封書)</code> の文字列を入れている�
 <tr><td>seed</td><td>4</td><td>LT symbol の生成シード</td></tr>
 <tr><td>K</td><td>4</td><td>source block 総数</td></tr>
 <tr><td>total_len</td><td>4</td><td>元データのバイト長</td></tr>
-<tr><td>payload</td><td>可変</td><td>XOR済み symbol（block サイズ分）</td></tr>
+<tr><td>payload</td><td>B</td><td>XOR済み symbol（block サイズ B 分）</td></tr>
 <tr><td>crc32</td><td>4</td><td>ヘッダ＋ペイロードの端点チェック（QRのECCとは別）</td></tr>
 </tbody>
 </table>
-<p>block サイズ B は 256 に固めている（封書には書かない）。本体の上限は total_len で表せる 4GiB−1 バイト。payload が B ちょうどでないもの、K が total_len から決まる値と違うものは読まない。
+<p>block サイズ B は送る側が封筒を作るときに決める（既定 256）。封書には書かないが、payload の長さが B なので、読む側は設定なしでどの B も読める。
+本体の上限は total_len で表せる 4GiB−1 バイト、K の上限は 2^24。K が total_len と B から決まる値と違うもの、K が上限を超えるもの、同じ送信で B が変わるものは読まない。
 実装は <code>photon-core/envelope/Letter.ts</code>（<code>photonrelay/frame.py</code> は古い並びのまま）。</p>
 <hr />
 
@@ -276,7 +277,7 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 受信側の<strong>メーター</strong>（復号率・QR位置・鮮鋭度）を人が見て合わせる。</p>
 <ul>
 <li>送信側はテストパターンを低→高密度でラダー表示。受信側が安定して通る最高密度を選定（<code>qrio.DENSITY_LADDER</code>）。</li>
-<li>オートフォーカス（getUserMedia / opencv）。ボケたら密度（block/QRバージョン）を下げて通す。</li>
+<li>オートフォーカス（getUserMedia / opencv）。ボケたら密度（block サイズ B・QRバージョン）を下げて通す。B を変えると別の送信になり、受信側は最初から集め直す。</li>
 <li>解像度に余裕があれば ROI 切り出し。固定ジグを一度作ればゼロ調整。</li>
 </ul>
 <hr />
@@ -318,8 +319,8 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 <hr />
 
 <h2 id="16">16. 検証状況と未決</h2>
-<p><strong>検証済み（自動）</strong>：P0 コーデック parity（TS↔Python バイト一致）、uv クライアントの隔離環境実行、pytest／Vitest 一式、ミューテーション（Stryker／cosmic-ray）。
-P1 光学ループバックは旧Webアプリで確認済みだが、Webアプリと photon は作り直し中（photon は骨組みのみ、型チェックと ESLint は通る）。</p>
+<p><strong>検証済み（自動）</strong>：P0 コーデック parity（TS↔Python、今は LT の symbol だけバイト一致）、uv クライアントの隔離環境実行、pytest／Vitest 一式、ミューテーション（Stryker／cosmic-ray）。
+P1 光学ループバックは旧Webアプリで確認済みだが、Webアプリと photon は作り直し中（photon-core は実装済み、photon-react / photon-qr は骨組み）。</p>
 <p><strong>人の検証待ち</strong>：P2 光学実機、P4 P2P 実転送（2端末）。</p>
 <p><strong>未決</strong>：Python 版を新しい封書に合わせる方法（§7）、QR経由のP2Pシグナリング実装、密度ラダーの実測チューニング、LTパラメータ（c, δ, B）の実測、hero シナリオの確定。</p>
 </main>

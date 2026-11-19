@@ -35,6 +35,11 @@ describe("FileDataFormat", () =>
     expect(new TextDecoder().decode(r.data)).toBe("hello");
   });
 
+  it("名前の UTF-8 が壊れていれば null", () =>
+  {
+    expect(DataFormat.FILE.decode(new Uint8Array([0, 2, 0xff, 0xfe, 1, 2]))).toBeNull();
+  });
+
   it("日本語ファイル名も保持する", () =>
   {
     const r = roundTrip("メモ.txt", new Uint8Array([9]));

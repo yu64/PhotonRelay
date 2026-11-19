@@ -12,7 +12,8 @@ export interface EnvelopeFormat<TProgress>
 
 // 用意している封筒。型の EnvelopeFormat と同じ名前で、Photon.EnvelopeFormat.FRAME のように使う。
 export const EnvelopeFormat = {
-  FRAME: FrameEnvelopeFormat,
+  // 1通に 256 バイト。
+  FRAME: new FrameEnvelopeFormat(256),
 } as const;
 
 export interface SplitResult

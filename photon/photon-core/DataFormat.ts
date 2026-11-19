@@ -1,7 +1,6 @@
-import type { EnvelopeFormat } from "photon-core/EnvelopeFormat";
+import { EnvelopeFormat } from "photon-core/EnvelopeFormat";
 import { TextDataFormat } from "photon-core/data/TextDataFormat";
 import { FileDataFormat } from "photon-core/data/FileDataFormat";
-import { FrameEnvelopeFormat } from "photon-core/envelope/FrameEnvelopeFormat";
 
 // 値と、封筒に入れる本体のバイト列とを変換する形式。どの封筒に入れるかも形式が決める。
 export interface DataFormat<TContent, TProgress>
@@ -13,8 +12,8 @@ export interface DataFormat<TContent, TProgress>
   decode(body: Uint8Array): TContent | null;
 }
 
-// 用意している形式。フレームの封筒に入れる。型の DataFormat と同じ名前で、Photon.DataFormat.TEXT のように使う。
+// 用意している形式。同じフレームの封筒（EnvelopeFormat.FRAME）に入れるので、読む側の merger も1つで済む。型の DataFormat と同じ名前で、Photon.DataFormat.TEXT のように使う。
 export const DataFormat = {
-  TEXT: new TextDataFormat("photon.text", FrameEnvelopeFormat),
-  FILE: new FileDataFormat("photon.file", FrameEnvelopeFormat),
+  TEXT: new TextDataFormat("photon.text", EnvelopeFormat.FRAME),
+  FILE: new FileDataFormat("photon.file", EnvelopeFormat.FRAME),
 } as const;

@@ -7,7 +7,7 @@ export interface SenderState
 }
 
 // photon-core の createCodes で作った絵を、interval ごとに sheetSize 枚ずつ切り替えて出す。
-// 作り直すと送信が別のもの（session_id が変わる）になり、受信側の集めかけが無駄になる。createCodes は content か dataFormat が変わったときだけ呼ぶ。
+// 作り直すと送信が別のもの（session_id が変わる）になり、受信側の集めかけが無駄になる。createCodes は content・dataFormat・codeFormat のどれかが変わったときだけ呼ぶ。
 export function useSender<TContent, TProgress>(
   _content: TContent | null,
   _dataFormat: DataFormat<TContent, TProgress>,

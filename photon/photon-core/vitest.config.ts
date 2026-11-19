@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// photon-core のテスト。いまはコーデック（frame / fountain / b64 / envelope）だけを確かめる。
+// photon-core の単体テストと、Python 版との parity。
 export default defineConfig({
   test: {
     environment: "node",

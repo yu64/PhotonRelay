@@ -43,7 +43,16 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
     }
     const nameLen = new DataView(body.buffer, body.byteOffset, body.length).getUint16(0, false);
     const end = Math.min(2 + nameLen, body.length);
-    const name = new TextDecoder().decode(body.subarray(2, end));
+    // 名前の UTF-8 が壊れていれば、TextDataFormat と同じく戻せないものとして null にする。
+    let name: string;
+    try
+    {
+      name = new TextDecoder("utf-8", { fatal: true }).decode(body.subarray(2, end));
+    }
+    catch
+    {
+      return null;
+    }
     return { name, data: body.slice(end) };
   }
 }

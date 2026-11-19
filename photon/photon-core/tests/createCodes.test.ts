@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import type { CodeFormat } from "photon-core/CodeFormat";
 import { DataFormat } from "photon-core/DataFormat";
 import { createCodes } from "photon-core/createCodes";
-import { FrameEnvelopeFormat } from "photon-core/envelope/FrameEnvelopeFormat";
 
 // 中身をそのまま文字にして持つだけの、試し用の2次元コード。
 const hexCodeFormat: CodeFormat = {
@@ -27,7 +26,7 @@ describe("createCodes", () =>
   {
     const text = "光で運ぶ".repeat(200);
     const result = createCodes(text, DataFormat.TEXT, hexCodeFormat);
-    const merge = FrameEnvelopeFormat.createMerger([DataFormat.TEXT.type]);
+    const merge = DataFormat.TEXT.envelope.createMerger([DataFormat.TEXT.type]);
     const finished = result.codes.take(result.completeCount).toArray()
       .map((image) => merge(hexToBytes(image.markup)))
       .find((r) => r.type === "finish");
