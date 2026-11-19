@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// photon-qr の単体テスト。zxing-wasm の wasm は data URL にして読ませる。
+// photon-qr の単体テスト（QR の読み書き）。
 export default defineConfig({
   test: {
     environment: "node",
