@@ -4,7 +4,7 @@ import { encodeModules, type Ecc } from "photon-qr/QrModules";
 
 export interface QrCodeOptions
 {
-  // zxing-wasm の zxing_reader.wasm の URL。渡さないと CDN へ取りに行き、オフラインで読めないので必ず渡す。
+  // zxing-wasm の zxing_reader.wasm の URL。zxing-wasm は既定のままだと CDN へ取りに行き、オフラインで読めないので、必ずもらう。
   // Vite なら import wasmUrl from "zxing-wasm/reader/zxing_reader.wasm?url" で取れる。
   readonly wasmUrl: string;
   // 誤り訂正の強さ。既定は Python 版（photonrelay/qrio.py）と同じ M。
