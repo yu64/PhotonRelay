@@ -1,0 +1,223 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { DataFormat, type CodeFormat, type SvgImage } from "photon-core";
+import { useSender } from "photon-react/useSender";
+
+// 封書のバイト列をそのまま16進にして絵の代わりにする。読み取りはしない。
+const codeFormat: CodeFormat = {
+  draw(data)
+  {
+    return { markup: [...data].map((b) => b.toString(16).padStart(2, "0")).join("") };
+  },
+  async detect()
+  {
+    return [];
+  },
+};
+
+// 封書（設計書 §9）の session_id（5〜6バイト目）と seed（7〜10バイト目）。
+function sessionOf(image: SvgImage): string
+{
+  return image.markup.slice(10, 14);
+}
+
+function seedOf(image: SvgImage): number
+{
+  return parseInt(image.markup.slice(14, 22), 16);
+}
+
+// 絵の頭に印を付ける CodeFormat。どちらで描いたかを見分ける。
+const markedCodeFormat: CodeFormat = {
+  draw(data)
+  {
+    return { markup: `marked:${codeFormat.draw(data).markup}` };
+  },
+  detect: codeFormat.detect,
+};
+
+interface Props
+{
+  readonly content: string | null;
+  readonly isRunning: boolean;
+  readonly sheetSize?: number;
+  readonly interval?: number;
+  readonly codeFormat?: CodeFormat;
+}
+
+function render(initial: Props)
+{
+  return renderHook(
+    (props: Props) => useSender(props.content, DataFormat.TEXT, {
+      codeFormat: props.codeFormat ?? codeFormat,
+      sheetSize: props.sheetSize ?? 4,
+      interval: props.interval ?? 100,
+      isRunning: props.isRunning,
+    }),
+    { initialProps: initial }
+  );
+}
+
+describe("useSender", () =>
+{
+  beforeEach(() =>
+  {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() =>
+  {
+    // 偽のタイマーで張った interval を、偽のタイマーのうちに片付ける。
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("content が null なら何も出さない", () =>
+  {
+    const { result } = render({ content: null, isRunning: true });
+    expect(result.current.sheet).toEqual([]);
+  });
+
+  it("止まっているあいだは何も出さない", () =>
+  {
+    const { result } = render({ content: "hello", isRunning: false });
+    expect(result.current.sheet).toEqual([]);
+  });
+
+  it("動かすとすぐに sheetSize 枚を出し、interval ごとに続きへ切り替える", () =>
+  {
+    const { result } = render({ content: "hello", isRunning: true, sheetSize: 3 });
+    expect(result.current.sheet.map(seedOf)).toEqual([0, 1, 2]);
+    act(() =>
+    {
+      vi.advanceTimersByTime(99);
+    });
+    expect(result.current.sheet.map(seedOf)).toEqual([0, 1, 2]);
+    act(() =>
+    {
+      vi.advanceTimersByTime(1);
+    });
+    expect(result.current.sheet.map(seedOf)).toEqual([3, 4, 5]);
+  });
+
+  it("止めてまた動かすと、同じ送信の続きから出す", () =>
+  {
+    const { result, rerender } = render({ content: "hello", isRunning: true, sheetSize: 2 });
+    const first = result.current.sheet;
+    rerender({ content: "hello", isRunning: false, sheetSize: 2 });
+    expect(result.current.sheet).toEqual([]);
+    rerender({ content: "hello", isRunning: true, sheetSize: 2 });
+    expect(result.current.sheet.map(seedOf)).toEqual([2, 3]);
+    expect(result.current.sheet.map(sessionOf)).toEqual(first.map(sessionOf));
+  });
+
+  it("同じ値で描き直しても、送信は作り直さない", () =>
+  {
+    const { result, rerender } = render({ content: "hello", isRunning: true, sheetSize: 1 });
+    const session = sessionOf(result.current.sheet[0]);
+    rerender({ content: "hello", isRunning: true, sheetSize: 1 });
+    act(() =>
+    {
+      vi.advanceTimersByTime(100);
+    });
+    expect(sessionOf(result.current.sheet[0])).toBe(session);
+    expect(seedOf(result.current.sheet[0])).toBe(1);
+  });
+
+  it("content が変わったら、別の送信を最初から出す", () =>
+  {
+    const { result, rerender } = render({ content: "hello", isRunning: true, sheetSize: 1 });
+    act(() =>
+    {
+      vi.advanceTimersByTime(300);
+    });
+    rerender({ content: "world", isRunning: true, sheetSize: 1 });
+    // session_id は乱数なので、たまたま同じになることがある。中身（"world"）が入っていることで見る。
+    expect(seedOf(result.current.sheet[0])).toBe(0);
+    expect(result.current.sheet[0].markup).toContain(Buffer.from("world").toString("hex"));
+  });
+
+  it("content が変わった直後の描画でも、前の送信の絵は出さない", () =>
+  {
+    const rendered: (readonly SvgImage[])[] = [];
+    const { rerender } = renderHook(
+      (props: { readonly content: string }) =>
+      {
+        const state = useSender(props.content, DataFormat.TEXT, { codeFormat, sheetSize: 1, interval: 100, isRunning: true });
+        rendered.push(state.sheet);
+        return state;
+      },
+      { initialProps: { content: "hello" } }
+    );
+    const helloHex = Buffer.from("hello").toString("hex");
+    const before = rendered.length;
+    rerender({ content: "world" });
+    const after = rendered.slice(before);
+    expect(after.length).toBeGreaterThan(0);
+    for(const sheet of after)
+    {
+      expect(sheet.some((image) => image.markup.includes(helloHex))).toBe(false);
+    }
+  });
+
+  it("止めたあとと外したあとは、タイマーを残さない", () =>
+  {
+    const { result, rerender, unmount } = render({ content: "hello", isRunning: true, sheetSize: 1 });
+    expect(vi.getTimerCount()).toBe(1);
+    rerender({ content: "hello", isRunning: false, sheetSize: 1 });
+    expect(vi.getTimerCount()).toBe(0);
+    act(() =>
+    {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.sheet).toEqual([]);
+    rerender({ content: "hello", isRunning: true, sheetSize: 1 });
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("動いているあいだに interval を変えると、新しい間隔で切り替える", () =>
+  {
+    const { result, rerender } = render({ content: "hello", isRunning: true, sheetSize: 1, interval: 100 });
+    rerender({ content: "hello", isRunning: true, sheetSize: 1, interval: 500 });
+    const seed = seedOf(result.current.sheet[0]);
+    act(() =>
+    {
+      vi.advanceTimersByTime(499);
+    });
+    expect(seedOf(result.current.sheet[0])).toBe(seed);
+    act(() =>
+    {
+      vi.advanceTimersByTime(1);
+    });
+    expect(seedOf(result.current.sheet[0])).toBe(seed + 1);
+  });
+
+  it("動いているあいだに sheetSize を変えると、新しい枚数で出す", () =>
+  {
+    const { result, rerender } = render({ content: "hello", isRunning: true, sheetSize: 1 });
+    rerender({ content: "hello", isRunning: true, sheetSize: 3 });
+    expect(result.current.sheet).toHaveLength(3);
+    act(() =>
+    {
+      vi.advanceTimersByTime(100);
+    });
+    expect(result.current.sheet).toHaveLength(3);
+  });
+
+  it("codeFormat が変わったら、新しい codeFormat で送信を作り直す", () =>
+  {
+    const { result, rerender } = render({ content: "hello", isRunning: true, sheetSize: 1 });
+    rerender({ content: "hello", isRunning: true, sheetSize: 1, codeFormat: markedCodeFormat });
+    expect(result.current.sheet[0].markup.startsWith("marked:")).toBe(true);
+    expect(seedOf({ markup: result.current.sheet[0].markup.slice("marked:".length) })).toBe(0);
+  });
+
+  it("sheetSize が 1 以上の整数でなければ投げる", () =>
+  {
+    for(const sheetSize of [0, 1.5, Number.NaN])
+    {
+      expect(() => render({ content: "hello", isRunning: true, sheetSize })).toThrow(/sheetSize/);
+    }
+  });
+});

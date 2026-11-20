@@ -136,7 +136,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 ├─ eslint.config.mjs                     # photon の import の決まり（§7）
 ├─ photon/                               # 2次元コードで運ぶ部品（パッケージ "photon"＝下の3つをまとめたもの）
 │  ├─ photon-core/   形式の型、封筒（Frame / Url）、データ形式（Text / File）、LT・封書・Base64・CRC-32、tests/
-│  ├─ photon-react/  useSender / useReader / on
+│  ├─ photon-react/  useSender / useReader / on、tests/
 │  └─ photon-qr/     QrCodeFormat（qrcode-generator / zxing-wasm）、tests/
 ├─ frontend/                             # Webアプリ（mock/ をもとに作り直し中。まだ空）
 ├─ mock/                                 # 画面のモック（React＋Vite）
@@ -197,7 +197,8 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <li>読み取った中身は、全部の封筒の merger（封筒ごとに1つ。読み取り1回分の状態を持つ）に渡す。merger は自分の目印で判断し、新しく読むものが無ければ（自分の封筒でない、受け取らない種類、壊れている、もう読んだ（捨てた送信も含む））skip する。揃ったら、その封筒を使い、封筒に書かれた種類が合う <code>on(format, handle)</code> に渡す。進み具合も、封筒と種類の組で形式に結び付ける。</li>
 <li>中身の種類は、誰が形式を足してもぶつからないよう文字列にする。同じ中身を設定の違う封筒に入れるときは、同じ種類を使ってよい（封筒が違えば merger もハンドラも別）。FRAME は名前の crc32（4バイト）を封書ごとに書き、merger は受け取る種類の名前から同じ値を作って照らし合わせる。受け取る種類どうしで crc32 がぶつかるときは、createMerger が例外を投げる。</li>
 <li><strong>送信の決まり</strong>：送る側は、1つの種類につき1度に1つの送信だけを映す（送信を作り直したら、前の送信は映さない）。FRAME の merger は種類ごとに1つの送信だけを組み立て、違う送信の封書が来たら、今の送信を捨てて乗り換える。直前に揃えたか捨てた送信の封書は読まない（揃ったあとも映り続ける絵や、切り替わりの1コマに混ざった前の絵を、新しい送信と取り違えないため）。この印を直前の1つだけにするのは、session_id（16ビットの乱数）が昔の送信とたまたま同じになった新しい送信を読み落とさないため。決まりを外れたとき（古い送信が映り込む、同じ種類を2台が同時に送る）は揃わないことがあるが、それでよい。既知の制限：直前の送信とたまたま同じ番号になった新しい送信は揃わない（送信1回ごとに 1/65536）。</li>
-<li>カメラと P2P は hook に入れない。カメラの映像は画面が用意して <code>useReader</code> に渡し、P2P は別にする。</li>
+<li>受信を止めて動かし直すと merger を作り直すので、まだ映っている送信はもう一度揃い、同じ中身がもう一度ハンドラに届く（送信の決まりを外れたときも、もう一度届くことがある）。重なりの扱い（ハンドラに送信の印を渡すか）は、受信の履歴の画面を作るときに決める。受信中の進み具合（今は戻せた block の割合）を、受け取った枚数・要る枚数の目安・大きさを持つ形にするかも、受信画面を作るときに決める。</li>
+<li>カメラと P2P は hook に入れない。画面がカメラの映像からコマを拾って <code>useReader</code> の <code>read</code> に渡し、P2P は別にする（<code>useReader</code> は video を持たないので、ほかの hook と video を分け合える）。<code>useReader</code> は読み取りの失敗を <code>error</code> に出し、読み取りは続ける。送信側には進み具合を出さない（噴水符号の絵は終わりなく新しく、何周目という区切りが無い）。</li>
 <li>依存は photon-react / photon-qr → photon-core の一方向。各パッケージは自分の package.json に書いたものだけを import する（ESLint で検査。相対パスの import も禁止）。</li>
 <li><strong>未決</strong>：封書のヘッダーに種類を入れたので、Python 版とはバイトが合わない（parity の封書の検査は止めている）。Web 側は2次元コードをバイト列のまま読むが、Python 版は base64 の文字列で運んでいる。隔離PCとつなぐ前に、Python 版をどう合わせるかを決める。</li>
 </ul>
@@ -308,7 +309,7 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 <h2 id="15">15. テスト計画</h2>
 <ul>
 <li><strong>単体（Python, pytest）</strong>：frame / fountain / qrio / T0ソフトloopback / 光学統合（画像）。</li>
-<li><strong>単体（TS, Vitest）</strong>：photon-core の振る舞い（LT のデコーダ・K=1・境界、封書、FileDataFormat）と、photon-qr の読み戻し（QR に描いたマス目を zxing-wasm で読む）。<code>npm test</code>。</li>
+<li><strong>単体（TS, Vitest）</strong>：photon-core の振る舞い（LT のデコーダ・K=1・境界、封書、FileDataFormat）、photon-qr の読み戻し（QR に描いたマス目を zxing-wasm で読む）、photon-react の useSender・useReader（偽の2次元コードで、切り替え・組み立て・振り分けを見る）。<code>npm test</code>。</li>
 <li><strong>parity / ゴールデン</strong>：<code>gen_vectors.py</code> → <code>fixtures/vectors.json</code>（固定）。TS(Vitest) と Python(pytest)
 が同じ固定ベクタに対し symbol/frame のバイト一致・全フィールド・相互復号を検証（複数Kを含む）。</li>
 <li><strong>E2E（Playwright）</strong>：送信QRを <code>captureStream</code> で仮想カメラに流し、受信で復元する光学ループバック。実機不要・決定的。旧Webアプリと一緒に撤去したので、作り直し後に用意する。</li>
@@ -321,7 +322,7 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 
 <h2 id="16">16. 検証状況と未決</h2>
 <p><strong>検証済み（自動）</strong>：P0 コーデック parity（TS↔Python、今は LT の symbol だけバイト一致）、uv クライアントの隔離環境実行、pytest／Vitest 一式、ミューテーション（Stryker／cosmic-ray）。
-P1 光学ループバックは旧Webアプリで確認済みだが、Webアプリと photon は作り直し中（photon-core / photon-qr は実装済み、photon-react は骨組み）。</p>
+P1 光学ループバックは旧Webアプリで確認済みだが、Webアプリは作り直し中（photon は実装済み。画面はまだ）。</p>
 <p><strong>人の検証待ち</strong>：P2 光学実機、P4 P2P 実転送（2端末）。</p>
 <p><strong>未決</strong>：Python 版を新しい封書に合わせる方法（§7）、QR経由のP2Pシグナリング実装、密度ラダーの実測チューニング、LTパラメータ（c, δ, B）の実測、hero シナリオの確定。</p>
 </main>

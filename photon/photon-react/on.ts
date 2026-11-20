@@ -10,7 +10,7 @@ export interface ReadHandler
   receive(body: Uint8Array): void;
 }
 
-// 形式と、その形式の値を受け取るハンドラを組にする。
+// 形式と、その形式の値を受け取るハンドラを組にする。描画のたびに作り直してよい（useReader は封筒と種類で見る）。
 export function on<TContent, TProgress>(
   format: DataFormat<TContent, TProgress>,
   handle: (content: TContent) => void

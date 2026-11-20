@@ -11,7 +11,7 @@
   "scripts": {
     "typecheck": "npm --workspace photon-core --workspace photon-react --workspace photon-qr --workspace photon run typecheck",
     "lint": "eslint photon",
-    "test": "npm --workspace photon-core --workspace photon-qr run test",
+    "test": "npm --workspace photon-core --workspace photon-qr --workspace photon-react run test",
     "mutation": "npm --workspace photon-core run mutation",
     "gen:vectors": "python client/tool/gen_vectors.py",
     "mock": "npm --workspace mock run dev",
