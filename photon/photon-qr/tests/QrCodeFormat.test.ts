@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { QrCodeFormat } from "photon-qr/QrCodeFormat";
-import { encodeModules, type Ecc } from "photon-qr/QrModules";
+import { encodeModules, type QrEcc } from "photon-qr/QrModules";
 
 // Node の fetch は file: を読めないので、wasm を data URL にして渡す。
 const wasmPath = createRequire(import.meta.url).resolve("zxing-wasm/reader/zxing_reader.wasm");
@@ -81,7 +81,7 @@ describe("QrCodeFormat", () =>
     expect([...found[0].data]).toEqual([...data]);
   });
 
-  it.each<[Ecc, number]>([["L", 1], ["M", 300], ["Q", 600], ["H", 1000]])("誤り訂正 %s・%i バイトを読み戻せる", async (ecc, n) =>
+  it.each<[QrEcc, number]>([["L", 1], ["M", 300], ["Q", 600], ["H", 1000]])("誤り訂正 %s・%i バイトを読み戻せる", async (ecc, n) =>
   {
     const data = fillBytes(n, n);
     const found = await format.detect(rasterize(encodeModules(data, ecc), 4, 3));
@@ -179,9 +179,9 @@ describe("QrCodeFormat.draw", () =>
   it("誤り訂正を強くすると、同じ量でもマスが増える", () =>
   {
     const data = fillBytes(200, 5);
-    const sizeOf = (ecc: Ecc): number => encodeModules(data, ecc).length;
+    const sizeOf = (ecc: QrEcc): number => encodeModules(data, ecc).length;
     expect(sizeOf("L")).toBeLessThan(sizeOf("H"));
-    const viewBox = (ecc: Ecc): string | undefined => new QrCodeFormat({ wasmUrl, ecc }).draw(data).markup.match(/viewBox="([^"]+)"/)?.[1];
+    const viewBox = (ecc: QrEcc): string | undefined => new QrCodeFormat({ wasmUrl, ecc }).draw(data).markup.match(/viewBox="([^"]+)"/)?.[1];
     expect(viewBox("H")).toBe(`0 0 ${sizeOf("H") + 8} ${sizeOf("H") + 8}`);
   });
 });

@@ -1,11 +1,12 @@
 import qrcode from "qrcode-generator";
 
 // QR の誤り訂正の強さ。強いほど汚れに強いが、1枚に入る量は減る。
-export type Ecc = "L" | "M" | "Q" | "H";
+export type QrEcc = "L" | "M" | "Q" | "H";
 
 // バイト列を QR のマス目にする。true が黒。周りの余白は含まない。
 // 型番号は入る量から自動で選ぶ。入りきらないときは投げる。
-export function encodeModules(data: Uint8Array, ecc: Ecc): boolean[][]
+// 空のバイト列も描けるが、zxing-wasm はそれを読まない（今の封筒は空のものを出さない）。
+export function encodeModules(data: Uint8Array, ecc: QrEcc): boolean[][]
 {
   const qr = qrcode(0, ecc);
   // Byte モードは文字ごとに下位8ビットを取るので、1バイトを1文字にして渡せばそのまま入る。

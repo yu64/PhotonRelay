@@ -1,26 +1,28 @@
 import { prepareZXingModule, readBarcodes, type ZXingModuleOverrides } from "zxing-wasm/reader";
 import type { CodeFormat, Detected, SvgImage } from "photon-core";
-import { encodeModules, type Ecc } from "photon-qr/QrModules";
+import { encodeModules, type QrEcc } from "photon-qr/QrModules";
 
-export interface QrCodeOptions
+export interface QrCodeFormatOptions
 {
   // zxing-wasm の zxing_reader.wasm の URL。zxing-wasm は既定のままだと CDN へ取りに行き、オフラインで読めないので、必ずもらう。
   // Vite なら import wasmUrl from "zxing-wasm/reader/zxing_reader.wasm?url" で取れる。
   readonly wasmUrl: string;
   // 誤り訂正の強さ。既定は Python 版（photonrelay/qrio.py）と同じ M。
-  readonly ecc?: Ecc;
+  readonly ecc?: QrEcc;
 }
 
 // QR。qrcode-generator と zxing-wasm を使うのは、このパッケージの中だけ。
 // draw は QR の周りの余白（4マス）も SVG に含め、shape-rendering="crispEdges" を付ける。
 // detect はバイト列をそのまま受け取るため zxing-wasm を直接使う（ブラウザ標準の BarcodeDetector は文字列しか返さない）。
+// 1回作って使い回す（作り直すと、useSender が createCodes をやり直し、送信が別のものになる）。
 // zxing-wasm の wasm はライブラリ全体で1つなので、wasmUrl の違う QrCodeFormat を交互に使うと、そのたびに読み直しになる。
 export class QrCodeFormat implements CodeFormat
 {
-  readonly ecc: Ecc;
+  // 誤り訂正の強さ。強いほど汚れに強いが、1枚に入る量は減る。
+  readonly ecc: QrEcc;
   private readonly overrides: ZXingModuleOverrides;
 
-  constructor(options: QrCodeOptions)
+  constructor(options: QrCodeFormatOptions)
   {
     this.ecc = options.ecc ?? "M";
     const wasmUrl = options.wasmUrl;

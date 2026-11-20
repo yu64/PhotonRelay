@@ -137,7 +137,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 ├─ photon/                               # 2次元コードで運ぶ部品（パッケージ "photon"＝下の3つをまとめたもの）
 │  ├─ photon-core/   形式の型、封筒（Frame / Url）、データ形式（Text / File）、LT・封書・Base64・CRC-32、tests/
 │  ├─ photon-react/  useSender / useReader / on
-│  └─ photon-qr/     QrCodeFormat（qrcode-generator / zxing-wasm）
+│  └─ photon-qr/     QrCodeFormat（qrcode-generator / zxing-wasm）、tests/
 ├─ frontend/                             # Webアプリ（mock/ をもとに作り直し中。まだ空）
 ├─ mock/                                 # 画面のモック（React＋Vite）
 ├─ client/                               # Python 光学クライアント＋共有コーデック
@@ -190,7 +190,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <tbody>
 <tr><td><code>DataFormat</code></td><td>値 ⇄ 本体のバイト列。中身の種類 <code>type</code>（文字列）と、入れる封筒を持つ</td><td><code>DataFormat.TEXT</code> / <code>DataFormat.FILE</code>（FRAME に入れる）。<code>new TextDataFormat(type, envelope)</code> で種類と封筒を選べる</td></tr>
 <tr><td><code>EnvelopeFormat</code></td><td>本体を2次元コード1枚ずつの中身に分け（<code>split</code>）、ばらばらに届いたものを集めて戻す（<code>createMerger</code>）。中身の種類も封筒に書く</td><td><code>EnvelopeFormat.FRAME</code>（LT＋封書、B=256。<code>new FrameEnvelopeFormat(blockSize)</code> で量を選べる。B が違えば別の封筒）、<code>new UrlEnvelopeFormat(baseUrl)</code>（<code>&lt;baseUrl&gt;#&lt;種類の名前&gt;/&lt;本体の base64url&gt;</code>。外のカメラで読んでもアプリが開く）</td></tr>
-<tr><td><code>CodeFormat</code></td><td>バイト列 ⇄ 2次元コードの絵（SVG）</td><td><code>QrCodeFormat</code>（photon-qr）。<code>new QrCodeFormat({ wasmUrl, ecc })</code>。zxing-wasm の wasm は CDN に取りに行かせず、アプリが同じ所から配って URL を渡す（オフラインで読むため）。ecc の既定は M</td></tr>
+<tr><td><code>CodeFormat</code></td><td>バイト列 ⇄ 2次元コードの絵（SVG）</td><td><code>QrCodeFormat</code>（photon-qr）。<code>new QrCodeFormat({ wasmUrl, ecc })</code>。zxing-wasm の wasm は CDN に取りに行かせず、アプリが同じ所から配って URL を渡す（オフラインで読むため）。ecc の既定は M。封筒と同じく1回作って使い回す</td></tr>
 </tbody>
 </table>
 <ul>
@@ -307,7 +307,7 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 <h2 id="15">15. テスト計画</h2>
 <ul>
 <li><strong>単体（Python, pytest）</strong>：frame / fountain / qrio / T0ソフトloopback / 光学統合（画像）。</li>
-<li><strong>単体（TS, Vitest）</strong>：photon-core の振る舞い（LT のデコーダ・K=1・境界、封書、FileDataFormat）。<code>npm test</code>。</li>
+<li><strong>単体（TS, Vitest）</strong>：photon-core の振る舞い（LT のデコーダ・K=1・境界、封書、FileDataFormat）と、photon-qr の読み戻し（QR に描いたマス目を zxing-wasm で読む）。<code>npm test</code>。</li>
 <li><strong>parity / ゴールデン</strong>：<code>gen_vectors.py</code> → <code>fixtures/vectors.json</code>（固定）。TS(Vitest) と Python(pytest)
 が同じ固定ベクタに対し symbol/frame のバイト一致・全フィールド・相互復号を検証（複数Kを含む）。</li>
 <li><strong>E2E（Playwright）</strong>：送信QRを <code>captureStream</code> で仮想カメラに流し、受信で復元する光学ループバック。実機不要・決定的。旧Webアプリと一緒に撤去したので、作り直し後に用意する。</li>
