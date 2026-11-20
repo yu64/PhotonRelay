@@ -164,7 +164,8 @@ describe("QrCodeFormat.draw", () =>
     expect(markup).toContain(`viewBox="0 0 ${size} ${size}"`);
     expect(markup).toContain(`shape-rendering="crispEdges"`);
     expect(markup).toContain(`<rect width="${size}" height="${size}" fill="#fff"/>`);
-    const cells = [...markup.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    // 同じ行で続く黒マスは1つの長方形にまとめてあるので、1マスずつに戻して比べる。
+    const cells = [...markup.matchAll(/M(\d+) (\d+)h(\d+)v1h-\3z/g)].flatMap((m) => Array.from({ length: Number(m[3]) }, (_, i) => [Number(m[1]) + i, Number(m[2])]));
     const expected: number[][] = [];
     modules.forEach((line, row) => line.forEach((isDark, col) =>
     {

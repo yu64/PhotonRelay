@@ -21,6 +21,8 @@ export class QrCodeFormat implements CodeFormat
   // 誤り訂正の強さ。強いほど汚れに強いが、1枚に入る量は減る。
   readonly ecc: QrEcc;
   private readonly overrides: ZXingModuleOverrides;
+  // detect で画素を取り出すキャンバス。コマごとに作ると、1080p で毎回 8MB ほどを作っては捨てるので、1つを使い回す。
+  private pixels: { readonly canvas: OffscreenCanvas; readonly context: OffscreenCanvasRenderingContext2D } | null = null;
 
   constructor(options: QrCodeFormatOptions)
   {
@@ -35,16 +37,26 @@ export class QrCodeFormat implements CodeFormat
   {
     const modules = encodeModules(data, this.ecc);
     const size = modules.length + MARGIN * 2;
+    // 同じ行で続く黒マスは、1つの長方形にまとめる（SVG の文字数がおよそ半分になる）。
     const dark: string[] = [];
     modules.forEach((line, row) =>
     {
-      line.forEach((isDark, col) =>
+      let col = 0;
+      while(col < line.length)
       {
-        if(isDark)
+        if(!line[col])
         {
-          dark.push(`M${col + MARGIN} ${row + MARGIN}h1v1h-1z`);
+          col++;
+          continue;
         }
-      });
+        const start = col;
+        while(col < line.length && line[col])
+        {
+          col++;
+        }
+        const width = col - start;
+        dark.push(`M${start + MARGIN} ${row + MARGIN}h${width}v1h-${width}z`);
+      }
     });
     const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">`
       + `<rect width="${size}" height="${size}" fill="#fff"/>`
@@ -56,11 +68,55 @@ export class QrCodeFormat implements CodeFormat
   async detect(src: ImageBitmapSource): Promise<readonly Detected[]>
   {
     prepareZXingModule({ overrides: this.overrides, equalityFn: isSameWasm });
-    const results = await readBarcodes(await toImageData(src), { formats: ["QRCode"] });
+    const results = await readBarcodes(await this.toImageData(src), { formats: ["QRCode"] });
     return results.map((result) => ({
       data: result.bytes,
       box: [result.position.topLeft, result.position.topRight, result.position.bottomRight, result.position.bottomLeft],
     }));
+  }
+
+  // zxing-wasm に渡すため、画素を取り出す。ImageData はそのまま使う。
+  private async toImageData(src: ImageBitmapSource): Promise<ImageData>
+  {
+    if(isImageData(src))
+    {
+      return src;
+    }
+    const bitmap = await createImageBitmap(src);
+    try
+    {
+      const { canvas, context } = this.getPixels();
+      // 大きさを変えると中身も消えるので、違うときだけ変える。
+      if(canvas.width !== bitmap.width || canvas.height !== bitmap.height)
+      {
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+      }
+      // 前のコマの上に重ねず、上書きで描く（透明な画素から前のコマが透けないように）。大きさを変えると描き方も元に戻るので、描く前に毎回入れる。
+      context.globalCompositeOperation = "copy";
+      context.drawImage(bitmap, 0, 0);
+      return context.getImageData(0, 0, bitmap.width, bitmap.height);
+    }
+    finally
+    {
+      bitmap.close();
+    }
+  }
+
+  private getPixels(): { readonly canvas: OffscreenCanvas; readonly context: OffscreenCanvasRenderingContext2D }
+  {
+    if(this.pixels === null)
+    {
+      const canvas = new OffscreenCanvas(1, 1);
+      // カメラの毎フレームで画素を読み出すので、読み出し向けにする。
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if(context === null)
+      {
+        throw new Error("OffscreenCanvas の 2d が使えない");
+      }
+      this.pixels = { canvas, context };
+    }
+    return this.pixels;
   }
 }
 
@@ -75,32 +131,6 @@ function isSameWasm(cached: ZXingModuleOverrides, next: ZXingModuleOverrides): b
 }
 
 const WASM_FILE = "zxing_reader.wasm";
-
-// zxing-wasm に渡すため、画素を取り出す。ImageData はそのまま使う。
-async function toImageData(src: ImageBitmapSource): Promise<ImageData>
-{
-  if(isImageData(src))
-  {
-    return src;
-  }
-  const bitmap = await createImageBitmap(src);
-  try
-  {
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    // カメラの毎フレームで画素を読み出すので、読み出し向けにする。
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if(context === null)
-    {
-      throw new Error("OffscreenCanvas の 2d が使えない");
-    }
-    context.drawImage(bitmap, 0, 0);
-    return context.getImageData(0, 0, bitmap.width, bitmap.height);
-  }
-  finally
-  {
-    bitmap.close();
-  }
-}
 
 // ImageData の無い環境（Node のテスト）でも見分けられるよう、形で見る。zxing-wasm も同じ見方をする。
 function isImageData(src: ImageBitmapSource): src is ImageData
