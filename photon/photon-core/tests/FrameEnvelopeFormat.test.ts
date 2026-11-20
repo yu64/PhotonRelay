@@ -93,6 +93,69 @@ describe("FrameEnvelopeFormat", () =>
     expect(byType.get("test.b")).toEqual([...b]);
   });
 
+  it("同じ種類の新しい送信が来たら、前の送信は捨て、その封書はもう読まない", () =>
+  {
+    const merge = frame.createMerger(["test.a"]);
+    const old = frame.split(fillBytes(3000, 14), "test.a").parts.take(30).toArray();
+    // session_id は 16 ビットの乱数なので、たまたま同じなら作り直す。take は元の iterator を閉じるので、1回で配列にする。
+    let next = frame.split(fillBytes(3000, 15), "test.a").parts.take(1).toArray();
+    while(Letter.decode(next[0]).session_id === Letter.decode(old[0]).session_id)
+    {
+      next = frame.split(fillBytes(3000, 15), "test.a").parts.take(1).toArray();
+    }
+    expect(feed(merge, old.slice(0, 10)).every((r) => r.type === "reading")).toBe(true);
+    expect(feed(merge, next)[0].type).toBe("reading");
+    expect(feed(merge, old.slice(10)).every((r) => r.type === "skip")).toBe(true);
+  });
+
+  it("捨てた送信の封書があとで来ても読まず、新しい送信の途中を捨て返さない", () =>
+  {
+    const merge = frame.createMerger(["test.a"]);
+    const old = frame.split(fillBytes(3000, 16), "test.a").parts.take(20).toArray();
+    const body = fillBytes(3000, 17);
+    let next = frame.split(body, "test.a");
+    let nextParts = next.parts.take(next.completeCount).toArray();
+    while(Letter.decode(nextParts[0]).session_id === Letter.decode(old[0]).session_id)
+    {
+      next = frame.split(body, "test.a");
+      nextParts = next.parts.take(next.completeCount).toArray();
+    }
+    feed(merge, old.slice(0, 10));
+    // 切り替わりで、新しい送信の封書のあいだに前の送信の封書が混ざる。
+    const mixed = nextParts.flatMap((part, i) => (i < 10 ? [part, old[10 + i]] : [part]));
+    const results = feed(merge, mixed);
+    expect(results.slice(0, 20).filter((_, i) => i % 2 === 1).every((r) => r.type === "skip")).toBe(true);
+    const done = finishes(results);
+    expect(done).toHaveLength(1);
+    expect([...done[0].body]).toEqual([...body]);
+  });
+
+  it("2つ前に揃えた送信と session_id が同じでも、新しい送信は読む", () =>
+  {
+    const merge = frame.createMerger(["test.a"]);
+    const first = frame.split(new Uint8Array([1]), "test.a").parts.take(1).toArray();
+    let second = frame.split(new Uint8Array([2]), "test.a").parts.take(1).toArray();
+    while(Letter.decode(second[0]).session_id === Letter.decode(first[0]).session_id)
+    {
+      second = frame.split(new Uint8Array([2]), "test.a").parts.take(1).toArray();
+    }
+    expect(feed(merge, first)[0].type).toBe("finish");
+    expect(feed(merge, second)[0].type).toBe("finish");
+    // 3つ目の送信の session_id を、1つ目と同じにする（16ビットの乱数なので、たまたま起きる）。
+    const third = Letter.decode(frame.split(new Uint8Array([3]), "test.a").parts.take(1).toArray()[0]);
+    const collided = Letter.encode({ ...third, session_id: Letter.decode(first[0]).session_id });
+    const results = feed(merge, [collided]);
+    expect(results[0].type).toBe("finish");
+    expect(finishes(results)[0].body).toEqual(new Uint8Array([3]));
+  });
+
+  it("本体が封書の total_len（4バイト）で表せないほど大きければ例外", () =>
+  {
+    // 4GiB を作らずに試すため、長さだけ大きく見せる。
+    const huge = { length: 2 ** 32 } as unknown as Uint8Array;
+    expect(() => frame.split(huge, "test.a")).toThrow(/本体が大きすぎる（4294967296 バイト。上限は 4294967295 バイト）/);
+  });
+
   it("受け取らない種類は skip", () =>
   {
     const split = frame.split(fillBytes(100, 6), "test.other");
@@ -160,8 +223,8 @@ describe("FrameEnvelopeFormat", () =>
 
   it("blockSize は 1 以上の整数", () =>
   {
-    expect(() => new FrameEnvelopeFormat(0)).toThrow();
-    expect(() => new FrameEnvelopeFormat(1.5)).toThrow();
+    expect(() => new FrameEnvelopeFormat(0)).toThrow(/blockSize は 1 以上の整数にする（0）/);
+    expect(() => new FrameEnvelopeFormat(1.5)).toThrow(/blockSize は 1 以上の整数にする（1.5）/);
   });
 
   it("payload の長さや k が送信の決まりに合わない封書は skip", () =>
@@ -177,7 +240,7 @@ describe("FrameEnvelopeFormat", () =>
   it("crc32 が同じ種類を一緒に受け取ろうとすると例外", () =>
   {
     // "plumless" と "buckeroo" は crc32 が同じ。
-    expect(() => frame.createMerger(["plumless", "buckeroo"])).toThrow();
+    expect(() => frame.createMerger(["plumless", "buckeroo"])).toThrow(/"plumless" と "buckeroo"/);
     expect(() => frame.createMerger(["test.a", "test.a"])).not.toThrow();
   });
 

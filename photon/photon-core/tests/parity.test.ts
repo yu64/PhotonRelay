@@ -13,7 +13,7 @@ import { DataFormat } from "photon-core/DataFormat";
 const here = dirname(fileURLToPath(import.meta.url));
 const v = JSON.parse(readFileSync(join(here, "..", "..", "..", "fixtures", "vectors.json"), "utf8"));
 
-function hexToBytes(h: string): Uint8Array
+function hexToBytes(h: string): Uint8Array<ArrayBuffer>
 {
   const a = new Uint8Array(h.length / 2);
   for(let i = 0; i < a.length; i++)

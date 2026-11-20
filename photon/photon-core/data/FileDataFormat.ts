@@ -5,7 +5,8 @@ import type { EnvelopeFormat } from "photon-core/EnvelopeFormat";
 export interface FileContent
 {
   readonly name: string;
-  readonly data: Uint8Array;
+  // ArrayBuffer の上のもの（SharedArrayBuffer ではない）にして、そのまま new Blob([data]) に渡せるようにする。
+  readonly data: Uint8Array<ArrayBuffer>;
 }
 
 // ファイル名とデータ。種類と、入れる封筒は作るときに決める。
@@ -39,7 +40,7 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
   {
     if(body.length < 2)
     {
-      return { name: "", data: body };
+      return { name: "", data: body.slice() };
     }
     const nameLen = new DataView(body.buffer, body.byteOffset, body.length).getUint16(0, false);
     const end = Math.min(2 + nameLen, body.length);
