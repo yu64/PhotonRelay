@@ -3,18 +3,15 @@ import type {
   MergeResult,
   SplitResult,
 } from "photon-core/EnvelopeFormat";
-import {
-  countToComplete,
-  LtDecoder,
-  LtEncoder,
-} from "photon-core/envelope/LubyTransform";
+import type { Letter as LetterData } from "photon-core/envelope/Letter";
+import * as LubyTransform from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import { crc32 } from "photon-core/util/Crc32";
 
 // 届いた封書を、同じ種類・同じ送信ごとにまとめて組み立てる。
 interface Session
 {
-  readonly decoder: LtDecoder;
+  readonly decoder: LubyTransform.LtDecoder;
   readonly seeds: Set<number>;
 }
 
@@ -60,7 +57,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
         `本体が大きすぎる（${body.length} バイト。上限は ${MaxBodyLength} バイト）`
       );
     }
-    const encoder = new LtEncoder(body, this.blockSize);
+    const encoder = new LubyTransform.LtEncoder(body, this.blockSize);
     const dataTypeHash = hashDataType(dataType);
     const sessionId = randomSessionId();
     const toLetter = (seed: number): Uint8Array => Letter.encode({
@@ -73,7 +70,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     });
     return {
       parts: seeds().map(toLetter),
-      completeCount: countToComplete(encoder.k),
+      completeCount: LubyTransform.countToComplete(encoder.k),
     };
   }
 
@@ -133,7 +130,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
         }
         currentDict.set(letter.dataType, key);
         session = {
-          decoder: new LtDecoder(letter.k, letter.totalLen),
+          decoder: new LubyTransform.LtDecoder(letter.k, letter.totalLen),
           seeds: new Set(),
         };
         sessionDict.set(key, session);
@@ -170,7 +167,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
 // この封筒の正しい送信から出てくる形か。
 // payload は blockSize ちょうどで、k は totalLen から決まる。
 // 別の blockSize の封筒の封書や、k が totalLen と食い違う封書を、ここで落とす。
-function isWellFormed(letter: Letter.Letter, blockSize: number): boolean
+function isWellFormed(letter: LetterData, blockSize: number): boolean
 {
   return letter.payload.length === blockSize
     && letter.k === Math.max(1, Math.ceil(letter.totalLen / blockSize));
@@ -195,7 +192,7 @@ function* seeds(): Generator<number, never, undefined>
   }
 }
 
-function tryDecode(part: Uint8Array): Letter.Letter | null
+function tryDecode(part: Uint8Array): LetterData | null
 {
   try
   {

@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  countToComplete,
-  LtEncoder,
-  LtDecoder,
-} from "photon-core/envelope/LubyTransform";
+import * as LubyTransform from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import * as Base64 from "photon-core/util/Base64";
 import { crc32 } from "photon-core/util/Crc32";
@@ -49,8 +45,8 @@ describe("LubyTransform", () => {
   it("順不同＋重複＋3割ロスでも byte一致で復元", () => {
     // 準備。
     const data = fillBytes(3000, 7);
-    const enc = new LtEncoder(data, 80);
-    const dec = new LtDecoder(enc.k, enc.totalLen);
+    const enc = new LubyTransform.LtEncoder(data, 80);
+    const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
     const rng = makeRng(99);
     const order: number[] = [];
     for(let s = 0; s < enc.k * 4; s++)
@@ -84,7 +80,7 @@ describe("LubyTransform", () => {
 
   it("K=1 は全 symbol が同一（単一ブロック経路）", () => {
     const data = fillBytes(50, 3);
-    const enc = new LtEncoder(data, 256);
+    const enc = new LubyTransform.LtEncoder(data, 256);
     expect(enc.k).toBe(1);
     const s0 = enc.symbol(0);
     expect(eq(enc.symbol(5), s0)).toBe(true);
@@ -93,8 +89,8 @@ describe("LubyTransform", () => {
 
   it("未完了は result throw・progress 0、完了で progress 1", () => {
     const data = fillBytes(500, 1);
-    const enc = new LtEncoder(data, 64);
-    const dec = new LtDecoder(enc.k, enc.totalLen);
+    const enc = new LubyTransform.LtEncoder(data, 64);
+    const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
     expect(() => dec.result()).toThrow();
     expect(dec.progress()).toBe(0);
     let s = 0;
@@ -112,15 +108,15 @@ describe("countToComplete", () => {
   it("中身を使って復号したときと同じ枚数になる", () => {
     for(const n of [1, 255, 256, 257, 3000, 20000])
     {
-      const enc = new LtEncoder(fillBytes(n, n), 256);
-      const dec = new LtDecoder(enc.k, enc.totalLen);
+      const enc = new LubyTransform.LtEncoder(fillBytes(n, n), 256);
+      const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
       let count = 0;
       while(!dec.isDone())
       {
         dec.addSymbol(count, enc.symbol(count));
         count++;
       }
-      expect(countToComplete(enc.k)).toBe(count);
+      expect(LubyTransform.countToComplete(enc.k)).toBe(count);
     }
   });
 });

@@ -1,10 +1,8 @@
-import {
-  prepareZXingModule,
-  readBarcodes,
-  type ZXingModuleOverrides,
-} from "zxing-wasm/reader";
+import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
+import type { ZXingModuleOverrides } from "zxing-wasm/reader";
 import type { CodeFormat, Detected, SvgImage } from "photon-core";
-import { encodeModules, type QrEcc } from "photon-qr/QrModules";
+import { encodeModules } from "photon-qr/QrModules";
+import type { QrEcc } from "photon-qr/QrModules";
 
 export interface QrCodeFormatConfig
 {

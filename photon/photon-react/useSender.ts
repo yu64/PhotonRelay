@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  createCodes,
-  type CodeFormat,
-  type DataFormat,
-  type SvgImage,
-} from "photon-core";
+import { createCodes } from "photon-core";
+import type { CodeFormat, DataFormat, SvgImage } from "photon-core";
 
 // 送る側には進み具合を出さない。
 // 噴水符号の絵は終わりなく新しく、何周目という区切りが無い。

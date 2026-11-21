@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { DataFormat, type CodeFormat, type SvgImage } from "photon-core";
+import { DataFormat } from "photon-core";
+import type { CodeFormat, SvgImage } from "photon-core";
 import { useSender } from "photon-react/useSender";
 
 interface Props

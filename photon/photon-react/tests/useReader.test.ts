@@ -1,14 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
-import {
-  DataFormat,
-  FrameEnvelopeFormat,
-  TextDataFormat,
-  type CodeFormat,
-  type Detected,
-} from "photon-core";
-import { on, type ReadListener } from "photon-react/on";
-import { useReader, type ReaderState } from "photon-react/useReader";
+import { DataFormat, FrameEnvelopeFormat, TextDataFormat } from "photon-core";
+import type { CodeFormat, Detected } from "photon-core";
+import { on } from "photon-react/on";
+import type { ReadListener } from "photon-react/on";
+import { useReader } from "photon-react/useReader";
+import type { ReaderState } from "photon-react/useReader";
 
 // #############################################################################
 // MARK: テストの道具

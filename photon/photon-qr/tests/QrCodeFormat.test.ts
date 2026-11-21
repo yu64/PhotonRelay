@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { QrCodeFormat } from "photon-qr/QrCodeFormat";
-import { encodeModules, type QrEcc } from "photon-qr/QrModules";
+import { encodeModules } from "photon-qr/QrModules";
+import type { QrEcc } from "photon-qr/QrModules";
 
 // Node の fetch は file: を読めないので、wasm を data URL にして渡す。
 const wasmPath = createRequire(import.meta.url)

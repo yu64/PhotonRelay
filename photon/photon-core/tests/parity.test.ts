@@ -4,16 +4,16 @@
 // ミューテーションを高確率で殺す。
 
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import * as fs from "node:fs";
+import * as url from "node:url";
+import * as path from "node:path";
 import { LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import { DataFormat } from "photon-core/DataFormat";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const vectorsPath = join(here, "..", "..", "..", "fixtures", "vectors.json");
-const v = JSON.parse(readFileSync(vectorsPath, "utf8"));
+const here = path.dirname(url.fileURLToPath(import.meta.url));
+const vectorsPath = path.join(here, "..", "..", "..", "fixtures", "vectors.json");
+const v = JSON.parse(fs.readFileSync(vectorsPath, "utf8"));
 
 function hexToBytes(h: string): Uint8Array<ArrayBuffer>
 {
