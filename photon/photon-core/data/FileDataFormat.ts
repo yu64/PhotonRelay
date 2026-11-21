@@ -10,6 +10,9 @@ export interface FileContent
   readonly data: Uint8Array<ArrayBuffer>;
 }
 
+// 名前の長さ nameLen を入れる部分のバイト数。
+const NameLengthSize = 2;
+
 // nameLen（2バイト）で表せる長さまで。
 const MaxNameLength = 0xffff;
 
@@ -36,27 +39,27 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
         `ファイル名が長すぎる（UTF-8 で ${nameBytes.length} バイト。上限は ${MaxNameLength} バイト）`
       );
     }
-    const out = new Uint8Array(2 + nameBytes.length + content.data.length);
+    const out = new Uint8Array(NameLengthSize + nameBytes.length + content.data.length);
     new DataView(out.buffer).setUint16(0, nameBytes.length, false);
-    out.set(nameBytes, 2);
-    out.set(content.data, 2 + nameBytes.length);
+    out.set(nameBytes, NameLengthSize);
+    out.set(content.data, NameLengthSize + nameBytes.length);
     return out;
   }
 
   public decode(body: Uint8Array): FileContent | null
   {
-    if(body.length < 2)
+    if(body.length < NameLengthSize)
     {
       return { name: "", data: body.slice() };
     }
     const view = new DataView(body.buffer, body.byteOffset, body.length);
     const nameLen = view.getUint16(0, false);
-    const end = Math.min(2 + nameLen, body.length);
+    const end = Math.min(NameLengthSize + nameLen, body.length);
     // 名前の UTF-8 が壊れていれば、
     // TextDataFormat と同じく戻せないものとして null にする。
     try
     {
-      const nameBytes = body.subarray(2, end);
+      const nameBytes = body.subarray(NameLengthSize, end);
       const name = new TextDecoder("utf-8", { fatal: true }).decode(nameBytes);
       return { name, data: body.slice(end) };
     }

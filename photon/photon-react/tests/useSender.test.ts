@@ -33,11 +33,14 @@ const codeFormat: CodeFormat = {
   },
 };
 
+// markedCodeFormat が絵の頭に付ける印。
+const Mark = "marked:";
+
 // 絵の頭に印を付ける CodeFormat。どちらで描いたかを見分ける。
 const markedCodeFormat: CodeFormat = {
   draw(data)
   {
-    return { markup: `marked:${codeFormat.draw(data).markup}` };
+    return { markup: `${Mark}${codeFormat.draw(data).markup}` };
   },
   detect: codeFormat.detect,
 };
@@ -290,8 +293,8 @@ describe("useSender", () => {
       codeFormat: markedCodeFormat,
     });
 
-    const markup = result.current.sheet[0].markup.slice("marked:".length);
-    expect(result.current.sheet[0].markup.startsWith("marked:")).toBe(true);
+    const markup = result.current.sheet[0].markup.slice(Mark.length);
+    expect(result.current.sheet[0].markup.startsWith(Mark)).toBe(true);
     expect(seedOf({ markup })).toBe(0);
   });
 

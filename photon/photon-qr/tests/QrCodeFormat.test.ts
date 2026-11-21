@@ -11,6 +11,10 @@ const wasmPath = createRequire(import.meta.url)
 const wasmBase64 = readFileSync(wasmPath).toString("base64");
 const wasmUrl = `data:application/wasm;base64,${wasmBase64}`;
 
+// rasterize で付ける余白のマス数と、1マスの画素数。
+const Margin = 4;
+const Scale = 4;
+
 function fillBytes(n: number, seed: number): Uint8Array
 {
   let s = seed >>> 0;
@@ -103,7 +107,7 @@ describe("QrCodeFormat", () => {
 
   it("どのバイトも、そのまま読み戻せる", async () => {
     const data = new Uint8Array(256).map((_, i) => i);
-    const image = rasterize(encodeModules(data, "M"), 4, 4);
+    const image = rasterize(encodeModules(data, "M"), Margin, Scale);
 
     const found = await format.detect(image);
 
@@ -119,7 +123,7 @@ describe("QrCodeFormat", () => {
   ];
   it.each(cases)("誤り訂正 %s・%i バイトを読み戻せる", async (ecc, n) => {
     const data = fillBytes(n, n);
-    const image = rasterize(encodeModules(data, ecc), 4, 3);
+    const image = rasterize(encodeModules(data, ecc), Margin, 3);
 
     const found = await format.detect(image);
 
@@ -129,24 +133,25 @@ describe("QrCodeFormat", () => {
 
   it("映った位置を、左上から時計回りの4点で返す", async () => {
     const modules = encodeModules(fillBytes(50, 1), "M");
-    const image = rasterize(modules, 4, 4);
-    const far = (modules.length + 4) * 4;
+    const image = rasterize(modules, Margin, Scale);
+    const near = Margin * Scale;
+    const far = (modules.length + Margin) * Scale;
 
     const found = await format.detect(image);
 
     expect(found[0].box).toEqual([
-      { x: 16, y: 16 },
-      { x: far, y: 16 },
+      { x: near, y: near },
+      { x: far, y: near },
       { x: far, y: far },
-      { x: 16, y: far },
+      { x: near, y: far },
     ]);
   });
 
   it("1枚に2つ映っていれば、両方読む", async () => {
     const a = fillBytes(40, 2);
     const b = fillBytes(80, 3);
-    const imageA = rasterize(encodeModules(a, "M"), 4, 4);
-    const imageB = rasterize(encodeModules(b, "M"), 4, 4);
+    const imageA = rasterize(encodeModules(a, "M"), Margin, Scale);
+    const imageB = rasterize(encodeModules(b, "M"), Margin, Scale);
 
     const found = await format.detect(sideBySide(imageA, imageB));
 
@@ -176,7 +181,7 @@ describe("QrCodeFormat", () => {
   it("同じ wasmUrl なら、インスタンスが違っても wasm を読み直さない", async () => {
     const a = new QrCodeFormat({ wasmUrl });
     const b = new QrCodeFormat({ wasmUrl });
-    const image = rasterize(encodeModules(fillBytes(10, 6), "M"), 4, 4);
+    const image = rasterize(encodeModules(fillBytes(10, 6), "M"), Margin, Scale);
     await a.detect(image);
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     try

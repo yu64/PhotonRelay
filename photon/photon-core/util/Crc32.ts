@@ -1,4 +1,6 @@
-// zlib 互換の CRC-32（多項式 0xEDB88320）。
+// zlib 互換の CRC-32（多項式 0xedb88320）。
+
+const Polynomial = 0xedb88320;
 
 const CrcTable = buildTable();
 
@@ -20,7 +22,7 @@ function buildTable(): Uint32Array
     let c = n;
     for(let k = 0; k < 8; k++)
     {
-      c = ((c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1));
+      c = ((c & 1) ? (Polynomial ^ (c >>> 1)) : (c >>> 1));
     }
     table[n] = c >>> 0;
   }
