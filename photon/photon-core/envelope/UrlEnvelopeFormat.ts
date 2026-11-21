@@ -1,10 +1,17 @@
-import type { EnvelopeFormat, MergeResult, SplitResult } from "photon-core/EnvelopeFormat";
+import type {
+  EnvelopeFormat,
+  MergeResult,
+  SplitResult,
+} from "photon-core/EnvelopeFormat";
 import * as Base64 from "photon-core/util/Base64";
 
-// URL の封筒。<baseUrl>#<dataType>/<本体の base64url> の形にして、Photon 以外のカメラで読んでもアプリが開くようにする。
+// URL の封筒。<baseUrl>#<dataType>/<本体の base64url> の形にする。
+// Photon 以外のカメラで読んでも、アプリが開くようにするため。
 // 1枚で必ず戻せるので completeCount は 1、途中の状態は無い。
-// baseUrl で始まらない URL、知らない種類、一度戻した URL は、新しく読むものが無いので skip にする。
-// 種類の名前に / や # が入っても区切りを壊さないよう、名前は encodeURIComponent で書く。
+// baseUrl で始まらない URL、知らない種類、一度戻した URL は、
+// 新しく読むものが無いので skip にする。
+// 種類の名前に / や # が入っても区切りを壊さないよう、
+// 名前は encodeURIComponent で書く。
 export class UrlEnvelopeFormat implements EnvelopeFormat<null>
 {
   readonly baseUrl: string;
@@ -16,7 +23,9 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
 
   split(body: Uint8Array, dataType: string): SplitResult
   {
-    const url = `${this.baseUrl}#${encodeURIComponent(dataType)}/${Base64.encodeUrl(body)}`;
+    const name = encodeURIComponent(dataType);
+    const data = Base64.encodeUrl(body);
+    const url = `${this.baseUrl}#${name}/${data}`;
     const part = new TextEncoder().encode(url);
     return {
       parts: repeat(part),
@@ -24,10 +33,13 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
     };
   }
 
-  createMerger(dataTypes: readonly string[]): ((part: Uint8Array) => MergeResult<null>)
+  createMerger(
+    dataTypes: readonly string[]
+  ): (part: Uint8Array) => MergeResult<null>
   {
     const prefix = `${this.baseUrl}#`;
-    // 同じ2次元コードは映っている間ずっと読めるので、一度戻したものは二度目から読まない。
+    // 同じ2次元コードは映っている間ずっと読める。
+    // なので、一度戻したものは二度目から読まない。
     const finished = new Set<string>();
     return (part) => {
       const url = tryDecodeUtf8(part);

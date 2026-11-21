@@ -1,6 +1,7 @@
 // PhotonRelay LT符号（設計書 §10）の TS 実装。photonrelay/fountain.py と同一仕様。
-// PRNG(splitmix64) は BigInt で 64bit を厳密再現し、次数サンプリングは 2^32 スケールの
-// 整数CDFで行う。これで Python と「同じ seed・同じデータ → 同じ symbol バイト列」になる。
+// PRNG(splitmix64) は BigInt で 64bit を厳密再現する。
+// 次数サンプリングは 2^32 スケールの整数CDFで行う。
+// これで Python と「同じ seed・同じデータ → 同じ symbol バイト列」になる。
 
 const Mask64 = (1n << 64n) - 1n;
 const U32Scale = 2 ** 32;
@@ -130,8 +131,13 @@ function xorInto(out: Uint8Array, block: Uint8Array): Uint8Array
 // MARK: 戻せる枚数
 
 // seed 0 から順に何枚あれば戻せるか。
-// どの block を XOR するかは seed と k だけで決まるので、中身を使わずに、block の番号だけで復号をなぞって数える。
-export function countToComplete(k: number, c = DefaultC, delta = DefaultDelta): number
+// どの block を XOR するかは seed と k だけで決まる。
+// なので、中身を使わずに、block の番号だけで復号をなぞって数える。
+export function countToComplete(
+  k: number,
+  c = DefaultC,
+  delta = DefaultDelta
+): number
 {
   const cdf = buildCdf(k, c, delta);
   const decoded = new Array<boolean>(k).fill(false);
@@ -140,7 +146,8 @@ export function countToComplete(k: number, c = DefaultC, delta = DefaultDelta): 
   let count = 0;
   for(let seed = 0; ; seed++)
   {
-    const unknown = new Set(selection(seed, k, cdf).filter((i) => !decoded[i]));
+    const indices = selection(seed, k, cdf);
+    const unknown = new Set(indices.filter((i) => !decoded[i]));
     for(const i of unknown)
     {
       waiting[i].push(unknown);
@@ -184,7 +191,12 @@ export class LtEncoder
   private readonly blocks: Uint8Array[];
   private readonly cdf: number[];
 
-  constructor(data: Uint8Array, blockSize = DefaultBlockSize, c = DefaultC, delta = DefaultDelta)
+  constructor(
+    data: Uint8Array,
+    blockSize = DefaultBlockSize,
+    c = DefaultC,
+    delta = DefaultDelta
+  )
   {
     this.totalLen = data.length;
     this.blockSize = blockSize;
@@ -209,7 +221,9 @@ export class LtEncoder
     for(let i = 0; i < this.k; i++)
     {
       const chunk = new Uint8Array(this.blockSize);
-      chunk.set(data.subarray(i * this.blockSize, Math.min((i + 1) * this.blockSize, data.length)));
+      const start = i * this.blockSize;
+      const end = Math.min(start + this.blockSize, data.length);
+      chunk.set(data.subarray(start, end));
       blocks.push(chunk);
     }
     return blocks;
@@ -230,7 +244,12 @@ export class LtDecoder
   private count: number;
   private readonly symbols: LtSymbol[];
 
-  constructor(k: number, totalLen: number, c = DefaultC, delta = DefaultDelta)
+  constructor(
+    k: number,
+    totalLen: number,
+    c = DefaultC,
+    delta = DefaultDelta
+  )
   {
     this.k = k;
     this.totalLen = totalLen;

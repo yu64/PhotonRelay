@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { countToComplete, LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
+import {
+  countToComplete,
+  LtEncoder,
+  LtDecoder,
+} from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import * as Base64 from "photon-core/util/Base64";
 import { crc32 } from "photon-core/util/Crc32";
@@ -162,9 +166,22 @@ describe("Letter", () => {
       totalLen: 0xfedcba98,
       payload: new Uint8Array([0xaa, 0xbb]),
     };
-    // magic data_type session_id seed k total_len payload crc32（crc32 は Python の zlib で求めた値）。
-    const hex = [...Letter.encode(letter)].map((b) => b.toString(16).padStart(2, "0")).join("");
-    expect(hex).toBe("02" + "deadbeef" + "abcd" + "01020304" + "00012345" + "fedcba98" + "aabb" + "8dc64c9f");
+    // magic data_type session_id seed k total_len payload crc32 の順。
+    // crc32 は Python の zlib で求めた値。
+    const hex = [...Letter.encode(letter)]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    const expected = [
+      "02",
+      "deadbeef",
+      "abcd",
+      "01020304",
+      "00012345",
+      "fedcba98",
+      "aabb",
+      "8dc64c9f",
+    ].join("");
+    expect(hex).toBe(expected);
   });
 
   it("magic が違えば弾く", () => {

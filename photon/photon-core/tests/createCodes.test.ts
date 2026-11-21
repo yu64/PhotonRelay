@@ -7,7 +7,10 @@ import { createCodes } from "photon-core/createCodes";
 const hexCodeFormat: CodeFormat = {
   draw(data)
   {
-    return { markup: [...data].map((b) => b.toString(16).padStart(2, "0")).join("") };
+    const hex = [...data]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    return { markup: hex };
   },
   async detect()
   {

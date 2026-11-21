@@ -1,4 +1,5 @@
-// base64 ⇄ Uint8Array。URL に入れるときは、記号を URL で使える形にした base64url を使う。
+// base64 ⇄ Uint8Array。
+// URL に入れるときは、記号を URL で使える形にした base64url を使う。
 
 export function encode(bytes: Uint8Array): string
 {
@@ -24,7 +25,10 @@ export function decode(str: string): Uint8Array
 // base64url（+ を -、/ を _ にし、末尾の = を省く）。
 export function encodeUrl(bytes: Uint8Array): string
 {
-  return encode(bytes).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return encode(bytes)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 }
 
 // base64url を戻す。使えない文字が入っているなどで戻せないときは null。
@@ -34,10 +38,11 @@ export function decodeUrl(text: string): Uint8Array | null
   {
     return null;
   }
-  const padded = text.replaceAll("-", "+").replaceAll("_", "/") + "=".repeat((4 - text.length % 4) % 4);
+  const base64 = text.replaceAll("-", "+").replaceAll("_", "/");
+  const padding = "=".repeat((4 - text.length % 4) % 4);
   try
   {
-    return decode(padded);
+    return decode(base64 + padding);
   }
   catch
   {

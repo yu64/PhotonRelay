@@ -1,10 +1,13 @@
 import { crc32 } from "photon-core/util/Crc32";
 
 // 封書（設計書 §9）の TS 実装。Frame の封筒が1枚ずつ使う。
-// ヘッダ: magic(B) data_type(I) session_id(H) seed(I) K(I) total_len(I) + payload + crc32(I)。
-// data_type は中身の種類の名前（UTF-8）の crc32。photonrelay/frame.py の type(B) を置き換えたので、Python 版とはまだ合わない。
+// ヘッダ: magic(B) data_type(I) session_id(H) seed(I) K(I) total_len(I)。
+// その後に payload と crc32(I) が続く。
+// data_type は中身の種類の名前（UTF-8）の crc32。
+// photonrelay/frame.py の type(B) を置き換えたので、Python 版とはまだ合わない。
 // すべてネットワークバイトオーダ（ビッグエンディアン）。
-// フィールドの名前は TS の慣習に合わせ、設計書・Python 版の data_type・session_id・total_len を
+// フィールドの名前は TS の慣習に合わせる。
+// 設計書・Python 版の data_type・session_id・total_len を、
 // dataType・sessionId・totalLen と書く。
 
 export interface Letter

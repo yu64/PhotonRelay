@@ -1,6 +1,7 @@
 // TS コーデックが Python（photonrelay）とバイト一致するかの検証（ゴールデン）。
 // fixtures/vectors.json は `python client/tool/gen_vectors.py` で生成する。
-// 固定ベクタに対して全フィールドを厳密検証することで、ミューテーションを高確率で殺す。
+// 固定ベクタに対して全フィールドを厳密検証することで、
+// ミューテーションを高確率で殺す。
 
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -11,7 +12,8 @@ import * as Letter from "photon-core/envelope/Letter";
 import { DataFormat } from "photon-core/DataFormat";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const v = JSON.parse(readFileSync(join(here, "..", "..", "..", "fixtures", "vectors.json"), "utf8"));
+const vectorsPath = join(here, "..", "..", "..", "fixtures", "vectors.json");
+const v = JSON.parse(readFileSync(vectorsPath, "utf8"));
 
 function hexToBytes(h: string): Uint8Array<ArrayBuffer>
 {
@@ -63,7 +65,8 @@ describe("parity (JS↔Python)", () => {
     });
   }
 
-  // 封書のヘッダーを変えた（type → data_type）ので、Python 版が追いつくまで止める。
+  // 封書のヘッダーを変えた（type → data_type）ので、
+  // Python 版が追いつくまで止める。
   it.skip("Letter が全フィールドでバイト一致", () => {
     for(const f of v.frames)
     {
@@ -90,7 +93,8 @@ describe("parity (JS↔Python)", () => {
     for(const e of v.envelopes)
     {
       const data = hexToBytes(e.dataHex);
-      expect(bytesToHex(DataFormat.File.encode({ name: e.name, data }))).toBe(e.wrappedHex);
+      const wrapped = DataFormat.File.encode({ name: e.name, data });
+      expect(bytesToHex(wrapped)).toBe(e.wrappedHex);
       const got = DataFormat.File.decode(hexToBytes(e.wrappedHex));
       expect(got?.name).toBe(e.name);
       expect(bytesToHex(got?.data ?? new Uint8Array(0))).toBe(e.dataHex);

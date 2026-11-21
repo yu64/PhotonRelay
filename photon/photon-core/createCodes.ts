@@ -9,14 +9,19 @@ export interface CodeResult
   readonly completeCount: number;
 }
 
-// 値から、2次元コードの絵を1枚ずつ作る。時間は知らない（切り替えて見せるのは photon-react の useSender）。
+// 値から、2次元コードの絵を1枚ずつ作る。
+// 時間は知らない（切り替えて見せるのは photon-react の useSender）。
 export function createCodes<TContent, TProgress>(
   content: TContent,
   dataFormat: DataFormat<TContent, TProgress>,
   codeFormat: CodeFormat
 ): CodeResult
 {
-  const { parts, completeCount } = dataFormat.envelope.split(dataFormat.encode(content), dataFormat.type);
+  const body = dataFormat.encode(content);
+  const { parts, completeCount } = dataFormat.envelope.split(
+    body,
+    dataFormat.type
+  );
   return {
     codes: parts.map((part) => codeFormat.draw(part)),
     completeCount,

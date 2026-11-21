@@ -22,8 +22,12 @@ describe("FileDataFormat", () => {
 
   it("名前が UTF-8 で 65535 バイトを超えると例外", () => {
     const data = new Uint8Array(0);
-    expect(() => DataFormat.File.encode({ name: "a".repeat(65535), data })).not.toThrow();
-    expect(() => DataFormat.File.encode({ name: "a".repeat(65536), data })).toThrow(/ファイル名が長すぎる（UTF-8 で 65536 バイト/);
+    const longest = "a".repeat(65535);
+    const tooLong = "a".repeat(65536);
+    expect(() => DataFormat.File.encode({ name: longest, data })).not.toThrow();
+    expect(() => DataFormat.File.encode({ name: tooLong, data })).toThrow(
+      /ファイル名が長すぎる（UTF-8 で 65536 バイト/
+    );
   });
 
   it("名前なしも往復する", () => {
@@ -33,7 +37,8 @@ describe("FileDataFormat", () => {
   });
 
   it("名前の UTF-8 が壊れていれば null", () => {
-    expect(DataFormat.File.decode(new Uint8Array([0, 2, 0xff, 0xfe, 1, 2]))).toBeNull();
+    const body = new Uint8Array([0, 2, 0xff, 0xfe, 1, 2]);
+    expect(DataFormat.File.decode(body)).toBeNull();
   });
 
   it("2バイトより短い本体は、名前なしで中身を写して返す", () => {
@@ -49,7 +54,8 @@ describe("FileDataFormat", () => {
   });
 
   it("名前もデータも空なら往復する（本体はちょうど2バイト）", () => {
-    expect(DataFormat.File.encode({ name: "", data: new Uint8Array(0) })).toHaveLength(2);
+    const body = DataFormat.File.encode({ name: "", data: new Uint8Array(0) });
+    expect(body).toHaveLength(2);
     const r = roundTrip("", new Uint8Array(0));
     expect(r.name).toBe("");
     expect(r.data).toHaveLength(0);

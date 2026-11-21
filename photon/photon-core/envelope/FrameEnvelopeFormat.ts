@@ -1,20 +1,36 @@
-import type { EnvelopeFormat, MergeResult, SplitResult } from "photon-core/EnvelopeFormat";
-import { countToComplete, LtDecoder, LtEncoder } from "photon-core/envelope/LubyTransform";
+import type {
+  EnvelopeFormat,
+  MergeResult,
+  SplitResult,
+} from "photon-core/EnvelopeFormat";
+import {
+  countToComplete,
+  LtDecoder,
+  LtEncoder,
+} from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import { crc32 } from "photon-core/util/Crc32";
 
-// フレームの封筒。LT 符号（LubyTransform）で分割し、1枚ずつ Letter のヘッダーと CRC で包む。
-// 1通に入れる本体の量（blockSize）は封筒の設定。設定が違えば別の封筒で、merger は自分の blockSize の封書だけを読む。
-// 封書には blockSize を書かず、payload の長さで見分ける。送る側と読む側で同じ設定の封筒を使う。
+// フレームの封筒。
+// LT 符号（LubyTransform）で分割し、1枚ずつ Letter のヘッダーと CRC で包む。
+// 1通に入れる本体の量（blockSize）は封筒の設定。
+// 設定が違えば別の封筒で、merger は自分の blockSize の封書だけを読む。
+// 封書には blockSize を書かず、payload の長さで見分ける。
+// 送る側と読む側で同じ設定の封筒を使う。
 // 封筒は1回作って使い回す（作り直すと merger も作り直しになる）。
-// 送る側は、1つの種類につき1度に1つの送信だけを映す（作り直したら前の送信は映さない）。
-// merger は種類ごとに1つの送信だけを組み立て、違う送信の封書が来たら乗り換える。この決まりを外れたとき（古い送信が映り込む、2台が同時に送る）は揃わないことがあるが、それでよい。
-// completeCount は、K（block の数）だけから数える（LubyTransform の countToComplete）。
+// 送る側は、1つの種類につき1度に1つの送信だけを映す。
+// 作り直したら、前の送信は映さない。
+// merger は種類ごとに1つの送信だけを組み立て、違う送信の封書が来たら乗り換える。
+// この決まりを外れたとき（古い送信が映り込む、2台が同時に送る）は、
+// 揃わないことがあるが、それでよい。
+// completeCount は、K（block の数）だけから数える。
+// 数えるのは LubyTransform の countToComplete。
 // 中身の種類は、名前の crc32（4バイト）にして封書ごとのヘッダーに書く。
 // 途中の状態は、戻せた block の割合（0〜1）。
 export class FrameEnvelopeFormat implements EnvelopeFormat<number>
 {
-  // 1通の封書に入れる本体のバイト数。小さくすると2次元コードが疎になり、読みやすくなる。
+  // 1通の封書に入れる本体のバイト数。
+  // 小さくすると2次元コードが疎になり、読みやすくなる。
   readonly blockSize: number;
 
   constructor(blockSize: number)
@@ -30,7 +46,9 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
   {
     if(body.length > MaxBodyLength)
     {
-      throw new Error(`本体が大きすぎる（${body.length} バイト。上限は ${MaxBodyLength} バイト）`);
+      throw new Error(
+        `本体が大きすぎる（${body.length} バイト。上限は ${MaxBodyLength} バイト）`
+      );
     }
     const encoder = new LtEncoder(body, this.blockSize);
     const dataTypeHash = hashDataType(dataType);
@@ -49,7 +67,9 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     };
   }
 
-  createMerger(dataTypes: readonly string[]): ((part: Uint8Array) => MergeResult<number>)
+  createMerger(
+    dataTypes: readonly string[]
+  ): (part: Uint8Array) => MergeResult<number>
   {
     const known = new Map<number, string>();
     for(const dataType of dataTypes)
@@ -58,17 +78,23 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       const other = known.get(hash);
       if(other !== undefined && other !== dataType)
       {
-        throw new Error(`中身の種類 "${other}" と "${dataType}" は、封書の上で見分けられない（crc32 が同じ）`);
+        throw new Error(
+          `中身の種類 "${other}" と "${dataType}" は、封書の上で見分けられない（crc32 が同じ）`
+        );
       }
       known.set(hash, dataType);
     }
     const sessions = new Map<string, Session>();
-    // 種類ごとの、いま組み立てている送信。同じ種類の新しい送信が来たら、前の送信（送る側が作り直した）の途中を捨てる。
+    // 種類ごとの、いま組み立てている送信。
+    // 同じ種類の新しい送信が来たら、前の送信（送る側が作り直した）の途中を捨てる。
     const current = new Map<number, string>();
     // 種類ごとの、直前に揃えたか捨てた送信。印だけ残し、その封書はもう読まない。
-    // 揃ったあとも映り続ける絵や、送信の切り替わりの1コマに混ざった前の絵を読まないため。
-    // 直前の1つだけにするのは、sessionId（16ビットの乱数）が、昔の送信とたまたま同じになった新しい送信を読み落とさないため。
-    // 直前の送信とたまたま同じ番号になった新しい送信は揃わない（送信1回ごとに 1/65536）。
+    // 揃ったあとも映り続ける絵や、
+    // 送信の切り替わりの1コマに混ざった前の絵を読まないため。
+    // 直前の1つだけにするのは、sessionId（16ビットの乱数）が、
+    // 昔の送信とたまたま同じになった新しい送信を読み落とさないため。
+    // 直前の送信とたまたま同じ番号になった新しい送信は揃わない。
+    // そうなるのは、送信1回ごとに 1/65536。
     const closed = new Map<number, string>();
     return (part) => {
       const letter = tryDecode(part);
@@ -96,11 +122,17 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
           closed.set(letter.dataType, previous);
         }
         current.set(letter.dataType, key);
-        session = { decoder: new LtDecoder(letter.k, letter.totalLen), seeds: new Set() };
+        session = {
+          decoder: new LtDecoder(letter.k, letter.totalLen),
+          seeds: new Set(),
+        };
         sessions.set(key, session);
       }
       // 同じ seed の重複と、同じ送信なのに長さの食い違うものは読まない。
-      if(session.seeds.has(letter.seed) || session.decoder.totalLen !== letter.totalLen)
+      if(
+        session.seeds.has(letter.seed)
+        || session.decoder.totalLen !== letter.totalLen
+      )
       {
         return { type: "skip" };
       }
@@ -110,9 +142,17 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
         sessions.delete(key);
         current.delete(letter.dataType);
         closed.set(letter.dataType, key);
-        return { type: "finish", dataType, body: session.decoder.result() };
+        return {
+          type: "finish",
+          dataType,
+          body: session.decoder.result(),
+        };
       }
-      return { type: "reading", dataType, progress: session.decoder.progress() };
+      return {
+        type: "reading",
+        dataType,
+        progress: session.decoder.progress(),
+      };
     };
   }
 }
@@ -127,7 +167,8 @@ interface Session
   readonly seeds: Set<number>;
 }
 
-// この封筒の正しい送信から出てくる形か。payload は blockSize ちょうどで、k は totalLen から決まる。
+// この封筒の正しい送信から出てくる形か。
+// payload は blockSize ちょうどで、k は totalLen から決まる。
 // 別の blockSize の封筒の封書や、k が totalLen と食い違う封書を、ここで落とす。
 function isWellFormed(letter: Letter.Letter, blockSize: number): boolean
 {

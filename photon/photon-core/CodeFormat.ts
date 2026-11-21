@@ -1,4 +1,5 @@
-// バイト列と2次元コードとの変換。どの2次元コードかは実装が決める（QR は photon-qr）。
+// バイト列と2次元コードとの変換。
+// どの2次元コードかは実装が決める（QR は photon-qr）。
 export interface CodeFormat
 {
   draw(data: Uint8Array): SvgImage;

@@ -5,8 +5,14 @@
   "testRunner": "vitest",
   "vitest": { "configFile": "vitest.config.ts" },
   "mutate": [
-    "envelope/LubyTransform.ts", "envelope/Letter.ts", "util/Base64.ts", "util/Crc32.ts",
-    "envelope/FrameEnvelopeFormat.ts", "envelope/UrlEnvelopeFormat.ts", "data/TextDataFormat.ts", "data/FileDataFormat.ts"
+    "envelope/LubyTransform.ts",
+    "envelope/Letter.ts",
+    "util/Base64.ts",
+    "util/Crc32.ts",
+    "envelope/FrameEnvelopeFormat.ts",
+    "envelope/UrlEnvelopeFormat.ts",
+    "data/TextDataFormat.ts",
+    "data/FileDataFormat.ts"
   ],
   "reporters": ["progress", "clear-text"],
   "coverageAnalysis": "perTest",

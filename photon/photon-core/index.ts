@@ -8,6 +8,11 @@ export { UrlEnvelopeFormat } from "photon-core/envelope/UrlEnvelopeFormat";
 export { TextDataFormat } from "photon-core/data/TextDataFormat";
 export { FileDataFormat } from "photon-core/data/FileDataFormat";
 export type { FileContent } from "photon-core/data/FileDataFormat";
-export type { CodeFormat, SvgImage, Detected, Point } from "photon-core/CodeFormat";
+export type {
+  CodeFormat,
+  SvgImage,
+  Detected,
+  Point,
+} from "photon-core/CodeFormat";
 export { createCodes } from "photon-core/createCodes";
 export type { CodeResult } from "photon-core/createCodes";

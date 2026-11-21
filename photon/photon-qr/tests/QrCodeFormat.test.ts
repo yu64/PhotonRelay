@@ -5,8 +5,10 @@ import { QrCodeFormat } from "photon-qr/QrCodeFormat";
 import { encodeModules, type QrEcc } from "photon-qr/QrModules";
 
 // Node の fetch は file: を読めないので、wasm を data URL にして渡す。
-const wasmPath = createRequire(import.meta.url).resolve("zxing-wasm/reader/zxing_reader.wasm");
-const wasmUrl = `data:application/wasm;base64,${readFileSync(wasmPath).toString("base64")}`;
+const wasmPath = createRequire(import.meta.url)
+  .resolve("zxing-wasm/reader/zxing_reader.wasm");
+const wasmBase64 = readFileSync(wasmPath).toString("base64");
+const wasmUrl = `data:application/wasm;base64,${wasmBase64}`;
 
 function fillBytes(n: number, seed: number): Uint8Array
 {
@@ -20,8 +22,13 @@ function fillBytes(n: number, seed: number): Uint8Array
   return a;
 }
 
-// マス目を、余白 margin マス・1マス scale 画素の白黒の画像にする。ImageData の無い Node 用に、形だけ合わせる。
-function rasterize(modules: boolean[][], margin: number, scale: number): ImageData
+// マス目を、余白 margin マス・1マス scale 画素の白黒の画像にする。
+// ImageData の無い Node 用に、形だけ合わせる。
+function rasterize(
+  modules: boolean[][],
+  margin: number,
+  scale: number
+): ImageData
 {
   const size = (modules.length + margin * 2) * scale;
   const data = new Uint8ClampedArray(size * size * 4).fill(255);
@@ -53,14 +60,34 @@ function sideBySide(a: ImageData, b: ImageData): ImageData
   {
     if(y < a.height)
     {
-      data.set(a.data.subarray(y * a.width * 4, (y + 1) * a.width * 4), y * width * 4);
+      const line = a.data.subarray(y * a.width * 4, (y + 1) * a.width * 4);
+      data.set(line, y * width * 4);
     }
     if(y < b.height)
     {
-      data.set(b.data.subarray(y * b.width * 4, (y + 1) * b.width * 4), (y * width + a.width) * 4);
+      const line = b.data.subarray(y * b.width * 4, (y + 1) * b.width * 4);
+      data.set(line, (y * width + a.width) * 4);
     }
   }
   return { width, height, data, colorSpace: "srgb" } as ImageData;
+}
+
+// 白だけの画像。
+function createBlank(width: number, height: number): ImageData
+{
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  return { width, height, data, colorSpace: "srgb" } as ImageData;
+}
+
+// draw の SVG の黒マスを、1マスずつの [列, 行] にする。
+// 同じ行で続く黒マスは1つの長方形にまとめてあるので、それを1マスずつに戻す。
+function toCells(markup: string): number[][]
+{
+  const rects = [...markup.matchAll(/M(\d+) (\d+)h(\d+)v1h-\3z/g)];
+  return rects.flatMap((m) => Array.from(
+    { length: Number(m[3]) },
+    (_, i) => [Number(m[1]) + i, Number(m[2])]
+  ));
 }
 
 describe("QrCodeFormat", () => {
@@ -73,14 +100,22 @@ describe("QrCodeFormat", () => {
 
   it("どのバイトも、そのまま読み戻せる", async () => {
     const data = new Uint8Array(256).map((_, i) => i);
-    const found = await format.detect(rasterize(encodeModules(data, "M"), 4, 4));
+    const image = rasterize(encodeModules(data, "M"), 4, 4);
+    const found = await format.detect(image);
     expect(found).toHaveLength(1);
     expect([...found[0].data]).toEqual([...data]);
   });
 
-  it.each<[QrEcc, number]>([["L", 1], ["M", 300], ["Q", 600], ["H", 1000]])("誤り訂正 %s・%i バイトを読み戻せる", async (ecc, n) => {
+  const cases: [QrEcc, number][] = [
+    ["L", 1],
+    ["M", 300],
+    ["Q", 600],
+    ["H", 1000],
+  ];
+  it.each(cases)("誤り訂正 %s・%i バイトを読み戻せる", async (ecc, n) => {
     const data = fillBytes(n, n);
-    const found = await format.detect(rasterize(encodeModules(data, ecc), 4, 3));
+    const image = rasterize(encodeModules(data, ecc), 4, 3);
+    const found = await format.detect(image);
     expect(found).toHaveLength(1);
     expect([...found[0].data]).toEqual([...data]);
   });
@@ -100,12 +135,17 @@ describe("QrCodeFormat", () => {
   it("1枚に2つ映っていれば、両方読む", async () => {
     const a = fillBytes(40, 2);
     const b = fillBytes(80, 3);
-    const found = await format.detect(sideBySide(rasterize(encodeModules(a, "M"), 4, 4), rasterize(encodeModules(b, "M"), 4, 4)));
-    expect(found.map((d) => [...d.data]).sort((x, y) => x.length - y.length)).toEqual([[...a], [...b]]);
+    const imageA = rasterize(encodeModules(a, "M"), 4, 4);
+    const imageB = rasterize(encodeModules(b, "M"), 4, 4);
+    const found = await format.detect(sideBySide(imageA, imageB));
+    const sorted = found
+      .map((d) => [...d.data])
+      .sort((x, y) => x.length - y.length);
+    expect(sorted).toEqual([[...a], [...b]]);
   });
 
   it("何も映っていなければ空", async () => {
-    const blank = { width: 64, height: 64, data: new Uint8ClampedArray(64 * 64 * 4).fill(255), colorSpace: "srgb" } as ImageData;
+    const blank = createBlank(64, 64);
     expect(await format.detect(blank)).toEqual([]);
   });
 
@@ -120,7 +160,9 @@ describe("QrCodeFormat", () => {
       thrown = e;
     }
     expect(thrown).toBeInstanceOf(Error);
-    expect((thrown as Error).message).toMatch(/^QR にできない（3000 バイト、誤り訂正 M）: code length overflow/);
+    expect((thrown as Error).message).toMatch(
+      /^QR にできない（3000 バイト、誤り訂正 M）: code length overflow/
+    );
   });
 
   it("同じ wasmUrl なら、インスタンスが違っても wasm を読み直さない", async () => {
@@ -152,9 +194,10 @@ describe("QrCodeFormat.draw", () => {
     const { markup } = format.draw(data);
     expect(markup).toContain(`viewBox="0 0 ${size} ${size}"`);
     expect(markup).toContain(`shape-rendering="crispEdges"`);
-    expect(markup).toContain(`<rect width="${size}" height="${size}" fill="#fff"/>`);
-    // 同じ行で続く黒マスは1つの長方形にまとめてあるので、1マスずつに戻して比べる。
-    const cells = [...markup.matchAll(/M(\d+) (\d+)h(\d+)v1h-\3z/g)].flatMap((m) => Array.from({ length: Number(m[3]) }, (_, i) => [Number(m[1]) + i, Number(m[2])]));
+    const rect = `<rect width="${size}" height="${size}" fill="#fff"/>`;
+    expect(markup).toContain(rect);
+    // 1マスずつに戻して比べる。
+    const cells = toCells(markup);
     const expected: number[][] = [];
     modules.forEach((line, row) => line.forEach((isDark, col) => {
       if(isDark)
@@ -169,7 +212,10 @@ describe("QrCodeFormat.draw", () => {
     const data = fillBytes(200, 5);
     const sizeOf = (ecc: QrEcc): number => encodeModules(data, ecc).length;
     expect(sizeOf("L")).toBeLessThan(sizeOf("H"));
-    const viewBox = (ecc: QrEcc): string | undefined => new QrCodeFormat({ wasmUrl, ecc }).draw(data).markup.match(/viewBox="([^"]+)"/)?.[1];
+    const viewBox = (ecc: QrEcc): string | undefined => {
+      const { markup } = new QrCodeFormat({ wasmUrl, ecc }).draw(data);
+      return markup.match(/viewBox="([^"]+)"/)?.[1];
+    };
     expect(viewBox("H")).toBe(`0 0 ${sizeOf("H") + 8} ${sizeOf("H") + 8}`);
   });
 });

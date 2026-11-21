@@ -12,6 +12,7 @@ describe("TextDataFormat", () => {
   });
 
   it("UTF-8 として読めなければ null", () => {
-    expect(DataFormat.Text.decode(new Uint8Array([0xff, 0xfe, 0x80]))).toBeNull();
+    const body = new Uint8Array([0xff, 0xfe, 0x80]);
+    expect(DataFormat.Text.decode(body)).toBeNull();
   });
 });

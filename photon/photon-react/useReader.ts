@@ -1,39 +1,79 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CodeFormat, DataFormat, Detected, EnvelopeFormat, MergeResult, Point } from "photon-core";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type {
+  CodeFormat,
+  DataFormat,
+  Detected,
+  EnvelopeFormat,
+  MergeResult,
+  Point,
+} from "photon-core";
 import type { ReadListener } from "photon-react/on";
 
 export interface ReaderState
 {
   // 最後に読み終えたコマで読めた2次元コードの位置。緑の枠を描く。
-  // 座標は read に渡した画像の画素（video なら videoWidth × videoHeight）で、点は左上・右上・右下・左下の順（CodeFormat の Detected.box のまま）。
+  // 座標は read に渡した画像の画素（video なら videoWidth × videoHeight）。
+  // 点は左上・右上・右下・左下の順（CodeFormat の Detected.box のまま）。
   readonly boxes: readonly (readonly Point[])[];
   // 最後の読み取りの失敗（wasm が読めない、など）。次に読めたら null に戻る。
   readonly error: Error | null;
-  // 渡した形式の、組み立ての途中。形式の封筒と種類の組で引く。途中のものが無ければ null。
-  // 値の意味は封筒が決める（Frame は戻せた block の割合 0〜1）。送る側が止まっても、値は残ったままになる。
-  getProgress<TProgress>(format: DataFormat<unknown, TProgress>): TProgress | null;
+  // 渡した形式の、組み立ての途中。形式の封筒と種類の組で引く。
+  // 途中のものが無ければ null。
+  // 値の意味は封筒が決める（Frame は戻せた block の割合 0〜1）。
+  // 送る側が止まっても、値は残ったままになる。
+  getProgress<TProgress>(
+    format: DataFormat<unknown, TProgress>
+  ): TProgress | null;
   // 1コマ分の画像を読む。参照はずっと同じなので、effect の依存に入れてよい。
-  // 最後まで読んだら（何も映らなくても、失敗しても）true、読まなかったら false を返す。失敗しても投げない（error に出し、true を返す）。
-  // enabled が false のあいだと、前の read の途中は、何もせずに false を返す。読んでいるあいだに止めた・作り直した・外したときの結果も、捨てて false を返す。
+  // 最後まで読んだら（何も映らなくても、失敗しても）true、
+  // 読まなかったら false を返す。
+  // 失敗しても投げない（error に出し、true を返す）。
+  // enabled が false のあいだと、前の read の途中は、何もせずに false を返す。
+  // 読んでいるあいだに止めた・作り直した・外したときの結果も、捨てて false を返す。
   // video のコマなら false は気にせず次のコマを渡せばよい。
-  // 画像を何枚か続けて渡すときは、前の read を await してから次を渡す（そうすれば、前の read の途中で false にはならない）。
-  // そのときの false は止めた・作り直した・外したときなので、渡し直さずに打ち切る（作り直したときは集めかけが消えているので、最初の画像から渡し直す）。
-  // enabled を変えた直後は、画面に出るまで前の値のまま動く（setEnabled(true) のすぐあとや、子の layout effect から呼ぶと false になる）。effect か requestVideoFrameCallback から呼ぶ。
-  // 動かし直した直後も、前の read が終わるまでは読まない（同じ codeFormat の detect を2つ同時に走らせない）。
-  // まだ映っていない video を渡すと読み取りに失敗し、error に出る。video の requestVideoFrameCallback から呼べば起きない。
+  // 画像を何枚か続けて渡すときは、前の read を await してから次を渡す。
+  // そうすれば、前の read の途中で false にはならない。
+  // そのときの false は止めた・作り直した・外したときなので、渡し直さずに打ち切る。
+  // 作り直したときは集めかけが消えているので、最初の画像から渡し直す。
+  // enabled を変えた直後は、画面に出るまで前の値のまま動く。
+  // setEnabled(true) のすぐあとや、子の layout effect から呼ぶと false になる。
+  // effect か requestVideoFrameCallback から呼ぶ。
+  // 動かし直した直後も、前の read が終わるまでは読まない。
+  // 同じ codeFormat の detect を2つ同時に走らせないため。
+  // まだ映っていない video を渡すと読み取りに失敗し、error に出る。
+  // video の requestVideoFrameCallback から呼べば起きない。
   // QR が見つかったかは、次の描画の boxes と error を見る。
   read(source: ImageBitmapSource): Promise<boolean>;
 }
 
-// read で渡された1コマごとに、読めた中身を全部の封筒の merger に渡し、揃ったら、その封筒を使い種類が合うハンドラを呼ぶ。
-// カメラの映像からコマを拾って read に渡すのは画面の仕事（ほかの hook と video を分け合えるよう、ここでは video を持たない）。
-// 同じ種類を設定の違う封筒に入れた形式を両方渡せば、どちらの設定で送られても読める（封筒が違えば別のハンドラ）。
-// merger は封筒ごとに1つ（同じ封筒を使う形式どうしで共有する）。作り直すのは、enabled が切り替わったときか、封筒そのものか受け取る種類が変わったときだけ。
-// enabled は受信の区切り。true のあいだだけ read が読み、false にすると集めかけを捨てる（時間では何も進まないので、送る側の isRunning とは役目が違う）。
-// 一時停止ではない。集めかけを残して止めたいなら、enabled は true のままにして read を呼ばなければよい。
-// handlers は描画のたびに on(...) で作り直してよい（封筒と種類が同じなら merger はそのまま）。
-// enabled を false にして true に戻す（止めて動かし直す）と merger を作り直すので、まだ映っている送信はもう一度揃い、同じ中身がもう一度ハンドラに届く。
-// 送信の決まり（設計書 §7）を外れたとき（2つ以上前の送信が映り込む、など）も、もう一度届くことがある。
+// read で渡された1コマごとに、読めた中身を全部の封筒の merger に渡す。
+// 揃ったら、その封筒を使い種類が合うハンドラを呼ぶ。
+// カメラの映像からコマを拾って read に渡すのは画面の仕事。
+// ほかの hook と video を分け合えるよう、ここでは video を持たない。
+// 同じ種類を設定の違う封筒に入れた形式を両方渡せば、
+// どちらの設定で送られても読める。
+// 封筒が違えば別のハンドラ。
+// merger は封筒ごとに1つ（同じ封筒を使う形式どうしで共有する）。
+// 作り直すのは、enabled が切り替わったときか、
+// 封筒そのものか受け取る種類が変わったときだけ。
+// enabled は受信の区切り。
+// true のあいだだけ read が読み、false にすると集めかけを捨てる。
+// 時間では何も進まないので、送る側の isRunning とは役目が違う。
+// 一時停止ではない。
+// 集めかけを残して止めたいなら、
+// enabled は true のままにして read を呼ばなければよい。
+// handlers は描画のたびに on(...) で作り直してよい。
+// 封筒と種類が同じなら、merger はそのまま。
+// enabled を false にして true に戻す（止めて動かし直す）と merger を作り直す。
+// なので、まだ映っている送信はもう一度揃い、同じ中身がもう一度ハンドラに届く。
+// 送信の決まり（設計書 §7）を外れたとき（2つ以上前の送信が映り込む、など）も、
+// もう一度届くことがある。
 export function useReader(
   handlers: readonly ReadListener[],
   options: {
@@ -44,15 +84,27 @@ export function useReader(
 {
   const { codeFormat, enabled } = options;
   const groups = useEnvelopeGroups(handlers);
-  // React は useMemo の結果を捨てて作り直してもよいことになっているが、今は捨てないものとして使う。
-  // 捨てられると、集めかけが消えるだけでなく、まだ映っている同じ送信がもう一度揃い、同じ中身がハンドラに二度届く。
+  // React は useMemo の結果を捨てて作り直してもよいことになっている。
+  // それでも、今は捨てないものとして使う。
+  // 捨てられると、集めかけが消えるだけでなく、
+  // まだ映っている同じ送信がもう一度揃い、同じ中身がハンドラに二度届く。
   const mergers = useMemo(
-    () => (enabled ? groups.map((group): Merger => ({ envelope: group.envelope, merge: group.envelope.createMerger(group.dataTypes) })) : null),
+    () => (
+      enabled
+        ? groups.map((group): Merger => ({
+          envelope: group.envelope,
+          merge: group.envelope.createMerger(group.dataTypes),
+        }))
+        : null
+    ),
     [groups, enabled]
   );
-  // read から引く、画面に出したときの値。描画から反映までのあいだに揃ったときは、1つ前のハンドラを呼ぶ。
-  // 外したときと作り直すあいだは merger を null にして、読み終わった古い read の結果を捨てさせる。
-  // 毎回の描画の値を写すので、依存は付けない（後片付けも描画のたびに走り、すぐ次の値で上書きされる）。
+  // read から引く、画面に出したときの値。
+  // 描画から反映までのあいだに揃ったときは、1つ前のハンドラを呼ぶ。
+  // 外したときと作り直すあいだは merger を null にして、
+  // 読み終わった古い read の結果を捨てさせる。
+  // 毎回の描画の値を写すので、依存は付けない。
+  // 後片付けも描画のたびに走り、すぐ次の値で上書きされる。
   const latest = useRef<Latest>({ handlers, codeFormat, mergers: null });
   useLayoutEffect(() => {
     latest.current = { handlers, codeFormat, mergers };
@@ -61,12 +113,18 @@ export function useReader(
     };
   });
   const isBusy = useRef(false);
-  // どの merger の組の結果かも一緒に持ち、作り直した直後に前の結果を出さないようにする。
+  // どの merger の組の結果かも一緒に持ち、
+  // 作り直した直後に前の結果を出さないようにする。
   const [result, setResult] = useState<ReadResult | null>(null);
-  // 最後に setResult で頼んだ結果が、どの merger の組の、枠もエラーも無いものか。何も変わらないときに setResult を呼ばないために見る（同じ値を返しても、React は1回描き直すことがある）。
-  // 画面に出たものではなく頼んだものを見る。出る前に次の read が終わっても、前の枠を消し忘れない。
-  const requested = useRef<{ readonly mergers: readonly Merger[]; readonly isEmpty: boolean } | null>(null);
-  const read = useCallback(async (source: ImageBitmapSource): Promise<boolean> => {
+  // 最後に setResult で頼んだ結果が、どの merger の組の、枠もエラーも無いものか。
+  // 何も変わらないときに setResult を呼ばないために見る。
+  // 同じ値を返しても、React は1回描き直すことがある。
+  // 画面に出たものではなく頼んだものを見る。
+  // 出る前に次の read が終わっても、前の枠を消し忘れない。
+  const requested = useRef<Requested | null>(null);
+  const read = useCallback(async (
+    source: ImageBitmapSource
+  ): Promise<boolean> => {
     // running は、この read を始めたときの merger の組。
     const { mergers: running, codeFormat } = latest.current;
     if(running === null || isBusy.current)
@@ -87,7 +145,12 @@ export function useReader(
       }
       const error = (e instanceof Error ? e : new Error(String(e)));
       requested.current = { mergers: running, isEmpty: false };
-      setResult((previous) => ({ mergers: running, boxes: NoBoxes, error, progress: progressOf(previous, running) }));
+      setResult((previous) => ({
+        mergers: running,
+        boxes: NoBoxes,
+        error,
+        progress: progressOf(previous, running),
+      }));
       return true;
     }
     finally
@@ -102,7 +165,10 @@ export function useReader(
     const merged = mergeAll(running, found);
     // 何も映らないコマが続くあいだは、描き直さない。
     const last = requested.current;
-    const isNothingNew = found.length === 0 && last !== null && last.mergers === running && last.isEmpty;
+    const isNothingNew = found.length === 0
+      && last !== null
+      && last.mergers === running
+      && last.isEmpty;
     if(!isNothingNew)
     {
       requested.current = { mergers: running, isEmpty: found.length === 0 };
@@ -116,11 +182,17 @@ export function useReader(
     deliver(merged, latest.current.handlers);
     return true;
   }, []);
-  const current = (mergers !== null && result !== null && result.mergers === mergers ? result : null);
+  const current = (
+    mergers !== null && result !== null && result.mergers === mergers
+      ? result
+      : null
+  );
   return {
     boxes: current?.boxes ?? NoBoxes,
     error: current?.error ?? null,
-    getProgress<TProgress>(format: DataFormat<unknown, TProgress>): TProgress | null
+    getProgress<TProgress>(
+      format: DataFormat<unknown, TProgress>
+    ): TProgress | null
     {
       const progress = current?.progress.get(format.envelope)?.get(format.type);
       return (progress === undefined ? null : progress as TProgress);
@@ -137,6 +209,13 @@ interface Merger
   readonly merge: (part: Uint8Array) => MergeResult<unknown>;
 }
 
+// setResult で頼んだ結果が、どの merger の組の、枠もエラーも無いものか。
+interface Requested
+{
+  readonly mergers: readonly Merger[];
+  readonly isEmpty: boolean;
+}
+
 interface Latest
 {
   readonly handlers: readonly ReadListener[];
@@ -145,7 +224,10 @@ interface Latest
 }
 
 // 封筒ごと、種類ごとの、組み立ての途中。
-type Progress = ReadonlyMap<EnvelopeFormat<unknown>, ReadonlyMap<string, unknown>>;
+type Progress = ReadonlyMap<
+  EnvelopeFormat<unknown>,
+  ReadonlyMap<string, unknown>
+>;
 
 const NoProgress: Progress = new Map();
 
@@ -157,7 +239,8 @@ interface ReadResult
   readonly progress: Progress;
 }
 
-// merger が skip 以外を返したもの。同じ種類でも封筒が違えば別のハンドラなので、どの封筒の merger からかを付ける。
+// merger が skip 以外を返したもの。
+// 同じ種類でも封筒が違えば別のハンドラなので、どの封筒の merger からかを付ける。
 interface Merged
 {
   readonly envelope: EnvelopeFormat<unknown>;
@@ -165,8 +248,12 @@ interface Merged
 }
 
 // 読めた中身を全部の merger に渡し、skip 以外を届いた順に並べる。
-// 順番を残すのは、同じコマで、揃った送信のあとに同じ種類の別の送信が来ても、そちらの途中を消さないため。
-function mergeAll(mergers: readonly Merger[], found: readonly Detected[]): Merged[]
+// 順番を残すのは、同じコマで、揃った送信のあとに同じ種類の別の送信が来ても、
+// そちらの途中を消さないため。
+function mergeAll(
+  mergers: readonly Merger[],
+  found: readonly Detected[]
+): Merged[]
 {
   const merged: Merged[] = [];
   for(const detected of found)
@@ -184,8 +271,12 @@ function mergeAll(mergers: readonly Merger[], found: readonly Detected[]): Merge
 }
 
 // 揃ったものを、封筒と種類が合うハンドラに渡す。
-// ハンドラが投げても、同じコマで揃ったほかのものは渡す。投げたものは読み取りの失敗（error）にせず、外へ出す。
-function deliver(merged: readonly Merged[], handlers: readonly ReadListener[]): void
+// ハンドラが投げても、同じコマで揃ったほかのものは渡す。
+// 投げたものは読み取りの失敗（error）にせず、外へ出す。
+function deliver(
+  merged: readonly Merged[],
+  handlers: readonly ReadListener[]
+): void
 {
   for(const { envelope, result } of merged)
   {
@@ -195,7 +286,10 @@ function deliver(merged: readonly Merged[], handlers: readonly ReadListener[]): 
     }
     for(const handler of handlers)
     {
-      if(handler.format.envelope === envelope && handler.format.type === result.dataType)
+      if(
+        handler.format.envelope === envelope
+        && handler.format.type === result.dataType
+      )
       {
         try
         {
@@ -211,13 +305,24 @@ function deliver(merged: readonly Merged[], handlers: readonly ReadListener[]): 
 }
 
 // 同じ merger の組の、前の途中。
-function progressOf(previous: ReadResult | null, mergers: readonly Merger[]): Progress
+function progressOf(
+  previous: ReadResult | null,
+  mergers: readonly Merger[]
+): Progress
 {
-  return (previous !== null && previous.mergers === mergers ? previous.progress : NoProgress);
+  return (
+    previous !== null && previous.mergers === mergers
+      ? previous.progress
+      : NoProgress
+  );
 }
 
-// 届いた順に、途中のものは書き、揃ったものは消す。前の Map は変えずに、新しい Map を作る。
-function updateProgress(previous: Progress, merged: readonly Merged[]): Progress
+// 届いた順に、途中のものは書き、揃ったものは消す。
+// 前の Map は変えずに、新しい Map を作る。
+function updateProgress(
+  previous: Progress,
+  merged: readonly Merged[]
+): Progress
 {
   if(merged.length === 0)
   {
@@ -256,20 +361,30 @@ interface EnvelopeGroup
   readonly dataTypes: readonly string[];
 }
 
-// handlers を封筒ごとにまとめる。handlers は描画のたびに作り直されることが多いので、封筒と種類が画面に出したときと同じなら、そのときのものを返し、merger を作り直させない。
-// 比べる相手は画面に出したあとで書き換える（描画の中で書くと、捨てられた描画の値と比べてしまう）。
-function useEnvelopeGroups(handlers: readonly ReadListener[]): readonly EnvelopeGroup[]
+// handlers を封筒ごとにまとめる。
+// handlers は描画のたびに作り直されることが多い。
+// なので、封筒と種類が画面に出したときと同じなら、そのときのものを返し、
+// merger を作り直させない。
+// 比べる相手は画面に出したあとで書き換える。
+// 描画の中で書くと、捨てられた描画の値と比べてしまう。
+function useEnvelopeGroups(
+  handlers: readonly ReadListener[]
+): readonly EnvelopeGroup[]
 {
   const next = groupByEnvelope(handlers);
   const committed = useRef(next);
-  const groups = (isSameGroups(committed.current, next) ? committed.current : next);
+  const groups = (
+    isSameGroups(committed.current, next) ? committed.current : next
+  );
   useLayoutEffect(() => {
     committed.current = groups;
   });
   return groups;
 }
 
-function groupByEnvelope(handlers: readonly ReadListener[]): readonly EnvelopeGroup[]
+function groupByEnvelope(
+  handlers: readonly ReadListener[]
+): readonly EnvelopeGroup[]
 {
   const byEnvelope = new Map<EnvelopeFormat<unknown>, Set<string>>();
   for(const handler of handlers)
@@ -278,17 +393,26 @@ function groupByEnvelope(handlers: readonly ReadListener[]): readonly EnvelopeGr
     types.add(handler.format.type);
     byEnvelope.set(handler.format.envelope, types);
   }
-  return [...byEnvelope].map(([envelope, types]) => ({ envelope, dataTypes: [...types].sort() }));
+  return [...byEnvelope].map(([envelope, types]) => ({
+    envelope,
+    dataTypes: [...types].sort(),
+  }));
 }
 
-// 封筒と受け取る種類が同じか。並びは見ない（handlers の並べ替えだけで merger を作り直さない）。
-function isSameGroups(a: readonly EnvelopeGroup[], b: readonly EnvelopeGroup[]): boolean
+// 封筒と受け取る種類が同じか。
+// 並びは見ない（handlers の並べ替えだけで merger を作り直さない）。
+function isSameGroups(
+  a: readonly EnvelopeGroup[],
+  b: readonly EnvelopeGroup[]
+): boolean
 {
   if(a.length !== b.length)
   {
     return false;
   }
-  const byEnvelope = new Map(b.map((group) => [group.envelope, group.dataTypes]));
+  const byEnvelope = new Map(
+    b.map((group) => [group.envelope, group.dataTypes])
+  );
   return a.every((group) => {
     const dataTypes = byEnvelope.get(group.envelope);
     return dataTypes !== undefined
@@ -297,7 +421,8 @@ function isSameGroups(a: readonly EnvelopeGroup[], b: readonly EnvelopeGroup[]):
   });
 }
 
-// 投げられたものを、React の外で、捕まえられなかった例外として出す。reportError の無い環境では、マイクロタスクで投げ直す。
+// 投げられたものを、React の外で、捕まえられなかった例外として出す。
+// reportError の無い環境では、マイクロタスクで投げ直す。
 function reportUncaught(error: unknown): void
 {
   if(typeof globalThis.reportError === "function")

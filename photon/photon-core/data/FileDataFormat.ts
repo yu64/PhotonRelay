@@ -5,12 +5,14 @@ import type { EnvelopeFormat } from "photon-core/EnvelopeFormat";
 export interface FileContent
 {
   readonly name: string;
-  // ArrayBuffer の上のもの（SharedArrayBuffer ではない）にして、そのまま new Blob([data]) に渡せるようにする。
+  // ArrayBuffer の上のもの（SharedArrayBuffer ではない）にする。
+  // そのまま new Blob([data]) に渡せるようにするため。
   readonly data: Uint8Array<ArrayBuffer>;
 }
 
 // ファイル名とデータ。種類と、入れる封筒は作るときに決める。
-// 本体: [nameLen(2B, ビッグエンディアン)][name(UTF-8)][data]。拡張子込みの名前を運び、受信側が元の名前で保存できるようにする。
+// 本体: [nameLen(2B, ビッグエンディアン)][name(UTF-8)][data]。
+// 拡張子込みの名前を運び、受信側が元の名前で保存できるようにする。
 export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgress>
 {
   readonly type: string;
@@ -27,7 +29,9 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
     const nameBytes = new TextEncoder().encode(content.name);
     if(nameBytes.length > MaxNameLength)
     {
-      throw new Error(`ファイル名が長すぎる（UTF-8 で ${nameBytes.length} バイト。上限は ${MaxNameLength} バイト）`);
+      throw new Error(
+        `ファイル名が長すぎる（UTF-8 で ${nameBytes.length} バイト。上限は ${MaxNameLength} バイト）`
+      );
     }
     const out = new Uint8Array(2 + nameBytes.length + content.data.length);
     new DataView(out.buffer).setUint16(0, nameBytes.length, false);
@@ -42,13 +46,16 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
     {
       return { name: "", data: body.slice() };
     }
-    const nameLen = new DataView(body.buffer, body.byteOffset, body.length).getUint16(0, false);
+    const view = new DataView(body.buffer, body.byteOffset, body.length);
+    const nameLen = view.getUint16(0, false);
     const end = Math.min(2 + nameLen, body.length);
-    // 名前の UTF-8 が壊れていれば、TextDataFormat と同じく戻せないものとして null にする。
+    // 名前の UTF-8 が壊れていれば、
+    // TextDataFormat と同じく戻せないものとして null にする。
     let name: string;
     try
     {
-      name = new TextDecoder("utf-8", { fatal: true }).decode(body.subarray(2, end));
+      const nameBytes = body.subarray(2, end);
+      name = new TextDecoder("utf-8", { fatal: true }).decode(nameBytes);
     }
     catch
     {
