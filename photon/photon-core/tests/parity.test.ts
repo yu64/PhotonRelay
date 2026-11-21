@@ -35,12 +35,12 @@ function bytesToHex(b: Uint8Array): string
   return s;
 }
 
-describe("parity (JS↔Python)", () => {
+describe("Python とバイト一致するか（JS↔Python）", () => {
   for(const c of v.cases)
   {
     const data = hexToBytes(c.dataHex);
 
-    it(`fountain encode が Python とバイト一致 (K=${c.k})`, () => {
+    it(`fountain の符号化が Python とバイト一致する（K=${c.k}）`, () => {
       const enc = new LtEncoder(data, c.blockSize);
       expect(enc.k).toBe(c.k);
       expect(enc.totalLen).toBe(c.totalLen);
@@ -50,7 +50,7 @@ describe("parity (JS↔Python)", () => {
       }
     });
 
-    it(`Python生成symbolをTSが復号 (K=${c.k})`, () => {
+    it(`Python が作った symbol を TS で復号できる（K=${c.k}）`, () => {
       const dec = new LtDecoder(c.k, c.totalLen);
       for(const row of c.fountain)
       {
