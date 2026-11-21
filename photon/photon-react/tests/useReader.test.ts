@@ -10,6 +10,9 @@ import {
 import { on, type ReadListener } from "photon-react/on";
 import { useReader, type ReaderState } from "photon-react/useReader";
 
+// #############################################################################
+// MARK: テストの道具
+
 interface Props
 {
   readonly handlers: readonly ReadListener[];
@@ -111,11 +114,17 @@ async function readAll(
   }
 }
 
+// #############################################################################
+// MARK: テスト
+
 describe("useReader", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
   });
+
+  // ===========================================================================
+  // MARK: 組み立てと進み具合
 
   it("揃ったら、形式で戻した値をハンドラに渡す", async () => {
     const code = new FakeCode();
@@ -231,6 +240,9 @@ describe("useReader", () => {
     expect(result.current.boxes).toHaveLength(2);
     expect(result.current.boxes[1][0]).toEqual({ x: 1, y: 0 });
   });
+
+  // ===========================================================================
+  // MARK: ハンドラと codeFormat
 
   it("ハンドラが投げても、同じコマで揃ったほかのものは渡し、投げたものは error にせず外へ出す", async () => {
     const reported: unknown[] = [];
@@ -386,6 +398,9 @@ describe("useReader", () => {
     expect(received).toEqual(["new:hello"]);
   });
 
+  // ===========================================================================
+  // MARK: enabled
+
   it("止めると読まず、途中も消える。また動かすと、同じ断片から集め直す", async () => {
     const code = new FakeCode();
     const { result, rerender } = render(
@@ -434,6 +449,9 @@ describe("useReader", () => {
     await readFrame(result);
     expect(result.current.getProgress(DataFormat.Text)).toBeNull();
   });
+
+  // ===========================================================================
+  // MARK: read の重なり
 
   it("前の read の途中に呼ばれた read は読まない", async () => {
     let finish: (value: readonly Detected[]) => void = () => undefined;
@@ -540,6 +558,9 @@ describe("useReader", () => {
     expect(received).toEqual([]);
   });
 
+  // ===========================================================================
+  // MARK: error
+
   it("読み取りに失敗したら error に出し、次に読めたら null に戻す", async () => {
     const code = new FakeCode();
     const { result } = render(
@@ -577,6 +598,9 @@ describe("useReader", () => {
     await readFrame(result);
     expect(result.current.error).toBeNull();
   });
+
+  // ===========================================================================
+  // MARK: 描き直し
 
   it("何も映らないコマが続くあいだは描き直さない", async () => {
     const code = new FakeCode();
@@ -635,6 +659,9 @@ describe("useReader", () => {
     expect(result.current.read).toBe(read);
   });
 });
+
+// #############################################################################
+// MARK: 偽の2次元コード
 
 // 偽の2次元コード。detect のたびに、読ませたいものを1回分ずつ返す。
 class FakeCode implements CodeFormat

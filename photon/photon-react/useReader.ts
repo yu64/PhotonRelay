@@ -15,6 +15,9 @@ import type {
 } from "photon-core";
 import type { ReadListener } from "photon-react/on";
 
+// =============================================================================
+// MARK: 公開する型
+
 export interface ReaderState
 {
   // 最後に読み終えたコマで読めた2次元コードの位置。緑の枠を描く。
@@ -51,6 +54,9 @@ export interface ReaderState
   // QR が見つかったかは、次の描画の boxes と error を見る。
   read(source: ImageBitmapSource): Promise<boolean>;
 }
+
+// =============================================================================
+// MARK: 内部の型と定数
 
 interface Merger
 {
@@ -105,6 +111,9 @@ interface EnvelopeGroup
 const NoBoxes: readonly (readonly Point[])[] = [];
 
 const NoProgress: Progress = new Map();
+
+// =============================================================================
+// MARK: フック
 
 // read で渡された1コマごとに、読めた中身を全部の封筒の merger に渡す。
 // 揃ったら、その封筒を使い種類が合うハンドラを呼ぶ。
@@ -254,6 +263,9 @@ export function useReader(
     read,
   };
 }
+
+// =============================================================================
+// MARK: 内部の処理
 
 // 読めた中身を全部の merger に渡し、skip 以外を届いた順に並べる。
 // 順番を残すのは、同じコマで、揃った送信のあとに同じ種類の別の送信が来ても、
