@@ -42,6 +42,7 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
 
     it(`fountain の符号化が Python とバイト一致する（K=${c.k}）`, () => {
       const enc = new LtEncoder(data, c.blockSize);
+
       expect(enc.k).toBe(c.k);
       expect(enc.totalLen).toBe(c.totalLen);
       for(const row of c.fountain)
@@ -52,6 +53,7 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
 
     it(`Python が作った symbol を TS で復号できる（K=${c.k}）`, () => {
       const dec = new LtDecoder(c.k, c.totalLen);
+
       for(const row of c.fountain)
       {
         dec.addSymbol(row.seed, hexToBytes(row.symbolHex));
@@ -60,6 +62,7 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
           break;
         }
       }
+
       expect(dec.isDone()).toBe(true);
       expect(bytesToHex(dec.result())).toBe(c.dataHex);
     });
@@ -67,19 +70,33 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
 
   // 封書のヘッダーを変えた（type → data_type）ので、
   // Python 版が追いつくまで止める。
-  it.skip("Letter が全フィールドでバイト一致", () => {
+  it.skip("Letter の符号化が全フィールドでバイト一致", () => {
     for(const f of v.frames)
     {
-      const wire = Letter.encode({
+      const letter = {
         dataType: f.type,
         sessionId: f.session_id,
         seed: f.seed,
         k: f.k,
         totalLen: f.total_len,
         payload: hexToBytes(f.payloadHex),
-      });
+      };
+
+      const wire = Letter.encode(letter);
+
       expect(bytesToHex(wire)).toBe(f.wireHex);
-      const d = Letter.decode(hexToBytes(f.wireHex));
+    }
+  });
+
+  // 封書のヘッダーを変えた（type → data_type）ので、
+  // Python 版が追いつくまで止める。
+  it.skip("Python が作った Letter を全フィールドで復号できる", () => {
+    for(const f of v.frames)
+    {
+      const wire = hexToBytes(f.wireHex);
+
+      const d = Letter.decode(wire);
+
       expect(d.dataType).toBe(f.type);
       expect(d.sessionId).toBe(f.session_id);
       expect(d.seed).toBe(f.seed);
@@ -89,13 +106,24 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
     }
   });
 
-  it("ファイルの形式が Python とバイト一致し、往復で名前とデータが戻る", () => {
+  it("ファイルの形式が Python とバイト一致する", () => {
     for(const e of v.envelopes)
     {
       const data = hexToBytes(e.dataHex);
+
       const wrapped = DataFormat.File.encode({ name: e.name, data });
+
       expect(bytesToHex(wrapped)).toBe(e.wrappedHex);
-      const got = DataFormat.File.decode(hexToBytes(e.wrappedHex));
+    }
+  });
+
+  it("Python が作ったファイルの形式から、名前とデータが戻る", () => {
+    for(const e of v.envelopes)
+    {
+      const wrapped = hexToBytes(e.wrappedHex);
+
+      const got = DataFormat.File.decode(wrapped);
+
       expect(got?.name).toBe(e.name);
       expect(bytesToHex(got?.data ?? new Uint8Array(0))).toBe(e.dataHex);
     }

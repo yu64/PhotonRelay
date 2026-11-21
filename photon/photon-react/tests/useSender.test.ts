@@ -78,11 +78,13 @@ describe("useSender", () => {
 
   it("content が null なら何も出さない", () => {
     const { result } = render({ content: null, isRunning: true });
+
     expect(result.current.sheet).toEqual([]);
   });
 
   it("止まっているあいだは何も出さない", () => {
     const { result } = render({ content: "hello", isRunning: false });
+
     expect(result.current.sheet).toEqual([]);
   });
 
@@ -92,14 +94,19 @@ describe("useSender", () => {
       isRunning: true,
       sheetSize: 3,
     });
+
     expect(result.current.sheet.map(seedOf)).toEqual([0, 1, 2]);
+
     act(() => {
       vi.advanceTimersByTime(99);
     });
+
     expect(result.current.sheet.map(seedOf)).toEqual([0, 1, 2]);
+
     act(() => {
       vi.advanceTimersByTime(1);
     });
+
     expect(result.current.sheet.map(seedOf)).toEqual([3, 4, 5]);
   });
 
@@ -110,9 +117,13 @@ describe("useSender", () => {
       sheetSize: 2,
     });
     const first = result.current.sheet;
+
     rerender({ content: "hello", isRunning: false, sheetSize: 2 });
+
     expect(result.current.sheet).toEqual([]);
+
     rerender({ content: "hello", isRunning: true, sheetSize: 2 });
+
     expect(result.current.sheet.map(seedOf)).toEqual([2, 3]);
     expect(result.current.sheet.map(sessionOf)).toEqual(first.map(sessionOf));
   });
@@ -124,10 +135,12 @@ describe("useSender", () => {
       sheetSize: 1,
     });
     const session = sessionOf(result.current.sheet[0]);
+
     rerender({ content: "hello", isRunning: true, sheetSize: 1 });
     act(() => {
       vi.advanceTimersByTime(100);
     });
+
     expect(sessionOf(result.current.sheet[0])).toBe(session);
     expect(seedOf(result.current.sheet[0])).toBe(1);
   });
@@ -138,13 +151,15 @@ describe("useSender", () => {
       isRunning: true,
       sheetSize: 1,
     });
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    rerender({ content: "world", isRunning: true, sheetSize: 1 });
     // sessionId は乱数なので、たまたま同じになることがある。
     // 中身（"world"）が入っていることで見る。
     const worldHex = Buffer.from("world").toString("hex");
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+
+    rerender({ content: "world", isRunning: true, sheetSize: 1 });
+
     expect(seedOf(result.current.sheet[0])).toBe(0);
     expect(result.current.sheet[0].markup).toContain(worldHex);
   });
@@ -170,7 +185,9 @@ describe("useSender", () => {
     );
     const helloHex = Buffer.from("hello").toString("hex");
     const before = rendered.length;
+
     rerender({ content: "world" });
+
     const after = rendered.slice(before);
     expect(after.length).toBeGreaterThan(0);
     for(const sheet of after)
@@ -186,16 +203,25 @@ describe("useSender", () => {
       isRunning: true,
       sheetSize: 1,
     });
+
     expect(vi.getTimerCount()).toBe(1);
+
     rerender({ content: "hello", isRunning: false, sheetSize: 1 });
+
     expect(vi.getTimerCount()).toBe(0);
+
     act(() => {
       vi.advanceTimersByTime(1000);
     });
+
     expect(result.current.sheet).toEqual([]);
+
     rerender({ content: "hello", isRunning: true, sheetSize: 1 });
+
     expect(vi.getTimerCount()).toBe(1);
+
     unmount();
+
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -206,6 +232,7 @@ describe("useSender", () => {
       sheetSize: 1,
       interval: 100,
     });
+
     rerender({
       content: "hello",
       isRunning: true,
@@ -216,10 +243,13 @@ describe("useSender", () => {
     act(() => {
       vi.advanceTimersByTime(499);
     });
+
     expect(seedOf(result.current.sheet[0])).toBe(seed);
+
     act(() => {
       vi.advanceTimersByTime(1);
     });
+
     expect(seedOf(result.current.sheet[0])).toBe(seed + 1);
   });
 
@@ -229,11 +259,15 @@ describe("useSender", () => {
       isRunning: true,
       sheetSize: 1,
     });
+
     rerender({ content: "hello", isRunning: true, sheetSize: 3 });
+
     expect(result.current.sheet).toHaveLength(3);
+
     act(() => {
       vi.advanceTimersByTime(100);
     });
+
     expect(result.current.sheet).toHaveLength(3);
   });
 
@@ -243,14 +277,16 @@ describe("useSender", () => {
       isRunning: true,
       sheetSize: 1,
     });
+
     rerender({
       content: "hello",
       isRunning: true,
       sheetSize: 1,
       codeFormat: markedCodeFormat,
     });
-    expect(result.current.sheet[0].markup.startsWith("marked:")).toBe(true);
+
     const markup = result.current.sheet[0].markup.slice("marked:".length);
+    expect(result.current.sheet[0].markup.startsWith("marked:")).toBe(true);
     expect(seedOf({ markup })).toBe(0);
   });
 
@@ -262,6 +298,7 @@ describe("useSender", () => {
         isRunning: true,
         sheetSize,
       });
+
       expect(renderBad).toThrow(/sheetSize/);
     }
   });

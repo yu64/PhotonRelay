@@ -95,14 +95,18 @@ describe("QrCodeFormat", () => {
   const format = new QrCodeFormat({ wasmUrl });
 
   it("既定の誤り訂正は M", () => {
+    const strong = new QrCodeFormat({ wasmUrl, ecc: "H" });
+
     expect(format.ecc).toBe("M");
-    expect(new QrCodeFormat({ wasmUrl, ecc: "H" }).ecc).toBe("H");
+    expect(strong.ecc).toBe("H");
   });
 
   it("どのバイトも、そのまま読み戻せる", async () => {
     const data = new Uint8Array(256).map((_, i) => i);
     const image = rasterize(encodeModules(data, "M"), 4, 4);
+
     const found = await format.detect(image);
+
     expect(found).toHaveLength(1);
     expect([...found[0].data]).toEqual([...data]);
   });
@@ -116,15 +120,20 @@ describe("QrCodeFormat", () => {
   it.each(cases)("誤り訂正 %s・%i バイトを読み戻せる", async (ecc, n) => {
     const data = fillBytes(n, n);
     const image = rasterize(encodeModules(data, ecc), 4, 3);
+
     const found = await format.detect(image);
+
     expect(found).toHaveLength(1);
     expect([...found[0].data]).toEqual([...data]);
   });
 
   it("映った位置を、左上から時計回りの4点で返す", async () => {
     const modules = encodeModules(fillBytes(50, 1), "M");
-    const found = await format.detect(rasterize(modules, 4, 4));
+    const image = rasterize(modules, 4, 4);
     const far = (modules.length + 4) * 4;
+
+    const found = await format.detect(image);
+
     expect(found[0].box).toEqual([
       { x: 16, y: 16 },
       { x: far, y: 16 },
@@ -138,7 +147,9 @@ describe("QrCodeFormat", () => {
     const b = fillBytes(80, 3);
     const imageA = rasterize(encodeModules(a, "M"), 4, 4);
     const imageB = rasterize(encodeModules(b, "M"), 4, 4);
+
     const found = await format.detect(sideBySide(imageA, imageB));
+
     const sorted = found
       .map((d) => [...d.data])
       .sort((x, y) => x.length - y.length);
@@ -147,11 +158,15 @@ describe("QrCodeFormat", () => {
 
   it("何も映っていなければ空", async () => {
     const blank = createBlank(64, 64);
-    expect(await format.detect(blank)).toEqual([]);
+
+    const found = await format.detect(blank);
+
+    expect(found).toEqual([]);
   });
 
   it("入りきらないバイト列は、元のメッセージを付けた Error で投げる", () => {
     const drawTooLong = () => format.draw(new Uint8Array(3000));
+
     expect(drawTooLong).toThrow(Error);
     expect(drawTooLong).toThrow(
       /^QR にできない（3000 バイト、誤り訂正 M）: code length overflow/
@@ -168,6 +183,7 @@ describe("QrCodeFormat", () => {
     {
       await b.detect(image);
       await a.detect(image);
+
       expect(fetchSpy).not.toHaveBeenCalled();
     }
     finally
@@ -184,13 +200,7 @@ describe("QrCodeFormat.draw", () => {
     const data = fillBytes(100, 4);
     const modules = encodeModules(data, "M");
     const size = modules.length + 8;
-    const { markup } = format.draw(data);
-    expect(markup).toContain(`viewBox="0 0 ${size} ${size}"`);
-    expect(markup).toContain(`shape-rendering="crispEdges"`);
     const rect = `<rect width="${size}" height="${size}" fill="#fff"/>`;
-    expect(markup).toContain(rect);
-    // 1マスずつに戻して比べる。
-    const cells = toCells(markup);
     const expected: number[][] = [];
     modules.forEach((line, row) => line.forEach((isDark, col) => {
       if(isDark)
@@ -198,17 +208,30 @@ describe("QrCodeFormat.draw", () => {
         expected.push([col + 4, row + 4]);
       }
     }));
+
+    const { markup } = format.draw(data);
+
+    // 1マスずつに戻して比べる。
+    const cells = toCells(markup);
+    expect(markup).toContain(`viewBox="0 0 ${size} ${size}"`);
+    expect(markup).toContain(`shape-rendering="crispEdges"`);
+    expect(markup).toContain(rect);
     expect(cells).toEqual(expected);
   });
 
   it("誤り訂正を強くすると、同じ量でもマスが増える", () => {
     const data = fillBytes(200, 5);
     const sizeOf = (ecc: QrEcc): number => encodeModules(data, ecc).length;
-    expect(sizeOf("L")).toBeLessThan(sizeOf("H"));
     const viewBox = (ecc: QrEcc): string | undefined => {
       const { markup } = new QrCodeFormat({ wasmUrl, ecc }).draw(data);
       return markup.match(/viewBox="([^"]+)"/)?.[1];
     };
-    expect(viewBox("H")).toBe(`0 0 ${sizeOf("H") + 8} ${sizeOf("H") + 8}`);
+
+    const lowSize = sizeOf("L");
+    const highSize = sizeOf("H");
+    const highViewBox = viewBox("H");
+
+    expect(lowSize).toBeLessThan(highSize);
+    expect(highViewBox).toBe(`0 0 ${highSize + 8} ${highSize + 8}`);
   });
 });

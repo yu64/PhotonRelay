@@ -26,8 +26,10 @@ function hexToBytes(hex: string): Uint8Array
 describe("createCodes", () => {
   it("作った絵の中身を集めると元の値に戻る", () => {
     const text = "光で運ぶ".repeat(200);
-    const result = createCodes(text, DataFormat.Text, hexCodeFormat);
     const merge = DataFormat.Text.envelope.createMerger([DataFormat.Text.type]);
+
+    const result = createCodes(text, DataFormat.Text, hexCodeFormat);
+
     const finished = result.codes.take(result.completeCount).toArray()
       .map((image) => merge(hexToBytes(image.markup)))
       .find((r) => r.type === "finish");

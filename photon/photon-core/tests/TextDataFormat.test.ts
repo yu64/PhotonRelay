@@ -4,15 +4,27 @@ import { DataFormat } from "photon-core/DataFormat";
 describe("TextDataFormat", () => {
   it("日本語を含む文字列を往復する", () => {
     const text = "こんにちは photon 👋";
-    expect(DataFormat.Text.decode(DataFormat.Text.encode(text))).toBe(text);
+
+    const encoded = DataFormat.Text.encode(text);
+    const decoded = DataFormat.Text.decode(encoded);
+
+    expect(decoded).toBe(text);
   });
 
   it("空文字も往復する", () => {
-    expect(DataFormat.Text.decode(DataFormat.Text.encode(""))).toBe("");
+    const text = "";
+
+    const encoded = DataFormat.Text.encode(text);
+    const decoded = DataFormat.Text.decode(encoded);
+
+    expect(decoded).toBe(text);
   });
 
   it("UTF-8 として読めなければ null", () => {
     const body = new Uint8Array([0xff, 0xfe, 0x80]);
-    expect(DataFormat.Text.decode(body)).toBeNull();
+
+    const decoded = DataFormat.Text.decode(body);
+
+    expect(decoded).toBeNull();
   });
 });

@@ -43,7 +43,6 @@ function eq(a: Uint8Array, b: Uint8Array): boolean
 
 describe("LubyTransform", () => {
   it("順不同＋重複＋3割ロスでも byte一致で復元", () => {
-    // 準備。
     const data = fillBytes(3000, 7);
     const enc = new LubyTransform.LtEncoder(data, 80);
     const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
@@ -60,7 +59,7 @@ describe("LubyTransform", () => {
       order[i] = order[j];
       order[j] = t;
     }
-    // 実行。
+
     for(const s of order)
     {
       if(dec.isDone())
@@ -73,7 +72,7 @@ describe("LubyTransform", () => {
       }
       dec.addSymbol(s, enc.symbol(s));
     }
-    // 確認。
+
     expect(dec.isDone()).toBe(true);
     expect(eq(dec.result(), data)).toBe(true);
   });
@@ -81,24 +80,38 @@ describe("LubyTransform", () => {
   it("K=1 は全 symbol が同一（単一ブロック経路）", () => {
     const data = fillBytes(50, 3);
     const enc = new LubyTransform.LtEncoder(data, 256);
-    expect(enc.k).toBe(1);
+
     const s0 = enc.symbol(0);
-    expect(eq(enc.symbol(5), s0)).toBe(true);
-    expect(eq(enc.symbol(123), s0)).toBe(true);
+    const s5 = enc.symbol(5);
+    const s123 = enc.symbol(123);
+
+    expect(enc.k).toBe(1);
+    expect(eq(s5, s0)).toBe(true);
+    expect(eq(s123, s0)).toBe(true);
   });
 
-  it("未完了は result throw・progress 0、完了で progress 1", () => {
+  it("未完了は result throw・progress 0", () => {
+    const data = fillBytes(500, 1);
+    const enc = new LubyTransform.LtEncoder(data, 64);
+
+    const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
+
+    expect(() => dec.result()).toThrow();
+    expect(dec.progress()).toBe(0);
+  });
+
+  it("完了で progress 1", () => {
     const data = fillBytes(500, 1);
     const enc = new LubyTransform.LtEncoder(data, 64);
     const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
-    expect(() => dec.result()).toThrow();
-    expect(dec.progress()).toBe(0);
+
     let s = 0;
     while(!dec.isDone() && s < enc.k * 6)
     {
       dec.addSymbol(s, enc.symbol(s));
       s++;
     }
+
     expect(dec.isDone()).toBe(true);
     expect(dec.progress()).toBe(1);
   });
@@ -110,12 +123,14 @@ describe("countToComplete", () => {
     {
       const enc = new LubyTransform.LtEncoder(fillBytes(n, n), 256);
       const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
+
       let count = 0;
       while(!dec.isDone())
       {
         dec.addSymbol(count, enc.symbol(count));
         count++;
       }
+
       expect(LubyTransform.countToComplete(enc.k)).toBe(count);
     }
   });
@@ -132,7 +147,9 @@ describe("Letter", () => {
       totalLen: 0xfedcba98,
       payload,
     };
+
     const d = Letter.decode(Letter.encode(letter));
+
     expect(d.dataType).toBe(0xdeadbeef);
     expect(d.sessionId).toBe(0xabcd);
     expect(d.seed).toBe(0x01020304);
@@ -151,6 +168,7 @@ describe("Letter", () => {
       payload: new Uint8Array([1, 2, 3]),
     });
     wire[wire.length - 1] ^= 0xff;
+
     expect(() => Letter.decode(wire)).toThrow();
   });
 
@@ -165,9 +183,6 @@ describe("Letter", () => {
     };
     // magic data_type session_id seed k total_len payload crc32 の順。
     // crc32 は Python の zlib で求めた値。
-    const hex = [...Letter.encode(letter)]
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
     const expected = [
       "02",
       "deadbeef",
@@ -178,6 +193,11 @@ describe("Letter", () => {
       "aabb",
       "8dc64c9f",
     ].join("");
+
+    const hex = [...Letter.encode(letter)]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+
     expect(hex).toBe(expected);
   });
 
@@ -194,6 +214,7 @@ describe("Letter", () => {
     const wire = new Uint8Array(body.length + 4);
     wire.set(body);
     new DataView(wire.buffer).setUint32(body.length, crc32(body), false);
+
     expect(() => Letter.decode(wire)).toThrow();
   });
 
@@ -205,14 +226,21 @@ describe("Letter", () => {
 describe("Base64", () => {
   it("往復する", () => {
     const data = fillBytes(300, 5);
-    expect(eq(Base64.decode(Base64.encode(data)), data)).toBe(true);
+
+    const encoded = Base64.encode(data);
+    const decoded = Base64.decode(encoded);
+
+    expect(eq(decoded, data)).toBe(true);
   });
 
   it("base64url で往復し、URL に使えない文字を含まない", () => {
     const data = fillBytes(300, 8);
+
     const text = Base64.encodeUrl(data);
+    const decoded = Base64.decodeUrl(text);
+
     expect(text).toMatch(/^[A-Za-z0-9_-]*$/);
-    expect(eq(Base64.decodeUrl(text)!, data)).toBe(true);
+    expect(eq(decoded!, data)).toBe(true);
   });
 
   it("base64url で戻せないものは null", () => {
