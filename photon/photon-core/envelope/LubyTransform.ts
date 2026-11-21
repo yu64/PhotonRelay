@@ -191,10 +191,10 @@ export class LtDecoder
 
   private reduce(): void
   {
-    let progress = true;
-    while(progress)
+    let isChanged = true;
+    while(isChanged)
     {
-      progress = false;
+      isChanged = false;
       for(const sym of this.symbols)
       {
         const unknown = sym[0];
@@ -211,7 +211,7 @@ export class LtDecoder
         this.decoded[i] = sym[1];
         this.count++;
         this.apply(i);
-        progress = true;
+        isChanged = true;
       }
     }
   }

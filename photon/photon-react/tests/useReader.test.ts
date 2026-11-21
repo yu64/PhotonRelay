@@ -467,19 +467,19 @@ describe("useReader", () => {
       }
     );
     let first: Promise<boolean> = Promise.resolve(false);
-    let second = true;
+    let isSecondRead = true;
     await act(async () => {
       first = result.current.read(EmptyImage);
-      second = await result.current.read(EmptyImage);
+      isSecondRead = await result.current.read(EmptyImage);
     });
-    expect(second).toBe(false);
+    expect(isSecondRead).toBe(false);
     expect(code.detect).toHaveBeenCalledTimes(1);
-    let firstResult = false;
+    let isFirstRead = false;
     await act(async () => {
       finish([]);
-      firstResult = await first;
+      isFirstRead = await first;
     });
-    expect(firstResult).toBe(true);
+    expect(isFirstRead).toBe(true);
     expect(await readFrame(result)).toBe(true);
     expect(code.detect).toHaveBeenCalledTimes(2);
   });
