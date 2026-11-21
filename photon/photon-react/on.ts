@@ -25,7 +25,7 @@ export function on<TContent, TProgress>(
     receive(body)
     {
       const content = format.decode(body);
-      if(content === null) return;
+      if(content == null) return;
       handle(content);
     },
   };

@@ -48,7 +48,7 @@ function rasterize(
       }
     }
   }
-  return { width: size, height: size, data, colorSpace: "srgb" } as ImageData;
+  return { width: size, height: size, data, colorSpace: "srgb" };
 }
 
 // 2枚を横に並べる。
@@ -70,14 +70,14 @@ function sideBySide(a: ImageData, b: ImageData): ImageData
       data.set(line, (y * width + a.width) * 4);
     }
   }
-  return { width, height, data, colorSpace: "srgb" } as ImageData;
+  return { width, height, data, colorSpace: "srgb" };
 }
 
 // 白だけの画像。
 function createBlank(width: number, height: number): ImageData
 {
   const data = new Uint8ClampedArray(width * height * 4).fill(255);
-  return { width, height, data, colorSpace: "srgb" } as ImageData;
+  return { width, height, data, colorSpace: "srgb" };
 }
 
 // draw の SVG の黒マスを、1マスずつの [列, 行] にする。
@@ -151,17 +151,9 @@ describe("QrCodeFormat", () => {
   });
 
   it("入りきらないバイト列は、元のメッセージを付けた Error で投げる", () => {
-    let thrown: unknown;
-    try
-    {
-      format.draw(new Uint8Array(3000));
-    }
-    catch(e)
-    {
-      thrown = e;
-    }
-    expect(thrown).toBeInstanceOf(Error);
-    expect((thrown as Error).message).toMatch(
+    const drawTooLong = () => format.draw(new Uint8Array(3000));
+    expect(drawTooLong).toThrow(Error);
+    expect(drawTooLong).toThrow(
       /^QR にできない（3000 バイト、誤り訂正 M）: code length overflow/
     );
   });

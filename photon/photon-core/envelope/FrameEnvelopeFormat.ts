@@ -83,7 +83,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     {
       const hash = hashDataType(dataType);
       const other = dataTypeDict.get(hash);
-      if(other !== undefined && other !== dataType)
+      if(other != null && other !== dataType)
       {
         throw new Error(
           `中身の種類 "${other}" と "${dataType}" は、封書の上で見分けられない（crc32 が同じ）`
@@ -105,12 +105,12 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     const closedDict = new Map<number, string>();
     return (part) => {
       const letter = tryDecode(part);
-      if(letter === null || !isWellFormed(letter, this.blockSize))
+      if(letter == null || !isWellFormed(letter, this.blockSize))
       {
         return { type: "skip" };
       }
       const dataType = dataTypeDict.get(letter.dataType);
-      if(dataType === undefined)
+      if(dataType == null)
       {
         return { type: "skip" };
       }
@@ -120,10 +120,10 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
         return { type: "skip" };
       }
       let session = sessionDict.get(key);
-      if(session === undefined)
+      if(session == null)
       {
         const previous = currentDict.get(letter.dataType);
-        if(previous !== undefined)
+        if(previous != null)
         {
           sessionDict.delete(previous);
           closedDict.set(letter.dataType, previous);

@@ -141,12 +141,12 @@ export class QrCodeFormat implements CodeFormat
 
   private getPixels(): Pixels
   {
-    if(this.pixels === null)
+    if(this.pixels == null)
     {
       const canvas = new OffscreenCanvas(1, 1);
       // カメラの毎フレームで画素を読み出すので、読み出し向けにする。
       const context = canvas.getContext("2d", { willReadFrequently: true });
-      if(context === null)
+      if(context == null)
       {
         throw new Error("OffscreenCanvas の 2d が使えない");
       }

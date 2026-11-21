@@ -212,7 +212,7 @@ describe("Base64", () => {
     const data = fillBytes(300, 8);
     const text = Base64.encodeUrl(data);
     expect(text).toMatch(/^[A-Za-z0-9_-]*$/);
-    expect(eq(Base64.decodeUrl(text) as Uint8Array, data)).toBe(true);
+    expect(eq(Base64.decodeUrl(text)!, data)).toBe(true);
   });
 
   it("base64url で戻せないものは null", () => {

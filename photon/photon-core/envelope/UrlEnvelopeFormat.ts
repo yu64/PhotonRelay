@@ -43,7 +43,7 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
     const finished = new Set<string>();
     return (part) => {
       const url = tryDecodeUtf8(part);
-      if(url === null || !url.startsWith(prefix) || finished.has(url))
+      if(url == null || !url.startsWith(prefix) || finished.has(url))
       {
         return { type: "skip" };
       }
@@ -55,7 +55,7 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
       }
       const dataType = tryDecodeUriComponent(rest.slice(0, slash));
       const body = Base64.decodeUrl(rest.slice(slash + 1));
-      if(dataType === null || body === null || !dataTypes.includes(dataType))
+      if(dataType == null || body == null || !dataTypes.includes(dataType))
       {
         return { type: "skip" };
       }

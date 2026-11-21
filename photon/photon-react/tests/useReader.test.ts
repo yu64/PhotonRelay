@@ -25,7 +25,7 @@ interface ReaderResult
 }
 
 // read に渡す1コマ。偽の CodeFormat は中を見ない。
-const EmptyImage = {} as ImageBitmapSource;
+const EmptyImage: ImageBitmapSource = new Blob();
 
 const LongText = "PhotonRelay ".repeat(200);
 
@@ -267,7 +267,8 @@ describe("useReader", () => {
       expect(received).toEqual(["b"]);
       expect(result.current.error).toBeNull();
       expect(reported).toHaveLength(1);
-      expect((reported[0] as Error).message).toBe("ハンドラの失敗");
+      expect(reported[0]).toBeInstanceOf(Error);
+      expect(reported[0]).toHaveProperty("message", "ハンドラの失敗");
     }
     finally
     {

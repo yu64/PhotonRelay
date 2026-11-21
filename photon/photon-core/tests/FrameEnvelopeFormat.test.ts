@@ -174,7 +174,9 @@ describe("FrameEnvelopeFormat", () => {
 
   it("本体が封書の totalLen（4バイト）で表せないほど大きければ例外", () => {
     // 4GiB を作らずに試すため、長さだけ大きく見せる。
-    const huge = { length: 2 ** 32 } as unknown as Uint8Array;
+    const huge = Object.defineProperty(new Uint8Array(0), "length", {
+      value: 2 ** 32,
+    });
     const splitHuge = () => frame.split(huge, "test.a");
     expect(splitHuge).toThrow(
       /本体が大きすぎる（4294967296 バイト。上限は 4294967295 バイト）/

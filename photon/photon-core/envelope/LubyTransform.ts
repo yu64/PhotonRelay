@@ -40,12 +40,13 @@ export function countToComplete(
     const queue = (unknown.size === 1 ? [unknown] : []);
     while(queue.length > 0)
     {
-      const sym = queue.pop() as Set<number>;
+      const sym = queue.pop();
+      if(sym == null) break;
       if(sym.size !== 1)
       {
         continue;
       }
-      const i = sym.values().next().value as number;
+      const [i] = sym;
       decoded[i] = true;
       count++;
       for(const other of waiting[i])
@@ -184,7 +185,9 @@ export class LtDecoder
     const out = new Uint8Array(this.k * bs);
     for(let i = 0; i < this.k; i++)
     {
-      out.set(this.decoded[i] as Uint8Array, i * bs);
+      const block = this.decoded[i];
+      if(block == null) throw new Error(`block ${i} が復元できていない`);
+      out.set(block, i * bs);
     }
     return out.slice(0, this.totalLen);
   }
@@ -202,7 +205,7 @@ export class LtDecoder
         {
           continue;
         }
-        const i = unknown.values().next().value as number;
+        const [i] = unknown;
         unknown.clear();
         if(this.decoded[i] !== null)
         {
@@ -210,15 +213,14 @@ export class LtDecoder
         }
         this.decoded[i] = sym[1];
         this.count++;
-        this.apply(i);
+        this.apply(i, sym[1]);
         isChanged = true;
       }
     }
   }
 
-  private apply(i: number): void
+  private apply(i: number, block: Uint8Array): void
   {
-    const block = this.decoded[i] as Uint8Array;
     for(const sym of this.symbols)
     {
       const unknown = sym[0];

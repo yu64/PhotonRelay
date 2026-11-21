@@ -89,7 +89,7 @@ interface ReadResult
   readonly mergers: readonly Merger[];
   readonly boxes: readonly (readonly Point[])[];
   readonly error: Error | null;
-  readonly progress: Progress;
+  readonly progress: ReadProgress;
 }
 
 // merger が skip 以外を返したもの。
@@ -109,8 +109,6 @@ interface EnvelopeGroup
 }
 
 const NoBoxes: readonly (readonly Point[])[] = [];
-
-const NoProgress: Progress = new Map();
 
 // =============================================================================
 // MARK: フック
@@ -239,7 +237,7 @@ export function useReader(
         mergers: running,
         boxes: found.map((detected) => detected.box),
         error: null,
-        progress: updateProgress(progressOf(previous, running), merged),
+        progress: progressOf(previous, running).update(merged),
       }));
     }
     deliver(merged, latest.current.handlers);
@@ -257,8 +255,7 @@ export function useReader(
       format: DataFormat<unknown, TProgress>
     ): TProgress | null
     {
-      const progress = current?.progress.get(format.envelope)?.get(format.type);
-      return (progress === undefined ? null : progress as TProgress);
+      return current?.progress.get(format) ?? null;
     },
     read,
   };
@@ -328,49 +325,13 @@ function deliver(
 function progressOf(
   previous: ReadResult | null,
   mergers: readonly Merger[]
-): Progress
+): ReadProgress
 {
   return (
     previous !== null && previous.mergers === mergers
       ? previous.progress
-      : NoProgress
+      : new ReadProgress(new Map())
   );
-}
-
-// 届いた順に、途中のものは書き、揃ったものは消す。
-// 前の Map は変えずに、新しい Map を作る。
-function updateProgress(
-  previous: Progress,
-  merged: readonly Merged[]
-): Progress
-{
-  if(merged.length === 0)
-  {
-    return previous;
-  }
-  const nextDict = new Map<EnvelopeFormat<unknown>, Map<string, unknown>>();
-  for(const [envelope, typeDict] of previous)
-  {
-    nextDict.set(envelope, new Map(typeDict));
-  }
-  for(const { envelope, result } of merged)
-  {
-    let typeDict = nextDict.get(envelope);
-    if(typeDict === undefined)
-    {
-      typeDict = new Map();
-      nextDict.set(envelope, typeDict);
-    }
-    if(result.type === "reading")
-    {
-      typeDict.set(result.dataType, result.progress);
-    }
-    else
-    {
-      typeDict.delete(result.dataType);
-    }
-  }
-  return nextDict;
 }
 
 // handlers を封筒ごとにまとめる。
@@ -445,4 +406,63 @@ function reportUncaught(error: unknown): void
   queueMicrotask(() => {
     throw error;
   });
+}
+
+// =============================================================================
+// MARK: 組み立ての途中
+
+// 封筒ごと、種類ごとの、組み立ての途中。
+// 値の型は形式ごとに違うので中では unknown で持ち、get で形式の型にして返す。
+// 値を書くのは update だけで、書くときの封筒と種類は merger が揃えたもの。
+// なので、形式の封筒と種類で引いた値は、その形式の途中の値になっている。
+class ReadProgress
+{
+  private readonly progressDict: Progress;
+
+  public constructor(progressDict: Progress)
+  {
+    this.progressDict = progressDict;
+  }
+
+  // 形式の封筒と種類の組で引く。途中のものが無ければ null。
+  public get<TProgress>(
+    format: DataFormat<unknown, TProgress>
+  ): TProgress | null
+  {
+    const progress = this.progressDict.get(format.envelope)?.get(format.type);
+    return (progress == null ? null : progress as TProgress);
+  }
+
+  // 届いた順に、途中のものは書き、揃ったものは消す。
+  // 前の Map は変えずに、新しい Map を作る。
+  public update(merged: readonly Merged[]): ReadProgress
+  {
+    if(merged.length === 0)
+    {
+      return this;
+    }
+    const nextDict = new Map<EnvelopeFormat<unknown>, Map<string, unknown>>();
+    for(const [envelope, typeDict] of this.progressDict)
+    {
+      nextDict.set(envelope, new Map(typeDict));
+    }
+    for(const { envelope, result } of merged)
+    {
+      let typeDict = nextDict.get(envelope);
+      if(typeDict === undefined)
+      {
+        typeDict = new Map();
+        nextDict.set(envelope, typeDict);
+      }
+      if(result.type === "reading")
+      {
+        typeDict.set(result.dataType, result.progress);
+      }
+      else
+      {
+        typeDict.delete(result.dataType);
+      }
+    }
+    return new ReadProgress(nextDict);
+  }
 }

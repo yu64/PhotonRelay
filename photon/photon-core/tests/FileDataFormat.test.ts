@@ -12,6 +12,16 @@ function roundTrip(name: string, data: Uint8Array<ArrayBuffer>)
   return r;
 }
 
+function decodeOrThrow(body: Uint8Array)
+{
+  const r = DataFormat.File.decode(body);
+  if(r == null)
+  {
+    throw new Error("戻せなかった");
+  }
+  return r;
+}
+
 describe("FileDataFormat", () => {
   it("名前とデータを往復する", () => {
     const data = new Uint8Array([1, 2, 3, 255, 0, 42]);
@@ -43,14 +53,14 @@ describe("FileDataFormat", () => {
 
   it("2バイトより短い本体は、名前なしで中身を写して返す", () => {
     const body = new Uint8Array([7]);
-    const r = DataFormat.File.decode(body);
-    expect(r?.name).toBe("");
-    expect([...(r?.data ?? [])]).toEqual([7]);
-    expect(r?.data.buffer).toBeInstanceOf(ArrayBuffer);
+    const r = decodeOrThrow(body);
+    expect(r.name).toBe("");
+    expect([...r.data]).toEqual([7]);
+    expect(r.data.buffer).toBeInstanceOf(ArrayBuffer);
     // 写しなので、返したものを書き換えても、受け取った本体は変わらない。
-    r?.data.fill(0);
+    r.data.fill(0);
     expect([...body]).toEqual([7]);
-    expect(DataFormat.File.decode(new Uint8Array(0))?.data).toHaveLength(0);
+    expect(decodeOrThrow(new Uint8Array(0)).data).toHaveLength(0);
   });
 
   it("名前もデータも空なら往復する（本体はちょうど2バイト）", () => {
