@@ -10,42 +10,24 @@ import {
 import { on, type ReadListener } from "photon-react/on";
 import { useReader, type ReaderState } from "photon-react/useReader";
 
-// 偽の2次元コード。detect のたびに、読ませたいものを1回分ずつ返す。
-class FakeCode implements CodeFormat
+interface Props
 {
-  readonly detect = vi.fn(async (): Promise<readonly Detected[]> => {
-    const next = this.queue.shift();
-    if(next instanceof Error || typeof next === "string")
-    {
-      throw next;
-    }
-    return (next ?? []).map((data, i) => ({
-      data,
-      box: [
-        { x: i, y: 0 },
-        { x: i + 1, y: 0 },
-        { x: i + 1, y: 1 },
-        { x: i, y: 1 },
-      ],
-    }));
-  });
+  readonly handlers: readonly ReadListener[];
+  readonly enabled: boolean;
+  // 省くと render に渡したもの。
+  readonly code?: FakeCode;
+}
 
-  private readonly queue: (readonly Uint8Array[] | Error | string)[] = [];
-
-  draw(): never
-  {
-    throw new Error("使わない");
-  }
-
-  // 次の detect で返すもの。
-  show(...next: (readonly Uint8Array[] | Error | string)[]): void
-  {
-    this.queue.push(...next);
-  }
+// renderHook の result。
+interface ReaderResult
+{
+  readonly current: ReaderState;
 }
 
 // read に渡す1コマ。偽の CodeFormat は中を見ない。
 const EmptyImage = {} as ImageBitmapSource;
+
+const LongText = "PhotonRelay ".repeat(200);
 
 // 送る側と同じように、形式で封筒に入れた断片。
 // count を省くと、戻せる枚数より5枚多く（揃ったあとにも映り続ける分）。
@@ -84,20 +66,6 @@ function partsUnlike<T>(
       return parts;
     }
   }
-}
-
-interface Props
-{
-  readonly handlers: readonly ReadListener[];
-  readonly enabled: boolean;
-  // 省くと render に渡したもの。
-  readonly code?: FakeCode;
-}
-
-// renderHook の result。
-interface ReaderResult
-{
-  readonly current: ReaderState;
 }
 
 function render(code: FakeCode, initial: Props)
@@ -142,8 +110,6 @@ async function readAll(
     await readFrame(state);
   }
 }
-
-const LongText = "PhotonRelay ".repeat(200);
 
 describe("useReader", () => {
   afterEach(() => {
@@ -666,3 +632,37 @@ describe("useReader", () => {
     expect(result.current.read).toBe(read);
   });
 });
+
+// 偽の2次元コード。detect のたびに、読ませたいものを1回分ずつ返す。
+class FakeCode implements CodeFormat
+{
+  readonly detect = vi.fn(async (): Promise<readonly Detected[]> => {
+    const next = this.queue.shift();
+    if(next instanceof Error || typeof next === "string")
+    {
+      throw next;
+    }
+    return (next ?? []).map((data, i) => ({
+      data,
+      box: [
+        { x: i, y: 0 },
+        { x: i + 1, y: 0 },
+        { x: i + 1, y: 1 },
+        { x: i, y: 1 },
+      ],
+    }));
+  });
+
+  private readonly queue: (readonly Uint8Array[] | Error | string)[] = [];
+
+  draw(): never
+  {
+    throw new Error("使わない");
+  }
+
+  // 次の detect で返すもの。
+  show(...next: (readonly Uint8Array[] | Error | string)[]): void
+  {
+    this.queue.push(...next);
+  }
+}

@@ -1,5 +1,7 @@
 // zlib 互換の CRC-32（多項式 0xEDB88320）。
 
+const CrcTable = buildTable();
+
 export function crc32(bytes: Uint8Array): number
 {
   let c = 0xffffffff;
@@ -9,8 +11,6 @@ export function crc32(bytes: Uint8Array): number
   }
   return (c ^ 0xffffffff) >>> 0;
 }
-
-const CrcTable = buildTable();
 
 function buildTable(): Uint32Array
 {

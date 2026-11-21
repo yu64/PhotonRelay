@@ -3,6 +3,15 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { DataFormat, type CodeFormat, type SvgImage } from "photon-core";
 import { useSender } from "photon-react/useSender";
 
+interface Props
+{
+  readonly content: string | null;
+  readonly isRunning: boolean;
+  readonly sheetSize?: number;
+  readonly interval?: number;
+  readonly codeFormat?: CodeFormat;
+}
+
 // 封書のバイト列をそのまま16進にして絵の代わりにする。読み取りはしない。
 const codeFormat: CodeFormat = {
   draw(data)
@@ -18,17 +27,6 @@ const codeFormat: CodeFormat = {
   },
 };
 
-// 封書（設計書 §9）の session_id（5〜6バイト目）と seed（7〜10バイト目）。
-function sessionOf(image: SvgImage): string
-{
-  return image.markup.slice(10, 14);
-}
-
-function seedOf(image: SvgImage): number
-{
-  return parseInt(image.markup.slice(14, 22), 16);
-}
-
 // 絵の頭に印を付ける CodeFormat。どちらで描いたかを見分ける。
 const markedCodeFormat: CodeFormat = {
   draw(data)
@@ -38,13 +36,15 @@ const markedCodeFormat: CodeFormat = {
   detect: codeFormat.detect,
 };
 
-interface Props
+// 封書（設計書 §9）の session_id（5〜6バイト目）と seed（7〜10バイト目）。
+function sessionOf(image: SvgImage): string
 {
-  readonly content: string | null;
-  readonly isRunning: boolean;
-  readonly sheetSize?: number;
-  readonly interval?: number;
-  readonly codeFormat?: CodeFormat;
+  return image.markup.slice(10, 14);
+}
+
+function seedOf(image: SvgImage): number
+{
+  return parseInt(image.markup.slice(14, 22), 16);
 }
 
 function render(initial: Props)

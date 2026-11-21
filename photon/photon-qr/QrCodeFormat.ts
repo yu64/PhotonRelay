@@ -24,6 +24,11 @@ interface Pixels
   readonly context: OffscreenCanvasRenderingContext2D;
 }
 
+// QR の決まりの余白（クワイエットゾーン）。
+const Margin = 4;
+
+const WasmFile = "zxing_reader.wasm";
+
 // QR。qrcode-generator と zxing-wasm を使うのは、このパッケージの中だけ。
 // draw は QR の周りの余白（4マス）も SVG に含める。
 // shape-rendering="crispEdges" も付ける。
@@ -153,9 +158,6 @@ export class QrCodeFormat implements CodeFormat
   }
 }
 
-// QR の決まりの余白（クワイエットゾーン）。
-const Margin = 4;
-
 // zxing-wasm は既定では overrides を浅く比べる。
 // なので、インスタンスごとに locateFile が違うと、同じ URL でも wasm を読み直す。
 // wasm の URL どうしを比べ、同じなら読み直さない。
@@ -166,8 +168,6 @@ function isSameWasm(
 {
   return cached.locateFile?.(WasmFile, "") === next.locateFile?.(WasmFile, "");
 }
-
-const WasmFile = "zxing_reader.wasm";
 
 // ImageData の無い環境（Node のテスト）でも見分けられるよう、形で見る。
 // zxing-wasm も同じ見方をする。

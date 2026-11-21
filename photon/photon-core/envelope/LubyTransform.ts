@@ -3,12 +3,233 @@
 // 次数サンプリングは 2^32 スケールの整数CDFで行う。
 // これで Python と「同じ seed・同じデータ → 同じ symbol バイト列」になる。
 
+type LtSymbol = [Set<number>, Uint8Array];
+
 const Mask64 = (1n << 64n) - 1n;
 const U32Scale = 2 ** 32;
 
 export const DefaultBlockSize = 256;
 export const DefaultC = 0.1;
 export const DefaultDelta = 0.5;
+
+// =============================================================================
+// MARK: 戻せる枚数
+
+// seed 0 から順に何枚あれば戻せるか。
+// どの block を XOR するかは seed と k だけで決まる。
+// なので、中身を使わずに、block の番号だけで復号をなぞって数える。
+export function countToComplete(
+  k: number,
+  c = DefaultC,
+  delta = DefaultDelta
+): number
+{
+  const cdf = buildCdf(k, c, delta);
+  const decoded = new Array<boolean>(k).fill(false);
+  // block ごとに、それを未知として含む symbol。
+  const waiting: Set<number>[][] = Array.from({ length: k }, () => []);
+  let count = 0;
+  for(let seed = 0; ; seed++)
+  {
+    const indices = selection(seed, k, cdf);
+    const unknown = new Set(indices.filter((i) => !decoded[i]));
+    for(const i of unknown)
+    {
+      waiting[i].push(unknown);
+    }
+    const queue = unknown.size === 1 ? [unknown] : [];
+    while(queue.length > 0)
+    {
+      const sym = queue.pop() as Set<number>;
+      if(sym.size !== 1)
+      {
+        continue;
+      }
+      const i = sym.values().next().value as number;
+      decoded[i] = true;
+      count++;
+      for(const other of waiting[i])
+      {
+        other.delete(i);
+        if(other.size === 1)
+        {
+          queue.push(other);
+        }
+      }
+      waiting[i] = [];
+    }
+    if(count === k)
+    {
+      return seed + 1;
+    }
+  }
+}
+
+// =============================================================================
+// MARK: エンコーダ
+
+export class LtEncoder
+{
+  readonly totalLen: number;
+  readonly blockSize: number;
+  readonly k: number;
+  private readonly blocks: Uint8Array[];
+  private readonly cdf: number[];
+
+  constructor(
+    data: Uint8Array,
+    blockSize = DefaultBlockSize,
+    c = DefaultC,
+    delta = DefaultDelta
+  )
+  {
+    this.totalLen = data.length;
+    this.blockSize = blockSize;
+    this.k = Math.max(1, Math.ceil(this.totalLen / blockSize));
+    this.blocks = this.split(data);
+    this.cdf = buildCdf(this.k, c, delta);
+  }
+
+  symbol(seed: number): Uint8Array
+  {
+    const out = new Uint8Array(this.blockSize);
+    for(const i of selection(seed, this.k, this.cdf))
+    {
+      xorInto(out, this.blocks[i]);
+    }
+    return out;
+  }
+
+  private split(data: Uint8Array): Uint8Array[]
+  {
+    const blocks: Uint8Array[] = [];
+    for(let i = 0; i < this.k; i++)
+    {
+      const chunk = new Uint8Array(this.blockSize);
+      const start = i * this.blockSize;
+      const end = Math.min(start + this.blockSize, data.length);
+      chunk.set(data.subarray(start, end));
+      blocks.push(chunk);
+    }
+    return blocks;
+  }
+}
+
+// =============================================================================
+// MARK: デコーダ
+
+export class LtDecoder
+{
+  readonly k: number;
+  readonly totalLen: number;
+  private readonly cdf: number[];
+  private readonly decoded: (Uint8Array | null)[];
+  private count: number;
+  private readonly symbols: LtSymbol[];
+
+  constructor(
+    k: number,
+    totalLen: number,
+    c = DefaultC,
+    delta = DefaultDelta
+  )
+  {
+    this.k = k;
+    this.totalLen = totalLen;
+    this.cdf = buildCdf(k, c, delta);
+    this.decoded = new Array<Uint8Array | null>(k).fill(null);
+    this.count = 0;
+    this.symbols = [];
+  }
+
+  addSymbol(seed: number, payload: Uint8Array): boolean
+  {
+    const unknown = new Set<number>();
+    let buf = payload;
+    for(const i of selection(seed, this.k, this.cdf))
+    {
+      const known = this.decoded[i];
+      if(known !== null)
+      {
+        buf = xorInto(buf.slice(), known);
+      }
+      else
+      {
+        unknown.add(i);
+      }
+    }
+    this.symbols.push([unknown, buf]);
+    this.reduce();
+    return this.isDone();
+  }
+
+  isDone(): boolean
+  {
+    return this.count === this.k;
+  }
+
+  progress(): number
+  {
+    return this.count / this.k;
+  }
+
+  result(): Uint8Array
+  {
+    if(!this.isDone())
+    {
+      throw new Error("まだ復元できていない");
+    }
+    const first = this.decoded[0];
+    const bs = first !== null ? first.length : 0;
+    const out = new Uint8Array(this.k * bs);
+    for(let i = 0; i < this.k; i++)
+    {
+      out.set(this.decoded[i] as Uint8Array, i * bs);
+    }
+    return out.slice(0, this.totalLen);
+  }
+
+  private reduce(): void
+  {
+    let progress = true;
+    while(progress)
+    {
+      progress = false;
+      for(const sym of this.symbols)
+      {
+        const unknown = sym[0];
+        if(unknown.size !== 1)
+        {
+          continue;
+        }
+        const i = unknown.values().next().value as number;
+        unknown.clear();
+        if(this.decoded[i] !== null)
+        {
+          continue;
+        }
+        this.decoded[i] = sym[1];
+        this.count++;
+        this.apply(i);
+        progress = true;
+      }
+    }
+  }
+
+  private apply(i: number): void
+  {
+    const block = this.decoded[i] as Uint8Array;
+    for(const sym of this.symbols)
+    {
+      const unknown = sym[0];
+      if(unknown.has(i))
+      {
+        sym[1] = xorInto(sym[1].slice(), block);
+        unknown.delete(i);
+      }
+    }
+  }
+}
 
 // =============================================================================
 // MARK: 決定的 PRNG（splitmix64）
@@ -125,225 +346,4 @@ function xorInto(out: Uint8Array, block: Uint8Array): Uint8Array
     out[i] ^= block[i];
   }
   return out;
-}
-
-// =============================================================================
-// MARK: 戻せる枚数
-
-// seed 0 から順に何枚あれば戻せるか。
-// どの block を XOR するかは seed と k だけで決まる。
-// なので、中身を使わずに、block の番号だけで復号をなぞって数える。
-export function countToComplete(
-  k: number,
-  c = DefaultC,
-  delta = DefaultDelta
-): number
-{
-  const cdf = buildCdf(k, c, delta);
-  const decoded = new Array<boolean>(k).fill(false);
-  // block ごとに、それを未知として含む symbol。
-  const waiting: Set<number>[][] = Array.from({ length: k }, () => []);
-  let count = 0;
-  for(let seed = 0; ; seed++)
-  {
-    const indices = selection(seed, k, cdf);
-    const unknown = new Set(indices.filter((i) => !decoded[i]));
-    for(const i of unknown)
-    {
-      waiting[i].push(unknown);
-    }
-    const queue = unknown.size === 1 ? [unknown] : [];
-    while(queue.length > 0)
-    {
-      const sym = queue.pop() as Set<number>;
-      if(sym.size !== 1)
-      {
-        continue;
-      }
-      const i = sym.values().next().value as number;
-      decoded[i] = true;
-      count++;
-      for(const other of waiting[i])
-      {
-        other.delete(i);
-        if(other.size === 1)
-        {
-          queue.push(other);
-        }
-      }
-      waiting[i] = [];
-    }
-    if(count === k)
-    {
-      return seed + 1;
-    }
-  }
-}
-
-// =============================================================================
-// MARK: エンコーダ
-
-export class LtEncoder
-{
-  readonly totalLen: number;
-  readonly blockSize: number;
-  readonly k: number;
-  private readonly blocks: Uint8Array[];
-  private readonly cdf: number[];
-
-  constructor(
-    data: Uint8Array,
-    blockSize = DefaultBlockSize,
-    c = DefaultC,
-    delta = DefaultDelta
-  )
-  {
-    this.totalLen = data.length;
-    this.blockSize = blockSize;
-    this.k = Math.max(1, Math.ceil(this.totalLen / blockSize));
-    this.blocks = this.split(data);
-    this.cdf = buildCdf(this.k, c, delta);
-  }
-
-  symbol(seed: number): Uint8Array
-  {
-    const out = new Uint8Array(this.blockSize);
-    for(const i of selection(seed, this.k, this.cdf))
-    {
-      xorInto(out, this.blocks[i]);
-    }
-    return out;
-  }
-
-  private split(data: Uint8Array): Uint8Array[]
-  {
-    const blocks: Uint8Array[] = [];
-    for(let i = 0; i < this.k; i++)
-    {
-      const chunk = new Uint8Array(this.blockSize);
-      const start = i * this.blockSize;
-      const end = Math.min(start + this.blockSize, data.length);
-      chunk.set(data.subarray(start, end));
-      blocks.push(chunk);
-    }
-    return blocks;
-  }
-}
-
-// =============================================================================
-// MARK: デコーダ
-
-type LtSymbol = [Set<number>, Uint8Array];
-
-export class LtDecoder
-{
-  readonly k: number;
-  readonly totalLen: number;
-  private readonly cdf: number[];
-  private readonly decoded: (Uint8Array | null)[];
-  private count: number;
-  private readonly symbols: LtSymbol[];
-
-  constructor(
-    k: number,
-    totalLen: number,
-    c = DefaultC,
-    delta = DefaultDelta
-  )
-  {
-    this.k = k;
-    this.totalLen = totalLen;
-    this.cdf = buildCdf(k, c, delta);
-    this.decoded = new Array<Uint8Array | null>(k).fill(null);
-    this.count = 0;
-    this.symbols = [];
-  }
-
-  addSymbol(seed: number, payload: Uint8Array): boolean
-  {
-    const unknown = new Set<number>();
-    let buf = payload;
-    for(const i of selection(seed, this.k, this.cdf))
-    {
-      const known = this.decoded[i];
-      if(known !== null)
-      {
-        buf = xorInto(buf.slice(), known);
-      }
-      else
-      {
-        unknown.add(i);
-      }
-    }
-    this.symbols.push([unknown, buf]);
-    this.reduce();
-    return this.isDone();
-  }
-
-  isDone(): boolean
-  {
-    return this.count === this.k;
-  }
-
-  progress(): number
-  {
-    return this.count / this.k;
-  }
-
-  result(): Uint8Array
-  {
-    if(!this.isDone())
-    {
-      throw new Error("まだ復元できていない");
-    }
-    const first = this.decoded[0];
-    const bs = first !== null ? first.length : 0;
-    const out = new Uint8Array(this.k * bs);
-    for(let i = 0; i < this.k; i++)
-    {
-      out.set(this.decoded[i] as Uint8Array, i * bs);
-    }
-    return out.slice(0, this.totalLen);
-  }
-
-  private reduce(): void
-  {
-    let progress = true;
-    while(progress)
-    {
-      progress = false;
-      for(const sym of this.symbols)
-      {
-        const unknown = sym[0];
-        if(unknown.size !== 1)
-        {
-          continue;
-        }
-        const i = unknown.values().next().value as number;
-        unknown.clear();
-        if(this.decoded[i] !== null)
-        {
-          continue;
-        }
-        this.decoded[i] = sym[1];
-        this.count++;
-        this.apply(i);
-        progress = true;
-      }
-    }
-  }
-
-  private apply(i: number): void
-  {
-    const block = this.decoded[i] as Uint8Array;
-    for(const sym of this.symbols)
-    {
-      const unknown = sym[0];
-      if(unknown.has(i))
-      {
-        sym[1] = xorInto(sym[1].slice(), block);
-        unknown.delete(i);
-      }
-    }
-  }
 }

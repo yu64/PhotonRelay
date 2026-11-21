@@ -11,6 +11,16 @@ import {
 import * as Letter from "photon-core/envelope/Letter";
 import { crc32 } from "photon-core/util/Crc32";
 
+// 届いた封書を、同じ種類・同じ送信ごとにまとめて組み立てる。
+interface Session
+{
+  readonly decoder: LtDecoder;
+  readonly seeds: Set<number>;
+}
+
+// 封書の totalLen（4バイト）で表せる長さまで。
+const MaxBodyLength = 0xffffffff;
+
 // フレームの封筒。
 // LT 符号（LubyTransform）で分割し、1枚ずつ Letter のヘッダーと CRC で包む。
 // 1通に入れる本体の量（blockSize）は封筒の設定。
@@ -155,16 +165,6 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       };
     };
   }
-}
-
-// 封書の totalLen（4バイト）で表せる長さまで。
-const MaxBodyLength = 0xffffffff;
-
-// 届いた封書を、同じ種類・同じ送信ごとにまとめて組み立てる。
-interface Session
-{
-  readonly decoder: LtDecoder;
-  readonly seeds: Set<number>;
 }
 
 // この封筒の正しい送信から出てくる形か。

@@ -13,14 +13,6 @@ export interface EnvelopeFormat<TProgress>
   ): (part: Uint8Array) => MergeResult<TProgress>;
 }
 
-// 用意している封筒。
-// 型の EnvelopeFormat と同じ名前で、Photon.EnvelopeFormat.Frame のように使う。
-export const EnvelopeFormat = {
-  // 1通に 256 バイト。
-  // LT の DefaultBlockSize とは別に、この封筒の決まりとして持つ。
-  Frame: new FrameEnvelopeFormat(256),
-} as const;
-
 export interface SplitResult
 {
   // 封筒に入れた断片。終わりなく出てくる。
@@ -47,3 +39,11 @@ export type MergeResult<TProgress> = (
     readonly type: "skip";
   }
 );
+
+// 用意している封筒。
+// 型の EnvelopeFormat と同じ名前で、Photon.EnvelopeFormat.Frame のように使う。
+export const EnvelopeFormat = {
+  // 1通に 256 バイト。
+  // LT の DefaultBlockSize とは別に、この封筒の決まりとして持つ。
+  Frame: new FrameEnvelopeFormat(256),
+} as const;

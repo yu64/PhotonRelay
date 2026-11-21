@@ -52,6 +52,60 @@ export interface ReaderState
   read(source: ImageBitmapSource): Promise<boolean>;
 }
 
+interface Merger
+{
+  readonly envelope: EnvelopeFormat<unknown>;
+  readonly merge: (part: Uint8Array) => MergeResult<unknown>;
+}
+
+// setResult で頼んだ結果が、どの merger の組の、枠もエラーも無いものか。
+interface Requested
+{
+  readonly mergers: readonly Merger[];
+  readonly isEmpty: boolean;
+}
+
+interface Latest
+{
+  readonly handlers: readonly ReadListener[];
+  readonly codeFormat: CodeFormat;
+  readonly mergers: readonly Merger[] | null;
+}
+
+// 封筒ごと、種類ごとの、組み立ての途中。
+type Progress = ReadonlyMap<
+  EnvelopeFormat<unknown>,
+  ReadonlyMap<string, unknown>
+>;
+
+interface ReadResult
+{
+  readonly mergers: readonly Merger[];
+  readonly boxes: readonly (readonly Point[])[];
+  readonly error: Error | null;
+  readonly progress: Progress;
+}
+
+// merger が skip 以外を返したもの。
+// 同じ種類でも封筒が違えば別のハンドラなので、どの封筒の merger からかを付ける。
+interface Merged
+{
+  readonly envelope: EnvelopeFormat<unknown>;
+  readonly result: Exclude<MergeResult<unknown>, { readonly type: "skip" }>;
+}
+
+// 封筒ごとに受け取る種類をまとめたもの。
+interface EnvelopeGroup
+{
+  readonly envelope: EnvelopeFormat<unknown>;
+  // 重ねず、並べ替えたもの。
+  readonly dataTypes: readonly string[];
+}
+
+const NoBoxes: readonly (readonly Point[])[] = [];
+
+const NoProgress: Progress = new Map();
+
 // read で渡された1コマごとに、読めた中身を全部の封筒の merger に渡す。
 // 揃ったら、その封筒を使い種類が合うハンドラを呼ぶ。
 // カメラの映像からコマを拾って read に渡すのは画面の仕事。
@@ -201,52 +255,6 @@ export function useReader(
   };
 }
 
-const NoBoxes: readonly (readonly Point[])[] = [];
-
-interface Merger
-{
-  readonly envelope: EnvelopeFormat<unknown>;
-  readonly merge: (part: Uint8Array) => MergeResult<unknown>;
-}
-
-// setResult で頼んだ結果が、どの merger の組の、枠もエラーも無いものか。
-interface Requested
-{
-  readonly mergers: readonly Merger[];
-  readonly isEmpty: boolean;
-}
-
-interface Latest
-{
-  readonly handlers: readonly ReadListener[];
-  readonly codeFormat: CodeFormat;
-  readonly mergers: readonly Merger[] | null;
-}
-
-// 封筒ごと、種類ごとの、組み立ての途中。
-type Progress = ReadonlyMap<
-  EnvelopeFormat<unknown>,
-  ReadonlyMap<string, unknown>
->;
-
-const NoProgress: Progress = new Map();
-
-interface ReadResult
-{
-  readonly mergers: readonly Merger[];
-  readonly boxes: readonly (readonly Point[])[];
-  readonly error: Error | null;
-  readonly progress: Progress;
-}
-
-// merger が skip 以外を返したもの。
-// 同じ種類でも封筒が違えば別のハンドラなので、どの封筒の merger からかを付ける。
-interface Merged
-{
-  readonly envelope: EnvelopeFormat<unknown>;
-  readonly result: Exclude<MergeResult<unknown>, { readonly type: "skip" }>;
-}
-
 // 読めた中身を全部の merger に渡し、skip 以外を届いた順に並べる。
 // 順番を残すのは、同じコマで、揃った送信のあとに同じ種類の別の送信が来ても、
 // そちらの途中を消さないため。
@@ -351,14 +359,6 @@ function updateProgress(
     }
   }
   return next;
-}
-
-// 封筒ごとに受け取る種類をまとめたもの。
-interface EnvelopeGroup
-{
-  readonly envelope: EnvelopeFormat<unknown>;
-  // 重ねず、並べ替えたもの。
-  readonly dataTypes: readonly string[];
 }
 
 // handlers を封筒ごとにまとめる。

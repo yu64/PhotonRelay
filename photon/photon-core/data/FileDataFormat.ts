@@ -10,6 +10,9 @@ export interface FileContent
   readonly data: Uint8Array<ArrayBuffer>;
 }
 
+// nameLen（2バイト）で表せる長さまで。
+const MaxNameLength = 0xffff;
+
 // ファイル名とデータ。種類と、入れる封筒は作るときに決める。
 // 本体: [nameLen(2B, ビッグエンディアン)][name(UTF-8)][data]。
 // 拡張子込みの名前を運び、受信側が元の名前で保存できるようにする。
@@ -64,6 +67,3 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
     return { name, data: body.slice(end) };
   }
 }
-
-// nameLen（2バイト）で表せる長さまで。
-const MaxNameLength = 0xffff;
