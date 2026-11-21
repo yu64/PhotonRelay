@@ -348,29 +348,29 @@ function updateProgress(
   {
     return previous;
   }
-  const next = new Map<EnvelopeFormat<unknown>, Map<string, unknown>>();
-  for(const [envelope, byType] of previous)
+  const nextDict = new Map<EnvelopeFormat<unknown>, Map<string, unknown>>();
+  for(const [envelope, typeDict] of previous)
   {
-    next.set(envelope, new Map(byType));
+    nextDict.set(envelope, new Map(typeDict));
   }
   for(const { envelope, result } of merged)
   {
-    let byType = next.get(envelope);
-    if(byType === undefined)
+    let typeDict = nextDict.get(envelope);
+    if(typeDict === undefined)
     {
-      byType = new Map();
-      next.set(envelope, byType);
+      typeDict = new Map();
+      nextDict.set(envelope, typeDict);
     }
     if(result.type === "reading")
     {
-      byType.set(result.dataType, result.progress);
+      typeDict.set(result.dataType, result.progress);
     }
     else
     {
-      byType.delete(result.dataType);
+      typeDict.delete(result.dataType);
     }
   }
-  return next;
+  return nextDict;
 }
 
 // handlers を封筒ごとにまとめる。
@@ -398,14 +398,14 @@ function groupByEnvelope(
   handlers: readonly ReadListener[]
 ): readonly EnvelopeGroup[]
 {
-  const byEnvelope = new Map<EnvelopeFormat<unknown>, Set<string>>();
+  const typesDict = new Map<EnvelopeFormat<unknown>, Set<string>>();
   for(const handler of handlers)
   {
-    const types = byEnvelope.get(handler.format.envelope) ?? new Set<string>();
+    const types = typesDict.get(handler.format.envelope) ?? new Set<string>();
     types.add(handler.format.type);
-    byEnvelope.set(handler.format.envelope, types);
+    typesDict.set(handler.format.envelope, types);
   }
-  return [...byEnvelope].map(([envelope, types]) => ({
+  return [...typesDict].map(([envelope, types]) => ({
     envelope,
     dataTypes: [...types].sort(),
   }));
@@ -422,11 +422,11 @@ function isSameGroups(
   {
     return false;
   }
-  const byEnvelope = new Map(
+  const dataTypesDict = new Map(
     b.map((group) => [group.envelope, group.dataTypes])
   );
   return a.every((group) => {
-    const dataTypes = byEnvelope.get(group.envelope);
+    const dataTypes = dataTypesDict.get(group.envelope);
     return dataTypes !== undefined
       && dataTypes.length === group.dataTypes.length
       && dataTypes.every((dataType, i) => dataType === group.dataTypes[i]);

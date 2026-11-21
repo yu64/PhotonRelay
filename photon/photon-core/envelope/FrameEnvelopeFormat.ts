@@ -81,23 +81,23 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     dataTypes: readonly string[]
   ): (part: Uint8Array) => MergeResult<number>
   {
-    const known = new Map<number, string>();
+    const dataTypeDict = new Map<number, string>();
     for(const dataType of dataTypes)
     {
       const hash = hashDataType(dataType);
-      const other = known.get(hash);
+      const other = dataTypeDict.get(hash);
       if(other !== undefined && other !== dataType)
       {
         throw new Error(
           `中身の種類 "${other}" と "${dataType}" は、封書の上で見分けられない（crc32 が同じ）`
         );
       }
-      known.set(hash, dataType);
+      dataTypeDict.set(hash, dataType);
     }
-    const sessions = new Map<string, Session>();
+    const sessionDict = new Map<string, Session>();
     // 種類ごとの、いま組み立てている送信。
     // 同じ種類の新しい送信が来たら、前の送信（送る側が作り直した）の途中を捨てる。
-    const current = new Map<number, string>();
+    const currentDict = new Map<number, string>();
     // 種類ごとの、直前に揃えたか捨てた送信。印だけ残し、その封書はもう読まない。
     // 揃ったあとも映り続ける絵や、
     // 送信の切り替わりの1コマに混ざった前の絵を読まないため。
@@ -105,38 +105,38 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     // 昔の送信とたまたま同じになった新しい送信を読み落とさないため。
     // 直前の送信とたまたま同じ番号になった新しい送信は揃わない。
     // そうなるのは、送信1回ごとに 1/65536。
-    const closed = new Map<number, string>();
+    const closedDict = new Map<number, string>();
     return (part) => {
       const letter = tryDecode(part);
       if(letter === null || !isWellFormed(letter, this.blockSize))
       {
         return { type: "skip" };
       }
-      const dataType = known.get(letter.dataType);
+      const dataType = dataTypeDict.get(letter.dataType);
       if(dataType === undefined)
       {
         return { type: "skip" };
       }
       const key = `${letter.dataType}:${letter.sessionId}`;
-      if(closed.get(letter.dataType) === key)
+      if(closedDict.get(letter.dataType) === key)
       {
         return { type: "skip" };
       }
-      let session = sessions.get(key);
+      let session = sessionDict.get(key);
       if(session === undefined)
       {
-        const previous = current.get(letter.dataType);
+        const previous = currentDict.get(letter.dataType);
         if(previous !== undefined)
         {
-          sessions.delete(previous);
-          closed.set(letter.dataType, previous);
+          sessionDict.delete(previous);
+          closedDict.set(letter.dataType, previous);
         }
-        current.set(letter.dataType, key);
+        currentDict.set(letter.dataType, key);
         session = {
           decoder: new LtDecoder(letter.k, letter.totalLen),
           seeds: new Set(),
         };
-        sessions.set(key, session);
+        sessionDict.set(key, session);
       }
       // 同じ seed の重複と、同じ送信なのに長さの食い違うものは読まない。
       if(
@@ -149,9 +149,9 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       session.seeds.add(letter.seed);
       if(session.decoder.addSymbol(letter.seed, letter.payload))
       {
-        sessions.delete(key);
-        current.delete(letter.dataType);
-        closed.set(letter.dataType, key);
+        sessionDict.delete(key);
+        currentDict.delete(letter.dataType);
+        closedDict.set(letter.dataType, key);
         return {
           type: "finish",
           dataType,
