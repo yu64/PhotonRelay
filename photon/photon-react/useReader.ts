@@ -13,34 +13,42 @@ export interface ReaderState
   // 値の意味は封筒が決める（FRAME は戻せた block の割合 0〜1）。送る側が止まっても、値は残ったままになる。
   getProgress<TProgress>(format: DataFormat<unknown, TProgress>): TProgress | null;
   // 1コマ分の画像を読む。参照はずっと同じなので、effect の依存に入れてよい。
-  // 失敗しても投げない（error に出す）。止まっているあいだと、前の read の途中は、何もせずに終わる。
+  // 最後まで読んだら（何も映らなくても、失敗しても）true、読まなかったら false を返す。失敗しても投げない（error に出し、true を返す）。
+  // enabled が false のあいだと、前の read の途中は、何もせずに false を返す。読んでいるあいだに止めた・作り直した・外したときの結果も、捨てて false を返す。
+  // video のコマなら false は気にせず次のコマを渡せばよい。
+  // 画像を何枚か続けて渡すときは、前の read を await してから次を渡す（そうすれば、前の read の途中で false にはならない）。
+  // そのときの false は止めた・作り直した・外したときなので、渡し直さずに打ち切る（作り直したときは集めかけが消えているので、最初の画像から渡し直す）。
+  // enabled を変えた直後は、画面に出るまで前の値のまま動く（setEnabled(true) のすぐあとや、子の layout effect から呼ぶと false になる）。effect か requestVideoFrameCallback から呼ぶ。
   // 動かし直した直後も、前の read が終わるまでは読まない（同じ codeFormat の detect を2つ同時に走らせない）。
   // まだ映っていない video を渡すと読み取りに失敗し、error に出る。video の requestVideoFrameCallback から呼べば起きない。
-  read(source: ImageBitmapSource): Promise<void>;
+  // QR が見つかったかは、次の描画の boxes と error を見る。
+  read(source: ImageBitmapSource): Promise<boolean>;
 }
 
 // read で渡された1コマごとに、読めた中身を全部の封筒の merger に渡し、揃ったら、その封筒を使い種類が合うハンドラを呼ぶ。
 // カメラの映像からコマを拾って read に渡すのは画面の仕事（ほかの hook と video を分け合えるよう、ここでは video を持たない）。
 // 同じ種類を設定の違う封筒に入れた形式を両方渡せば、どちらの設定で送られても読める（封筒が違えば別のハンドラ）。
-// merger は封筒ごとに1つ（同じ封筒を使う形式どうしで共有する）。作り直すのは、isRunning が切り替わったときか、封筒そのものか受け取る種類が変わったときだけ。
+// merger は封筒ごとに1つ（同じ封筒を使う形式どうしで共有する）。作り直すのは、enabled が切り替わったときか、封筒そのものか受け取る種類が変わったときだけ。
+// enabled は受信の区切り。true のあいだだけ read が読み、false にすると集めかけを捨てる（時間では何も進まないので、送る側の isRunning とは役目が違う）。
+// 一時停止ではない。集めかけを残して止めたいなら、enabled は true のままにして read を呼ばなければよい。
 // handlers は描画のたびに on(...) で作り直してよい（封筒と種類が同じなら merger はそのまま）。
-// 止めて動かし直すと merger を作り直すので、まだ映っている送信はもう一度揃い、同じ中身がもう一度ハンドラに届く。
+// enabled を false にして true に戻す（止めて動かし直す）と merger を作り直すので、まだ映っている送信はもう一度揃い、同じ中身がもう一度ハンドラに届く。
 // 送信の決まり（設計書 §7）を外れたとき（2つ以上前の送信が映り込む、など）も、もう一度届くことがある。
 export function useReader(
   handlers: readonly ReadHandler[],
   options: {
     readonly codeFormat: CodeFormat;
-    readonly isRunning: boolean;
+    readonly enabled: boolean;
   }
 ): ReaderState
 {
-  const { codeFormat, isRunning } = options;
+  const { codeFormat, enabled } = options;
   const groups = useEnvelopeGroups(handlers);
   // React は useMemo の結果を捨てて作り直してもよいことになっているが、今は捨てないものとして使う。
   // 捨てられると、集めかけが消えるだけでなく、まだ映っている同じ送信がもう一度揃い、同じ中身がハンドラに二度届く。
   const mergers = useMemo(
-    () => (isRunning ? groups.map((group): Merger => ({ envelope: group.envelope, merge: group.envelope.createMerger(group.dataTypes) })) : null),
-    [groups, isRunning]
+    () => (enabled ? groups.map((group): Merger => ({ envelope: group.envelope, merge: group.envelope.createMerger(group.dataTypes) })) : null),
+    [groups, enabled]
   );
   // read から引く、画面に出したときの値。描画から反映までのあいだに揃ったときは、1つ前のハンドラを呼ぶ。
   // 外したときと作り直すあいだは merger を null にして、読み終わった古い read の結果を捨てさせる。
@@ -60,13 +68,13 @@ export function useReader(
   // 最後に setResult で頼んだ結果が、どの merger の組の、枠もエラーも無いものか。何も変わらないときに setResult を呼ばないために見る（同じ値を返しても、React は1回描き直すことがある）。
   // 画面に出たものではなく頼んだものを見る。出る前に次の read が終わっても、前の枠を消し忘れない。
   const requested = useRef<{ readonly mergers: readonly Merger[]; readonly isEmpty: boolean } | null>(null);
-  const read = useCallback(async (source: ImageBitmapSource): Promise<void> =>
+  const read = useCallback(async (source: ImageBitmapSource): Promise<boolean> =>
   {
     // running は、この read を始めたときの merger の組。
     const { mergers: running, codeFormat } = latest.current;
     if(running === null || isBusy.current)
     {
-      return;
+      return false;
     }
     isBusy.current = true;
     let found: readonly Detected[];
@@ -76,13 +84,14 @@ export function useReader(
     }
     catch(e)
     {
-      if(latest.current.mergers === running)
+      if(latest.current.mergers !== running)
       {
-        const error = (e instanceof Error ? e : new Error(String(e)));
-        requested.current = { mergers: running, isEmpty: false };
-        setResult((previous) => ({ mergers: running, boxes: NO_BOXES, error, progress: progressOf(previous, running) }));
+        return false;
       }
-      return;
+      const error = (e instanceof Error ? e : new Error(String(e)));
+      requested.current = { mergers: running, isEmpty: false };
+      setResult((previous) => ({ mergers: running, boxes: NO_BOXES, error, progress: progressOf(previous, running) }));
+      return true;
     }
     finally
     {
@@ -91,7 +100,7 @@ export function useReader(
     // 読んでいるあいだに止めた、作り直した、外した。
     if(latest.current.mergers !== running)
     {
-      return;
+      return false;
     }
     const merged = mergeAll(running, found);
     // 何も映らないコマが続くあいだは、描き直さない。
@@ -108,6 +117,7 @@ export function useReader(
       }));
     }
     deliver(merged, latest.current.handlers);
+    return true;
   }, []);
   const current = (mergers !== null && result !== null && result.mergers === mergers ? result : null);
   return {

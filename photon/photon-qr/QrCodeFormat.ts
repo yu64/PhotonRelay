@@ -22,6 +22,7 @@ export class QrCodeFormat implements CodeFormat
   readonly ecc: QrEcc;
   private readonly overrides: ZXingModuleOverrides;
   // detect で画素を取り出すキャンバス。コマごとに作ると、1080p で毎回 8MB ほどを作っては捨てるので、1つを使い回す。
+  // QrCodeFormat は1回作って使い回すので、画面を閉じても、ImageData 以外から最後に画素を取り出したコマの大きさのキャンバスが残る（受信画面はまた開くので、手放さずに使い回す。写真を読むと、その大きさのまま残る）。
   private pixels: { readonly canvas: OffscreenCanvas; readonly context: OffscreenCanvasRenderingContext2D } | null = null;
 
   constructor(options: QrCodeFormatOptions)
