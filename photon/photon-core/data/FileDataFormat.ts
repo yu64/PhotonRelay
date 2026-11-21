@@ -18,16 +18,16 @@ const MaxNameLength = 0xffff;
 // 拡張子込みの名前を運び、受信側が元の名前で保存できるようにする。
 export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgress>
 {
-  readonly type: string;
-  readonly envelope: EnvelopeFormat<TProgress>;
+  public readonly type: string;
+  public readonly envelope: EnvelopeFormat<TProgress>;
 
-  constructor(type: string, envelope: EnvelopeFormat<TProgress>)
+  public constructor(type: string, envelope: EnvelopeFormat<TProgress>)
   {
     this.type = type;
     this.envelope = envelope;
   }
 
-  encode(content: FileContent): Uint8Array
+  public encode(content: FileContent): Uint8Array
   {
     const nameBytes = new TextEncoder().encode(content.name);
     if(nameBytes.length > MaxNameLength)
@@ -43,7 +43,7 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
     return out;
   }
 
-  decode(body: Uint8Array): FileContent | null
+  public decode(body: Uint8Array): FileContent | null
   {
     if(body.length < 2)
     {

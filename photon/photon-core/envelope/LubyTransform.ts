@@ -70,13 +70,13 @@ export function countToComplete(
 
 export class LtEncoder
 {
-  readonly totalLen: number;
-  readonly blockSize: number;
-  readonly k: number;
+  public readonly totalLen: number;
+  public readonly blockSize: number;
+  public readonly k: number;
   private readonly blocks: Uint8Array[];
   private readonly cdf: number[];
 
-  constructor(
+  public constructor(
     data: Uint8Array,
     blockSize = DefaultBlockSize,
     c = DefaultC,
@@ -90,7 +90,7 @@ export class LtEncoder
     this.cdf = buildCdf(this.k, c, delta);
   }
 
-  symbol(seed: number): Uint8Array
+  public symbol(seed: number): Uint8Array
   {
     const out = new Uint8Array(this.blockSize);
     for(const i of selection(seed, this.k, this.cdf))
@@ -120,14 +120,14 @@ export class LtEncoder
 
 export class LtDecoder
 {
-  readonly k: number;
-  readonly totalLen: number;
+  public readonly k: number;
+  public readonly totalLen: number;
   private readonly cdf: number[];
   private readonly decoded: (Uint8Array | null)[];
   private count: number;
   private readonly symbols: LtSymbol[];
 
-  constructor(
+  public constructor(
     k: number,
     totalLen: number,
     c = DefaultC,
@@ -142,7 +142,7 @@ export class LtDecoder
     this.symbols = [];
   }
 
-  addSymbol(seed: number, payload: Uint8Array): boolean
+  public addSymbol(seed: number, payload: Uint8Array): boolean
   {
     const unknown = new Set<number>();
     let buf = payload;
@@ -163,17 +163,17 @@ export class LtDecoder
     return this.isDone();
   }
 
-  isDone(): boolean
+  public isDone(): boolean
   {
     return this.count === this.k;
   }
 
-  progress(): number
+  public progress(): number
   {
     return this.count / this.k;
   }
 
-  result(): Uint8Array
+  public result(): Uint8Array
   {
     if(!this.isDone())
     {
@@ -238,12 +238,12 @@ class Rng
 {
   private state: bigint;
 
-  constructor(seed: number)
+  public constructor(seed: number)
   {
     this.state = BigInt(seed) & Mask64;
   }
 
-  nextU64(): bigint
+  public nextU64(): bigint
   {
     this.state = (this.state + 0x9e3779b97f4a7c15n) & Mask64;
     let z = this.state;
@@ -252,7 +252,7 @@ class Rng
     return (z ^ (z >> 31n)) & Mask64;
   }
 
-  nextBelow(n: number): number
+  public nextBelow(n: number): number
   {
     return Number(this.nextU64() % BigInt(n));
   }

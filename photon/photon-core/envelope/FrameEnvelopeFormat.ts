@@ -41,9 +41,9 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
 {
   // 1通の封書に入れる本体のバイト数。
   // 小さくすると2次元コードが疎になり、読みやすくなる。
-  readonly blockSize: number;
+  public readonly blockSize: number;
 
-  constructor(blockSize: number)
+  public constructor(blockSize: number)
   {
     if(!Number.isInteger(blockSize) || blockSize < 1)
     {
@@ -52,7 +52,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     this.blockSize = blockSize;
   }
 
-  split(body: Uint8Array, dataType: string): SplitResult
+  public split(body: Uint8Array, dataType: string): SplitResult
   {
     if(body.length > MaxBodyLength)
     {
@@ -77,7 +77,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     };
   }
 
-  createMerger(
+  public createMerger(
     dataTypes: readonly string[]
   ): (part: Uint8Array) => MergeResult<number>
   {

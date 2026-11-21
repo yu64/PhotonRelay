@@ -636,7 +636,7 @@ describe("useReader", () => {
 // 偽の2次元コード。detect のたびに、読ませたいものを1回分ずつ返す。
 class FakeCode implements CodeFormat
 {
-  readonly detect = vi.fn(async (): Promise<readonly Detected[]> => {
+  public readonly detect = vi.fn(async (): Promise<readonly Detected[]> => {
     const next = this.queue.shift();
     if(next instanceof Error || typeof next === "string")
     {
@@ -655,13 +655,13 @@ class FakeCode implements CodeFormat
 
   private readonly queue: (readonly Uint8Array[] | Error | string)[] = [];
 
-  draw(): never
+  public draw(): never
   {
     throw new Error("使わない");
   }
 
   // 次の detect で返すもの。
-  show(...next: (readonly Uint8Array[] | Error | string)[]): void
+  public show(...next: (readonly Uint8Array[] | Error | string)[]): void
   {
     this.queue.push(...next);
   }

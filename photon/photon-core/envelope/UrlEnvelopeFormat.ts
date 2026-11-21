@@ -14,14 +14,14 @@ import * as Base64 from "photon-core/util/Base64";
 // 名前は encodeURIComponent で書く。
 export class UrlEnvelopeFormat implements EnvelopeFormat<null>
 {
-  readonly baseUrl: string;
+  public readonly baseUrl: string;
 
-  constructor(baseUrl: string)
+  public constructor(baseUrl: string)
   {
     this.baseUrl = baseUrl;
   }
 
-  split(body: Uint8Array, dataType: string): SplitResult
+  public split(body: Uint8Array, dataType: string): SplitResult
   {
     const name = encodeURIComponent(dataType);
     const data = Base64.encodeUrl(body);
@@ -33,7 +33,7 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
     };
   }
 
-  createMerger(
+  public createMerger(
     dataTypes: readonly string[]
   ): (part: Uint8Array) => MergeResult<null>
   {

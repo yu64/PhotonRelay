@@ -41,7 +41,7 @@ const WasmFile = "zxing_reader.wasm";
 export class QrCodeFormat implements CodeFormat
 {
   // 誤り訂正の強さ。強いほど汚れに強いが、1枚に入る量は減る。
-  readonly ecc: QrEcc;
+  public readonly ecc: QrEcc;
   private readonly overrides: ZXingModuleOverrides;
   // detect で画素を取り出すキャンバス。
   // コマごとに作ると、1080p で毎回 8MB ほどを作っては捨てるので、1つを使い回す。
@@ -51,7 +51,7 @@ export class QrCodeFormat implements CodeFormat
   // 写真を読むと、その大きさのまま残る。
   private pixels: Pixels | null = null;
 
-  constructor(options: QrCodeFormatConfig)
+  public constructor(options: QrCodeFormatConfig)
   {
     this.ecc = options.ecc ?? "M";
     const wasmUrl = options.wasmUrl;
@@ -62,7 +62,7 @@ export class QrCodeFormat implements CodeFormat
     };
   }
 
-  draw(data: Uint8Array): SvgImage
+  public draw(data: Uint8Array): SvgImage
   {
     const modules = encodeModules(data, this.ecc);
     const size = modules.length + Margin * 2;
@@ -95,7 +95,7 @@ export class QrCodeFormat implements CodeFormat
     return { markup };
   }
 
-  async detect(src: ImageBitmapSource): Promise<readonly Detected[]>
+  public async detect(src: ImageBitmapSource): Promise<readonly Detected[]>
   {
     prepareZXingModule({ overrides: this.overrides, equalityFn: isSameWasm });
     const image = await this.toImageData(src);
