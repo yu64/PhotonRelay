@@ -23,9 +23,9 @@ interface Pixels
 }
 
 // QR の決まりの余白（クワイエットゾーン）。
-const Margin = 4;
+const MARGIN = 4;
 
-const WasmFile = "zxing_reader.wasm";
+const WASM_FILE = "zxing_reader.wasm";
 
 // QR。qrcode-generator と zxing-wasm を使うのは、このパッケージの中だけ。
 // draw は QR の周りの余白（4マス）も SVG に含める。
@@ -63,7 +63,7 @@ export class QrCodeFormat implements CodeFormat
   public draw(data: Uint8Array): SvgImage
   {
     const modules = encodeModules(data, this.ecc);
-    const size = modules.length + Margin * 2;
+    const size = modules.length + MARGIN * 2;
     // 同じ行で続く黒マスは、1つの長方形にまとめる。
     // SVG の文字数がおよそ半分になる。
     const dark: string[] = [];
@@ -82,7 +82,7 @@ export class QrCodeFormat implements CodeFormat
           col++;
         }
         const width = col - start;
-        dark.push(`M${start + Margin} ${row + Margin}h${width}v1h-${width}z`);
+        dark.push(`M${start + MARGIN} ${row + MARGIN}h${width}v1h-${width}z`);
       }
     });
     const markup = `<svg xmlns="http://www.w3.org/2000/svg"`
@@ -164,7 +164,7 @@ function isSameWasm(
   next: ZXingModuleOverrides
 ): boolean
 {
-  return cached.locateFile?.(WasmFile, "") === next.locateFile?.(WasmFile, "");
+  return cached.locateFile?.(WASM_FILE, "") === next.locateFile?.(WASM_FILE, "");
 }
 
 // ImageData の無い環境（Node のテスト）でも見分けられるよう、形で見る。

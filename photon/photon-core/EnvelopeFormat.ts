@@ -41,9 +41,9 @@ export type MergeResult<TProgress> = (
 );
 
 // 用意している封筒。
-// 型の EnvelopeFormat と同じ名前で、Photon.EnvelopeFormat.Frame のように使う。
+// 型の EnvelopeFormat と同じ名前で、Photon.EnvelopeFormat.FRAME のように使う。
 export const EnvelopeFormat = {
   // 1通に 256 バイト。
-  // LT の DefaultBlockSize とは別に、この封筒の決まりとして持つ。
-  Frame: new FrameEnvelopeFormat(256),
+  // LT の DEFAULT_BLOCK_SIZE とは別に、この封筒の決まりとして持つ。
+  FRAME: new FrameEnvelopeFormat(256),
 } as const;

@@ -11,10 +11,10 @@ export interface FileContent
 }
 
 // 名前の長さ nameLen を入れる部分のバイト数。
-const NameLengthSize = 2;
+const NAME_LENGTH_SIZE = 2;
 
 // nameLen（2バイト）で表せる長さまで。
-const MaxNameLength = 0xffff;
+const MAX_NAME_LENGTH = 0xffff;
 
 // ファイル名とデータ。種類と、入れる封筒は作るときに決める。
 // 本体: [nameLen(2B, ビッグエンディアン)][name(UTF-8)][data]。
@@ -33,33 +33,33 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
   public encode(content: FileContent): Uint8Array
   {
     const nameBytes = new TextEncoder().encode(content.name);
-    if(nameBytes.length > MaxNameLength)
+    if(nameBytes.length > MAX_NAME_LENGTH)
     {
       throw new Error(
-        `ファイル名が長すぎる（UTF-8 で ${nameBytes.length} バイト。上限は ${MaxNameLength} バイト）`
+        `ファイル名が長すぎる（UTF-8 で ${nameBytes.length} バイト。上限は ${MAX_NAME_LENGTH} バイト）`
       );
     }
-    const out = new Uint8Array(NameLengthSize + nameBytes.length + content.data.length);
+    const out = new Uint8Array(NAME_LENGTH_SIZE + nameBytes.length + content.data.length);
     new DataView(out.buffer).setUint16(0, nameBytes.length, false);
-    out.set(nameBytes, NameLengthSize);
-    out.set(content.data, NameLengthSize + nameBytes.length);
+    out.set(nameBytes, NAME_LENGTH_SIZE);
+    out.set(content.data, NAME_LENGTH_SIZE + nameBytes.length);
     return out;
   }
 
   public decode(body: Uint8Array): FileContent | null
   {
-    if(body.length < NameLengthSize)
+    if(body.length < NAME_LENGTH_SIZE)
     {
       return { name: "", data: body.slice() };
     }
     const view = new DataView(body.buffer, body.byteOffset, body.length);
     const nameLen = view.getUint16(0, false);
-    const end = Math.min(NameLengthSize + nameLen, body.length);
+    const end = Math.min(NAME_LENGTH_SIZE + nameLen, body.length);
     // 名前の UTF-8 が壊れていれば、
     // TextDataFormat と同じく戻せないものとして null にする。
     try
     {
-      const nameBytes = body.subarray(NameLengthSize, end);
+      const nameBytes = body.subarray(NAME_LENGTH_SIZE, end);
       const name = new TextDecoder("utf-8", { fatal: true }).decode(nameBytes);
       return { name, data: body.slice(end) };
     }

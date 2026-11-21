@@ -28,7 +28,7 @@ export interface ReaderState
   readonly error: Error | null;
   // 渡した形式の、組み立ての途中。形式の封筒と種類の組で引く。
   // 途中のものが無ければ null。
-  // 値の意味は封筒が決める（Frame は戻せた block の割合 0〜1）。
+  // 値の意味は封筒が決める（FRAME は戻せた block の割合 0〜1）。
   // 送る側が止まっても、値は残ったままになる。
   getProgress<TProgress>(
     format: DataFormat<unknown, TProgress>
@@ -108,7 +108,7 @@ interface EnvelopeGroup
   readonly dataTypes: readonly string[];
 }
 
-const NoBoxes: readonly (readonly Point[])[] = [];
+const NO_BOXES: readonly (readonly Point[])[] = [];
 
 // =============================================================================
 // MARK: フック
@@ -208,7 +208,7 @@ export function useReader(
       requested.current = { mergers: running, isEmpty: false };
       setResult((previous) => ({
         mergers: running,
-        boxes: NoBoxes,
+        boxes: NO_BOXES,
         error,
         progress: progressOf(previous, running),
       }));
@@ -249,7 +249,7 @@ export function useReader(
       : null
   );
   return {
-    boxes: current?.boxes ?? NoBoxes,
+    boxes: current?.boxes ?? NO_BOXES,
     error: current?.error ?? null,
     getProgress<TProgress>(
       format: DataFormat<unknown, TProgress>

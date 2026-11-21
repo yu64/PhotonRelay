@@ -34,13 +34,13 @@ const codeFormat: CodeFormat = {
 };
 
 // markedCodeFormat が絵の頭に付ける印。
-const Mark = "marked:";
+const MARK = "marked:";
 
 // 絵の頭に印を付ける CodeFormat。どちらで描いたかを見分ける。
 const markedCodeFormat: CodeFormat = {
   draw(data)
   {
-    return { markup: `${Mark}${codeFormat.draw(data).markup}` };
+    return { markup: `${MARK}${codeFormat.draw(data).markup}` };
   },
   detect: codeFormat.detect,
 };
@@ -61,7 +61,7 @@ function render(initial: Props)
   return renderHook(
     (props: Props) => useSender(
       props.content,
-      DataFormat.Text,
+      DataFormat.TEXT,
       {
         codeFormat: props.codeFormat ?? codeFormat,
         sheetSize: props.sheetSize ?? 4,
@@ -178,7 +178,7 @@ describe("useSender", () => {
       (props: { readonly content: string }) => {
         const state = useSender(
           props.content,
-          DataFormat.Text,
+          DataFormat.TEXT,
           {
             codeFormat,
             sheetSize: 1,
@@ -293,8 +293,8 @@ describe("useSender", () => {
       codeFormat: markedCodeFormat,
     });
 
-    const markup = result.current.sheet[0].markup.slice(Mark.length);
-    expect(result.current.sheet[0].markup.startsWith(Mark)).toBe(true);
+    const markup = result.current.sheet[0].markup.slice(MARK.length);
+    expect(result.current.sheet[0].markup.startsWith(MARK)).toBe(true);
     expect(seedOf({ markup })).toBe(0);
   });
 

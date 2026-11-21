@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { UrlEnvelopeFormat } from "photon-core/envelope/UrlEnvelopeFormat";
 
-const BaseUrl = "https://example.test/photon/";
+const BASE = "https://example.test/photon/";
 
 function first(
   format: UrlEnvelopeFormat,
@@ -14,7 +14,7 @@ function first(
 
 describe("UrlEnvelopeFormat", () => {
   it("<baseUrl>#<dataType>/<base64url> の URL になり、1枚で戻せる", () => {
-    const format = new UrlEnvelopeFormat(BaseUrl);
+    const format = new UrlEnvelopeFormat(BASE);
     const body = new Uint8Array([0xfb, 0xff, 0x00, 0x41]);
 
     const split = format.split(body, "app.peer-id");
@@ -23,12 +23,12 @@ describe("UrlEnvelopeFormat", () => {
     const result = format.createMerger(["app.peer-id"])(part);
 
     expect(split.completeCount).toBe(1);
-    expect(url).toBe(`${BaseUrl}#app.peer-id/-_8AQQ`);
+    expect(url).toBe(`${BASE}#app.peer-id/-_8AQQ`);
     expect(result).toEqual({ type: "finish", dataType: "app.peer-id", body });
   });
 
   it("同じものが何度読めても、戻すのは一度だけ", () => {
-    const format = new UrlEnvelopeFormat(BaseUrl);
+    const format = new UrlEnvelopeFormat(BASE);
     const part = first(format, new Uint8Array([1]), "app.x");
     const merge = format.createMerger(["app.x"]);
 
@@ -40,7 +40,7 @@ describe("UrlEnvelopeFormat", () => {
   });
 
   it("baseUrl が違う・受け取らない種類・壊れた本体は skip", () => {
-    const format = new UrlEnvelopeFormat(BaseUrl);
+    const format = new UrlEnvelopeFormat(BASE);
     const merge = format.createMerger(["app.x"]);
     const encode = (text: string) => new TextEncoder().encode(text);
     const other = new UrlEnvelopeFormat("https://other.test/");
@@ -48,12 +48,12 @@ describe("UrlEnvelopeFormat", () => {
     const unknownPart = first(format, new Uint8Array([1]), "app.y");
     // 区切りの / が無いものは、
     // 種類の名前で始まり、残りが base64url として読めても読まない。
-    const noSlash = encode(`${BaseUrl}#abcd`);
+    const noSlash = encode(`${BASE}#abcd`);
 
     const otherResult = merge(otherPart);
     const unknownResult = merge(unknownPart);
-    const brokenResult = merge(encode(`${BaseUrl}#app.x/!!`));
-    const noBodyResult = merge(encode(`${BaseUrl}#app.x`));
+    const brokenResult = merge(encode(`${BASE}#app.x/!!`));
+    const noBodyResult = merge(encode(`${BASE}#app.x`));
     const noSlashResult = format.createMerger(["abc"])(noSlash);
     const notTextResult = merge(new Uint8Array([0xff, 0xfe]));
 

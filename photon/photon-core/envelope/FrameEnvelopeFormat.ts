@@ -16,7 +16,7 @@ interface Session
 }
 
 // 封書の totalLen（4バイト）で表せる長さまで。
-const MaxBodyLength = 0xffffffff;
+const MAX_BODY_LENGTH = 0xffffffff;
 
 // フレームの封筒。
 // LT 符号（LubyTransform）で分割し、1枚ずつ Letter のヘッダーと CRC で包む。
@@ -51,10 +51,10 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
 
   public split(body: Uint8Array, dataType: string): SplitResult
   {
-    if(body.length > MaxBodyLength)
+    if(body.length > MAX_BODY_LENGTH)
     {
       throw new Error(
-        `本体が大きすぎる（${body.length} バイト。上限は ${MaxBodyLength} バイト）`
+        `本体が大きすぎる（${body.length} バイト。上限は ${MAX_BODY_LENGTH} バイト）`
       );
     }
     const encoder = new LubyTransform.LtEncoder(body, this.blockSize);

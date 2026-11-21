@@ -25,9 +25,9 @@ interface ReaderResult
 }
 
 // read に渡す1コマ。偽の CodeFormat は中を見ない。
-const EmptyImage: ImageBitmapSource = new Blob();
+const IMAGE: ImageBitmapSource = new Blob();
 
-const LongText = "PhotonRelay ".repeat(200);
+const LONG_TEXT = "PhotonRelay ".repeat(200);
 
 // 送る側と同じように、形式で封筒に入れた断片。
 // count を省くと、戻せる枚数より5枚多く（揃ったあとにも映り続ける分）。
@@ -92,7 +92,7 @@ async function readFrame(state: ReaderResult): Promise<boolean>
 {
   let isRead = false;
   await act(async () => {
-    isRead = await state.current.read(EmptyImage);
+    isRead = await state.current.read(IMAGE);
   });
   return isRead;
 }
@@ -129,11 +129,11 @@ describe("useReader", () => {
     const { result } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, (text) => received.push(text))],
+        handlers: [on(DataFormat.TEXT, (text) => received.push(text))],
         enabled: true,
       }
     );
-    code.show(partsOf(DataFormat.Text, "hello", 1));
+    code.show(partsOf(DataFormat.TEXT, "hello", 1));
 
     await readFrame(result);
 
@@ -146,25 +146,25 @@ describe("useReader", () => {
     const { result } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, (text) => received.push(text))],
+        handlers: [on(DataFormat.TEXT, (text) => received.push(text))],
         enabled: true,
       }
     );
-    const parts = partsOf(DataFormat.Text, LongText);
+    const parts = partsOf(DataFormat.TEXT, LONG_TEXT);
 
-    expect(result.current.getProgress(DataFormat.Text)).toBeNull();
+    expect(result.current.getProgress(DataFormat.TEXT)).toBeNull();
 
     await readAll(code, result, parts.slice(0, 1));
 
     // LT は最初の1枚では1つも戻らないことが多いので、0 もありうる。
-    const progress = result.current.getProgress(DataFormat.Text);
+    const progress = result.current.getProgress(DataFormat.TEXT);
     expect(progress).not.toBeNull();
     expect(progress).toBeLessThan(1);
 
     await readAll(code, result, parts.slice(1));
 
-    expect(received).toEqual([LongText]);
-    expect(result.current.getProgress(DataFormat.Text)).toBeNull();
+    expect(received).toEqual([LONG_TEXT]);
+    expect(result.current.getProgress(DataFormat.TEXT)).toBeNull();
   });
 
   it("1コマに1つの送信の断片が全部映っても、揃ったあとに途中が残らない", async () => {
@@ -173,16 +173,16 @@ describe("useReader", () => {
     const { result } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, (text) => received.push(text))],
+        handlers: [on(DataFormat.TEXT, (text) => received.push(text))],
         enabled: true,
       }
     );
-    code.show(partsOf(DataFormat.Text, LongText));
+    code.show(partsOf(DataFormat.TEXT, LONG_TEXT));
 
     await readFrame(result);
 
-    expect(received).toEqual([LongText]);
-    expect(result.current.getProgress(DataFormat.Text)).toBeNull();
+    expect(received).toEqual([LONG_TEXT]);
+    expect(result.current.getProgress(DataFormat.TEXT)).toBeNull();
   });
 
   it("同じコマで、揃った送信のあとに同じ種類の別の送信が来たら、その途中は残す", async () => {
@@ -191,19 +191,19 @@ describe("useReader", () => {
     const { result } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, (text) => received.push(text))],
+        handlers: [on(DataFormat.TEXT, (text) => received.push(text))],
         enabled: true,
       }
     );
-    const first = partsOf(DataFormat.Text, LongText);
-    const second = partsUnlike(first, DataFormat.Text, `${LongText}!`, 1);
+    const first = partsOf(DataFormat.TEXT, LONG_TEXT);
+    const second = partsUnlike(first, DataFormat.TEXT, `${LONG_TEXT}!`, 1);
     await readAll(code, result, first.slice(0, -6));
     code.show([...first.slice(-6), ...second]);
 
     await readFrame(result);
 
-    expect(received).toEqual([LongText]);
-    expect(result.current.getProgress(DataFormat.Text)).not.toBeNull();
+    expect(received).toEqual([LONG_TEXT]);
+    expect(result.current.getProgress(DataFormat.TEXT)).not.toBeNull();
   });
 
   it("同じ種類でも、封筒の設定が違う形式とは混ざらない", async () => {
@@ -216,22 +216,22 @@ describe("useReader", () => {
       code,
       {
         handlers: [
-          on(DataFormat.Text, (text) => byDefault.push(text)),
+          on(DataFormat.TEXT, (text) => byDefault.push(text)),
           on(small, (text) => bySmall.push(text)),
         ],
         enabled: true,
       }
     );
-    const parts = partsOf(small, LongText);
+    const parts = partsOf(small, LONG_TEXT);
 
     await readAll(code, result, parts.slice(0, 1));
 
     expect(result.current.getProgress(small)).not.toBeNull();
-    expect(result.current.getProgress(DataFormat.Text)).toBeNull();
+    expect(result.current.getProgress(DataFormat.TEXT)).toBeNull();
 
     await readAll(code, result, parts.slice(1));
 
-    expect(bySmall).toEqual([LongText]);
+    expect(bySmall).toEqual([LONG_TEXT]);
     expect(byDefault).toEqual([]);
   });
 
@@ -241,12 +241,12 @@ describe("useReader", () => {
     const { result } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, (text) => received.push(text))],
+        handlers: [on(DataFormat.TEXT, (text) => received.push(text))],
         enabled: true,
       }
     );
-    const a = partsOf(DataFormat.Text, "a", 1);
-    code.show([...a, ...partsUnlike(a, DataFormat.Text, "b", 1)]);
+    const a = partsOf(DataFormat.TEXT, "a", 1);
+    code.show([...a, ...partsUnlike(a, DataFormat.TEXT, "b", 1)]);
 
     await readFrame(result);
 
@@ -268,7 +268,7 @@ describe("useReader", () => {
       const { result } = render(
         code,
         {
-          handlers: [on(DataFormat.Text, (text) => {
+          handlers: [on(DataFormat.TEXT, (text) => {
             if(text === "a")
             {
               throw new Error("ハンドラの失敗");
@@ -278,8 +278,8 @@ describe("useReader", () => {
           enabled: true,
         }
       );
-      const a = partsOf(DataFormat.Text, "a", 1);
-      code.show([...a, ...partsUnlike(a, DataFormat.Text, "b", 1)]);
+      const a = partsOf(DataFormat.TEXT, "a", 1);
+      code.show([...a, ...partsUnlike(a, DataFormat.TEXT, "b", 1)]);
 
       const isRead = await readFrame(result);
 
@@ -302,23 +302,23 @@ describe("useReader", () => {
     function handlers(): ReadListener[]
     {
       return [
-        on(DataFormat.Text, (text) => received.push(`new:${text}`)),
+        on(DataFormat.TEXT, (text) => received.push(`new:${text}`)),
       ];
     }
     const { result, rerender } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, (text) => received.push(`old:${text}`))],
+        handlers: [on(DataFormat.TEXT, (text) => received.push(`old:${text}`))],
         enabled: true,
       }
     );
-    const parts = partsOf(DataFormat.Text, LongText);
+    const parts = partsOf(DataFormat.TEXT, LONG_TEXT);
     await readAll(code, result, parts.slice(0, 1));
-    const progress = result.current.getProgress(DataFormat.Text);
+    const progress = result.current.getProgress(DataFormat.TEXT);
 
     rerender({ handlers: handlers(), enabled: true });
 
-    expect(result.current.getProgress(DataFormat.Text)).toBe(progress);
+    expect(result.current.getProgress(DataFormat.TEXT)).toBe(progress);
 
     for(const part of parts.slice(1))
     {
@@ -326,13 +326,13 @@ describe("useReader", () => {
       rerender({ handlers: handlers(), enabled: true });
     }
 
-    expect(received).toEqual([`new:${LongText}`]);
+    expect(received).toEqual([`new:${LONG_TEXT}`]);
   });
 
   it("動いているあいだに受け取る種類を足すと、その種類も届く", async () => {
     const code = new FakeCode();
     const received: string[] = [];
-    const text = on(DataFormat.Text, (value) => received.push(value));
+    const text = on(DataFormat.TEXT, (value) => received.push(value));
     const { result, rerender } = render(
       code,
       {
@@ -340,11 +340,11 @@ describe("useReader", () => {
         enabled: true,
       }
     );
-    const file = on(DataFormat.File, (value) => received.push(value.name));
+    const file = on(DataFormat.FILE, (value) => received.push(value.name));
     const content = { name: "a.txt", data: new Uint8Array([1, 2, 3]) };
 
     rerender({ handlers: [text, file], enabled: true });
-    code.show(partsOf(DataFormat.File, content, 1));
+    code.show(partsOf(DataFormat.FILE, content, 1));
     await readFrame(result);
 
     expect(received).toEqual(["a.txt"]);
@@ -352,16 +352,16 @@ describe("useReader", () => {
 
   const smallFrame = new FrameEnvelopeFormat(100);
   const orderCases: [string, DataFormat<string, number>][] = [
-    ["同じ封筒", DataFormat.Text],
+    ["同じ封筒", DataFormat.TEXT],
     ["違う封筒", new TextDataFormat("photon.text", smallFrame)],
   ];
   it.each(orderCases)("ハンドラの並びを入れ替えただけなら、組み立ての途中を捨てない（%sの形式どうし）", async (_, other) => {
     const code = new FakeCode();
-    const text = on(DataFormat.Text, () => undefined);
-    // 同じ封筒の場合は、種類の違う File と入れ替える。
+    const text = on(DataFormat.TEXT, () => undefined);
+    // 同じ封筒の場合は、種類の違う FILE と入れ替える。
     const second = (
-      other === DataFormat.Text
-        ? on(DataFormat.File, () => undefined)
+      other === DataFormat.TEXT
+        ? on(DataFormat.FILE, () => undefined)
         : on(other, () => undefined)
     );
     const { result, rerender } = render(
@@ -371,22 +371,22 @@ describe("useReader", () => {
         enabled: true,
       }
     );
-    await readAll(code, result, partsOf(DataFormat.Text, LongText, 1));
-    const progress = result.current.getProgress(DataFormat.Text);
+    await readAll(code, result, partsOf(DataFormat.TEXT, LONG_TEXT, 1));
+    const progress = result.current.getProgress(DataFormat.TEXT);
 
     expect(progress).not.toBeNull();
 
     rerender({ handlers: [second, text], enabled: true });
 
-    expect(result.current.getProgress(DataFormat.Text)).toBe(progress);
+    expect(result.current.getProgress(DataFormat.TEXT)).toBe(progress);
   });
 
   it("codeFormat を変えると、組み立ての途中は残したまま、次の read から新しいもので読む", async () => {
     const code = new FakeCode();
-    const handlers = [on(DataFormat.Text, () => undefined)];
+    const handlers = [on(DataFormat.TEXT, () => undefined)];
     const { result, rerender } = render(code, { handlers, enabled: true });
-    await readAll(code, result, partsOf(DataFormat.Text, LongText, 1));
-    const progress = result.current.getProgress(DataFormat.Text);
+    await readAll(code, result, partsOf(DataFormat.TEXT, LONG_TEXT, 1));
+    const progress = result.current.getProgress(DataFormat.TEXT);
     const other = new FakeCode();
 
     rerender({ handlers, enabled: true, code: other });
@@ -394,7 +394,7 @@ describe("useReader", () => {
 
     expect(code.detect).toHaveBeenCalledTimes(1);
     expect(other.detect).toHaveBeenCalledTimes(1);
-    expect(result.current.getProgress(DataFormat.Text)).toBe(progress);
+    expect(result.current.getProgress(DataFormat.TEXT)).toBe(progress);
   });
 
   it("読んでいるあいだにハンドラを差し替えたら、揃ったときは新しいハンドラを呼ぶ", async () => {
@@ -407,21 +407,21 @@ describe("useReader", () => {
     const { result, rerender } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, (text) => received.push(`old:${text}`))],
+        handlers: [on(DataFormat.TEXT, (text) => received.push(`old:${text}`))],
         enabled: true,
       }
     );
 
     let pending: Promise<boolean> = Promise.resolve(false);
     act(() => {
-      pending = result.current.read(EmptyImage);
+      pending = result.current.read(IMAGE);
     });
     rerender({
-      handlers: [on(DataFormat.Text, (text) => received.push(`new:${text}`))],
+      handlers: [on(DataFormat.TEXT, (text) => received.push(`new:${text}`))],
       enabled: true,
     });
     await act(async () => {
-      const parts = partsOf(DataFormat.Text, "hello", 1);
+      const parts = partsOf(DataFormat.TEXT, "hello", 1);
       finish(parts.map((data) => ({ data, box: [] })));
       await pending;
     });
@@ -437,23 +437,23 @@ describe("useReader", () => {
     const { result, rerender } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, () => undefined)],
+        handlers: [on(DataFormat.TEXT, () => undefined)],
         enabled: true,
       }
     );
-    const [part] = partsOf(DataFormat.Text, LongText, 1);
+    const [part] = partsOf(DataFormat.TEXT, LONG_TEXT, 1);
 
     await readAll(code, result, [part]);
 
-    expect(result.current.getProgress(DataFormat.Text)).not.toBeNull();
+    expect(result.current.getProgress(DataFormat.TEXT)).not.toBeNull();
     expect(result.current.boxes).toHaveLength(1);
 
     rerender({
-      handlers: [on(DataFormat.Text, () => undefined)],
+      handlers: [on(DataFormat.TEXT, () => undefined)],
       enabled: false,
     });
 
-    expect(result.current.getProgress(DataFormat.Text)).toBeNull();
+    expect(result.current.getProgress(DataFormat.TEXT)).toBeNull();
     expect(result.current.boxes).toEqual([]);
 
     const isRead = await readFrame(result);
@@ -462,17 +462,17 @@ describe("useReader", () => {
     expect(code.detect).toHaveBeenCalledTimes(1);
 
     rerender({
-      handlers: [on(DataFormat.Text, () => undefined)],
+      handlers: [on(DataFormat.TEXT, () => undefined)],
       enabled: true,
     });
 
-    expect(result.current.getProgress(DataFormat.Text)).toBeNull();
+    expect(result.current.getProgress(DataFormat.TEXT)).toBeNull();
 
     // merger を作り直したので、同じ断片も新しく読む。
     // 使い回すと「もう読んだ」で skip になる。
     await readAll(code, result, [part]);
 
-    expect(result.current.getProgress(DataFormat.Text)).not.toBeNull();
+    expect(result.current.getProgress(DataFormat.TEXT)).not.toBeNull();
   });
 
   const restartCases: [string, readonly Uint8Array[] | Error][] = [
@@ -481,18 +481,18 @@ describe("useReader", () => {
   ];
   it.each(restartCases)("動かし直したあとの%sでは、前の受信の進み具合を引き継がない", async (_, next) => {
     const code = new FakeCode();
-    const handlers = [on(DataFormat.Text, () => undefined)];
+    const handlers = [on(DataFormat.TEXT, () => undefined)];
     const { result, rerender } = render(code, { handlers, enabled: true });
-    await readAll(code, result, partsOf(DataFormat.Text, LongText, 1));
+    await readAll(code, result, partsOf(DataFormat.TEXT, LONG_TEXT, 1));
 
-    expect(result.current.getProgress(DataFormat.Text)).not.toBeNull();
+    expect(result.current.getProgress(DataFormat.TEXT)).not.toBeNull();
 
     rerender({ handlers, enabled: false });
     rerender({ handlers, enabled: true });
     code.show(next);
     await readFrame(result);
 
-    expect(result.current.getProgress(DataFormat.Text)).toBeNull();
+    expect(result.current.getProgress(DataFormat.TEXT)).toBeNull();
   });
 
   // ===========================================================================
@@ -507,7 +507,7 @@ describe("useReader", () => {
     const { result } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, () => undefined)],
+        handlers: [on(DataFormat.TEXT, () => undefined)],
         enabled: true,
       }
     );
@@ -515,8 +515,8 @@ describe("useReader", () => {
     let first: Promise<boolean> = Promise.resolve(false);
     let isSecondRead = true;
     await act(async () => {
-      first = result.current.read(EmptyImage);
-      isSecondRead = await result.current.read(EmptyImage);
+      first = result.current.read(IMAGE);
+      isSecondRead = await result.current.read(IMAGE);
     });
 
     expect(isSecondRead).toBe(false);
@@ -541,13 +541,13 @@ describe("useReader", () => {
       finish = resolve;
     }));
     const received: string[] = [];
-    const handlers = [on(DataFormat.Text, (text) => received.push(text))];
+    const handlers = [on(DataFormat.TEXT, (text) => received.push(text))];
     const { result, rerender } = render(code, { handlers, enabled: true });
-    const [part] = partsOf(DataFormat.Text, "hello", 1);
+    const [part] = partsOf(DataFormat.TEXT, "hello", 1);
 
     let pending: Promise<boolean> = Promise.resolve(false);
     act(() => {
-      pending = result.current.read(EmptyImage);
+      pending = result.current.read(IMAGE);
     });
     rerender({ handlers, enabled: false });
     rerender({ handlers, enabled: true });
@@ -574,12 +574,12 @@ describe("useReader", () => {
     code.detect.mockImplementationOnce(() => new Promise((_, reject) => {
       fail = reject;
     }));
-    const handlers = [on(DataFormat.Text, () => undefined)];
+    const handlers = [on(DataFormat.TEXT, () => undefined)];
     const { result, rerender } = render(code, { handlers, enabled: true });
 
     let pending: Promise<boolean> = Promise.resolve(false);
     act(() => {
-      pending = result.current.read(EmptyImage);
+      pending = result.current.read(IMAGE);
     });
     rerender({ handlers, enabled: false });
     rerender({ handlers, enabled: true });
@@ -603,13 +603,13 @@ describe("useReader", () => {
     const { result, unmount } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, (text) => received.push(text))],
+        handlers: [on(DataFormat.TEXT, (text) => received.push(text))],
         enabled: true,
       }
     );
-    const parts = partsOf(DataFormat.Text, "hello", 1);
+    const parts = partsOf(DataFormat.TEXT, "hello", 1);
 
-    const pending = result.current.read(EmptyImage);
+    const pending = result.current.read(IMAGE);
     unmount();
     finish(parts.map((data) => ({ data, box: [] })));
     const isRead = await pending;
@@ -626,7 +626,7 @@ describe("useReader", () => {
     const { result } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, () => undefined)],
+        handlers: [on(DataFormat.TEXT, () => undefined)],
         enabled: true,
       }
     );
@@ -654,7 +654,7 @@ describe("useReader", () => {
     const { result } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, () => undefined)],
+        handlers: [on(DataFormat.TEXT, () => undefined)],
         enabled: true,
       }
     );
@@ -678,7 +678,7 @@ describe("useReader", () => {
     const { result, renders } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, () => undefined)],
+        handlers: [on(DataFormat.TEXT, () => undefined)],
         enabled: true,
       }
     );
@@ -700,17 +700,17 @@ describe("useReader", () => {
     const { result } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, () => undefined)],
+        handlers: [on(DataFormat.TEXT, () => undefined)],
         enabled: true,
       }
     );
     await readFrame(result);
     // 1つ目の結果が画面に出る前に、2つ目を読み終える。
-    code.show(partsOf(DataFormat.Text, LongText, 1), []);
+    code.show(partsOf(DataFormat.TEXT, LONG_TEXT, 1), []);
 
     await act(async () => {
-      await result.current.read(EmptyImage);
-      await result.current.read(EmptyImage);
+      await result.current.read(IMAGE);
+      await result.current.read(IMAGE);
     });
 
     expect(result.current.boxes).toEqual([]);
@@ -721,18 +721,18 @@ describe("useReader", () => {
     const { result, rerender } = render(
       code,
       {
-        handlers: [on(DataFormat.Text, () => undefined)],
+        handlers: [on(DataFormat.TEXT, () => undefined)],
         enabled: true,
       }
     );
     const read = result.current.read;
 
     rerender({
-      handlers: [on(DataFormat.File, () => undefined)],
+      handlers: [on(DataFormat.FILE, () => undefined)],
       enabled: false,
     });
     rerender({
-      handlers: [on(DataFormat.Text, () => undefined)],
+      handlers: [on(DataFormat.TEXT, () => undefined)],
       enabled: true,
     });
 

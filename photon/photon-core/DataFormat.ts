@@ -16,10 +16,10 @@ export interface DataFormat<TContent, TProgress>
 }
 
 // 用意している形式。
-// 同じフレームの封筒（EnvelopeFormat.Frame）に入れるので、
+// 同じフレームの封筒（EnvelopeFormat.FRAME）に入れるので、
 // 読む側の merger も1つで済む。
-// 型の DataFormat と同じ名前で、Photon.DataFormat.Text のように使う。
+// 型の DataFormat と同じ名前で、Photon.DataFormat.TEXT のように使う。
 export const DataFormat = {
-  Text: new TextDataFormat("photon.text", EnvelopeFormat.Frame),
-  File: new FileDataFormat("photon.file", EnvelopeFormat.Frame),
+  TEXT: new TextDataFormat("photon.text", EnvelopeFormat.FRAME),
+  FILE: new FileDataFormat("photon.file", EnvelopeFormat.FRAME),
 } as const;

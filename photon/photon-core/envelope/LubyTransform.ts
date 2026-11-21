@@ -5,12 +5,12 @@
 
 type LtSymbol = [Set<number>, Uint8Array];
 
-const Mask64 = (1n << 64n) - 1n;
-const U32Scale = 2 ** 32;
+const MASK64 = (1n << 64n) - 1n;
+const U32 = 2 ** 32;
 
-export const DefaultBlockSize = 256;
-export const DefaultC = 0.1;
-export const DefaultDelta = 0.5;
+export const DEFAULT_BLOCK_SIZE = 256;
+export const DEFAULT_C = 0.1;
+export const DEFAULT_DELTA = 0.5;
 
 // =============================================================================
 // MARK: 戻せる枚数
@@ -20,8 +20,8 @@ export const DefaultDelta = 0.5;
 // なので、中身を使わずに、block の番号だけで復号をなぞって数える。
 export function countToComplete(
   k: number,
-  c = DefaultC,
-  delta = DefaultDelta
+  c = DEFAULT_C,
+  delta = DEFAULT_DELTA
 ): number
 {
   const cdf = buildCdf(k, c, delta);
@@ -79,9 +79,9 @@ export class LtEncoder
 
   public constructor(
     data: Uint8Array,
-    blockSize = DefaultBlockSize,
-    c = DefaultC,
-    delta = DefaultDelta
+    blockSize = DEFAULT_BLOCK_SIZE,
+    c = DEFAULT_C,
+    delta = DEFAULT_DELTA
   )
   {
     this.totalLen = data.length;
@@ -131,8 +131,8 @@ export class LtDecoder
   public constructor(
     k: number,
     totalLen: number,
-    c = DefaultC,
-    delta = DefaultDelta
+    c = DEFAULT_C,
+    delta = DEFAULT_DELTA
   )
   {
     this.k = k;
@@ -242,16 +242,16 @@ class Rng
 
   public constructor(seed: number)
   {
-    this.state = BigInt(seed) & Mask64;
+    this.state = BigInt(seed) & MASK64;
   }
 
   public nextU64(): bigint
   {
-    this.state = (this.state + 0x9e3779b97f4a7c15n) & Mask64;
+    this.state = (this.state + 0x9e3779b97f4a7c15n) & MASK64;
     let z = this.state;
-    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & Mask64;
-    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & Mask64;
-    return (z ^ (z >> 31n)) & Mask64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
   }
 
   public nextBelow(n: number): number
@@ -267,7 +267,7 @@ function buildCdf(k: number, c: number, delta: number): number[]
 {
   if(k === 1)
   {
-    return [0, U32Scale];
+    return [0, U32];
   }
   const rho = new Array<number>(k + 1).fill(0);
   rho[1] = 1.0 / k;
@@ -296,9 +296,9 @@ function buildCdf(k: number, c: number, delta: number): number[]
   for(let i = 1; i <= k; i++)
   {
     acc += (rho[i] + tau[i]) / total;
-    cdf[i] = Math.floor(acc * U32Scale);
+    cdf[i] = Math.floor(acc * U32);
   }
-  cdf[k] = U32Scale;
+  cdf[k] = U32;
   return cdf;
 }
 

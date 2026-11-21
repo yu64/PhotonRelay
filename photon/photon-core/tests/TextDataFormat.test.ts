@@ -5,8 +5,8 @@ describe("TextDataFormat", () => {
   it("日本語を含む文字列を往復する", () => {
     const text = "こんにちは photon 👋";
 
-    const encoded = DataFormat.Text.encode(text);
-    const decoded = DataFormat.Text.decode(encoded);
+    const encoded = DataFormat.TEXT.encode(text);
+    const decoded = DataFormat.TEXT.decode(encoded);
 
     expect(decoded).toBe(text);
   });
@@ -14,8 +14,8 @@ describe("TextDataFormat", () => {
   it("空文字も往復する", () => {
     const text = "";
 
-    const encoded = DataFormat.Text.encode(text);
-    const decoded = DataFormat.Text.decode(encoded);
+    const encoded = DataFormat.TEXT.encode(text);
+    const decoded = DataFormat.TEXT.decode(encoded);
 
     expect(decoded).toBe(text);
   });
@@ -23,7 +23,7 @@ describe("TextDataFormat", () => {
   it("UTF-8 として読めなければ null", () => {
     const body = new Uint8Array([0xff, 0xfe, 0x80]);
 
-    const decoded = DataFormat.Text.decode(body);
+    const decoded = DataFormat.TEXT.decode(body);
 
     expect(decoded).toBeNull();
   });

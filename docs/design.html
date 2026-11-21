@@ -188,15 +188,15 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <table>
 <thead><tr><th>形式</th><th>役目</th><th>用意しているもの</th></tr></thead>
 <tbody>
-<tr><td><code>DataFormat</code></td><td>値 ⇄ 本体のバイト列。中身の種類 <code>type</code>（文字列）と、入れる封筒を持つ</td><td><code>DataFormat.Text</code> / <code>DataFormat.File</code>（Frame に入れる）。<code>new TextDataFormat(type, envelope)</code> で種類と封筒を選べる</td></tr>
-<tr><td><code>EnvelopeFormat</code></td><td>本体を2次元コード1枚ずつの中身に分け（<code>split</code>）、ばらばらに届いたものを集めて戻す（<code>createMerger</code>）。中身の種類も封筒に書く</td><td><code>EnvelopeFormat.Frame</code>（LT＋封書、B=256。<code>new FrameEnvelopeFormat(blockSize)</code> で量を選べる。B が違えば別の封筒）、<code>new UrlEnvelopeFormat(baseUrl)</code>（<code>&lt;baseUrl&gt;#&lt;種類の名前&gt;/&lt;本体の base64url&gt;</code>。外のカメラで読んでもアプリが開く）</td></tr>
+<tr><td><code>DataFormat</code></td><td>値 ⇄ 本体のバイト列。中身の種類 <code>type</code>（文字列）と、入れる封筒を持つ</td><td><code>DataFormat.TEXT</code> / <code>DataFormat.FILE</code>（FRAME に入れる）。<code>new TextDataFormat(type, envelope)</code> で種類と封筒を選べる</td></tr>
+<tr><td><code>EnvelopeFormat</code></td><td>本体を2次元コード1枚ずつの中身に分け（<code>split</code>）、ばらばらに届いたものを集めて戻す（<code>createMerger</code>）。中身の種類も封筒に書く</td><td><code>EnvelopeFormat.FRAME</code>（LT＋封書、B=256。<code>new FrameEnvelopeFormat(blockSize)</code> で量を選べる。B が違えば別の封筒）、<code>new UrlEnvelopeFormat(baseUrl)</code>（<code>&lt;baseUrl&gt;#&lt;種類の名前&gt;/&lt;本体の base64url&gt;</code>。外のカメラで読んでもアプリが開く）</td></tr>
 <tr><td><code>CodeFormat</code></td><td>バイト列 ⇄ 2次元コードの絵（SVG）</td><td><code>QrCodeFormat</code>（photon-qr）。<code>new QrCodeFormat({ wasmUrl, ecc })</code>。zxing-wasm の wasm は CDN に取りに行かせず、アプリが同じ所から配って URL を渡す（オフラインで読むため）。ecc の既定は M。封筒と同じく1回作って使い回す</td></tr>
 </tbody>
 </table>
 <ul>
 <li>読み取った中身は、全部の封筒の merger（封筒ごとに1つ。読み取り1回分の状態を持つ）に渡す。merger は自分の目印で判断し、新しく読むものが無ければ（自分の封筒でない、受け取らない種類、壊れている、もう読んだ（捨てた送信も含む））skip する。揃ったら、その封筒を使い、封筒に書かれた種類が合う <code>on(format, handle)</code> に渡す。進み具合も、封筒と種類の組で形式に結び付ける。</li>
-<li>中身の種類は、誰が形式を足してもぶつからないよう文字列にする。同じ中身を設定の違う封筒に入れるときは、同じ種類を使ってよい（封筒が違えば merger もハンドラも別）。Frame は名前の crc32（4バイト）を封書ごとに書き、merger は受け取る種類の名前から同じ値を作って照らし合わせる。受け取る種類どうしで crc32 がぶつかるときは、createMerger が例外を投げる。</li>
-<li><strong>送信の決まり</strong>：送る側は、1つの種類につき1度に1つの送信だけを映す（送信を作り直したら、前の送信は映さない）。Frame の merger は種類ごとに1つの送信だけを組み立て、違う送信の封書が来たら、今の送信を捨てて乗り換える。直前に揃えたか捨てた送信の封書は読まない（揃ったあとも映り続ける絵や、切り替わりの1コマに混ざった前の絵を、新しい送信と取り違えないため）。この印を直前の1つだけにするのは、session_id（16ビットの乱数）が昔の送信とたまたま同じになった新しい送信を読み落とさないため。決まりを外れたとき（古い送信が映り込む、同じ種類を2台が同時に送る）は揃わないことがあるが、それでよい。既知の制限：直前の送信とたまたま同じ番号になった新しい送信は揃わない（送信1回ごとに 1/65536）。</li>
+<li>中身の種類は、誰が形式を足してもぶつからないよう文字列にする。同じ中身を設定の違う封筒に入れるときは、同じ種類を使ってよい（封筒が違えば merger もハンドラも別）。FRAME は名前の crc32（4バイト）を封書ごとに書き、merger は受け取る種類の名前から同じ値を作って照らし合わせる。受け取る種類どうしで crc32 がぶつかるときは、createMerger が例外を投げる。</li>
+<li><strong>送信の決まり</strong>：送る側は、1つの種類につき1度に1つの送信だけを映す（送信を作り直したら、前の送信は映さない）。FRAME の merger は種類ごとに1つの送信だけを組み立て、違う送信の封書が来たら、今の送信を捨てて乗り換える。直前に揃えたか捨てた送信の封書は読まない（揃ったあとも映り続ける絵や、切り替わりの1コマに混ざった前の絵を、新しい送信と取り違えないため）。この印を直前の1つだけにするのは、session_id（16ビットの乱数）が昔の送信とたまたま同じになった新しい送信を読み落とさないため。決まりを外れたとき（古い送信が映り込む、同じ種類を2台が同時に送る）は揃わないことがあるが、それでよい。既知の制限：直前の送信とたまたま同じ番号になった新しい送信は揃わない（送信1回ごとに 1/65536）。</li>
 <li>受信を止めて動かし直すと merger を作り直すので、まだ映っている送信はもう一度揃い、同じ中身がもう一度ハンドラに届く（送信の決まりを外れたときも、もう一度届くことがある）。重なりの扱い（ハンドラに送信の印を渡すか）は、受信の履歴の画面を作るときに決める。受信中の進み具合（今は戻せた block の割合）を、受け取った枚数・要る枚数の目安・大きさを持つ形にするかも、受信画面を作るときに決める。</li>
 <li>カメラと P2P は hook に入れない。画面がカメラの映像からコマを拾って <code>useReader</code> の <code>read</code> に渡し、P2P は別にする（<code>useReader</code> は video を持たないので、ほかの hook と video を分け合える）。<code>read</code> は1コマ分の画像なら何でも受け取り（写真やスクリーンショットも読める）、最後まで読んだかどうかを返す（失敗しても、何も映らなくても true）。受信の区切りは <code>enabled</code> で、false にすると集めかけを捨てる（一時停止ではない）。<code>useReader</code> は読み取りの失敗を <code>error</code> に出し、読み取りは続ける。送信側には進み具合を出さない（噴水符号の絵は終わりなく新しく、何周目という区切りが無い）。</li>
 <li>依存は photon-react / photon-qr → photon-core の一方向。各パッケージは自分の package.json に書いたものだけを import する（ESLint で検査。相対パスの import も禁止）。</li>
@@ -216,7 +216,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <hr />
 
 <h2 id="9">9. 封書（Letter）仕様</h2>
-<p>Frame の封筒では、1つの2次元コードに1通の封書（1つの LT symbol）を載せる。封書は固定長ヘッダ＋ペイロード＋crc32、ネットワークバイトオーダ。
+<p>FRAME の封筒では、1つの2次元コードに1通の封書（1つの LT symbol）を載せる。封書は固定長ヘッダ＋ペイロード＋crc32、ネットワークバイトオーダ。
 下の表が今の並び。Python 版の <code>type</code>（DATA/CTRL、1バイト）を中身の種類（4バイト）に置き換えたので、Python 版とはまだ合わない（§7）。
 Python 版は QR に <code>base64(封書)</code> の文字列を入れている。Web 側はバイト列のまま読む。</p>
 <table>
@@ -232,7 +232,7 @@ Python 版は QR に <code>base64(封書)</code> の文字列を入れている�
 <tr><td>crc32</td><td>4</td><td>ヘッダ＋ペイロードの端点チェック（QRのECCとは別）</td></tr>
 </tbody>
 </table>
-<p>block サイズ B は封筒を作るときに決める（<code>EnvelopeFormat.Frame</code> は B=256）。B が違えば別の封筒で、送る側と読む側は同じ B の封筒を使う。
+<p>block サイズ B は封筒を作るときに決める（<code>EnvelopeFormat.FRAME</code> は B=256）。B が違えば別の封筒で、送る側と読む側は同じ B の封筒を使う。
 封書には B を書かず、payload の長さで見分ける。payload が B ちょうどでないもの、K が total_len と B から決まる値と違うものは読まない。本体の上限は total_len で表せる 4GiB−1 バイト。
 実装は <code>photon-core/envelope/Letter.ts</code>（<code>photonrelay/frame.py</code> は古い並びのまま）。</p>
 <hr />

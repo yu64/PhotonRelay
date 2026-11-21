@@ -1,6 +1,6 @@
 import { crc32 } from "photon-core/util/Crc32";
 
-// 封書（設計書 §9）の TS 実装。Frame の封筒が1枚ずつ使う。
+// 封書（設計書 §9）の TS 実装。FRAME の封筒が1枚ずつ使う。
 // ヘッダ: magic(B) data_type(I) session_id(H) seed(I) K(I) total_len(I)。
 // その後に payload と crc32(I) が続く。
 // data_type は中身の種類の名前（UTF-8）の crc32。
@@ -20,23 +20,23 @@ export interface Letter
   readonly payload: Uint8Array;
 }
 
-const MagicVersion = 0x02;
-const HeaderSize = 19;
-const CrcSize = 4;
+const MAGIC_VERSION = 0x02;
+const HEADER_SIZE = 19;
+const CRC_SIZE = 4;
 
 // 封書をバイト列へ。
 export function encode(letter: Letter): Uint8Array
 {
-  const out = new Uint8Array(HeaderSize + letter.payload.length + CrcSize);
+  const out = new Uint8Array(HEADER_SIZE + letter.payload.length + CRC_SIZE);
   const dv = new DataView(out.buffer);
-  dv.setUint8(0, MagicVersion);
+  dv.setUint8(0, MAGIC_VERSION);
   dv.setUint32(1, letter.dataType, false);
   dv.setUint16(5, letter.sessionId, false);
   dv.setUint32(7, letter.seed, false);
   dv.setUint32(11, letter.k, false);
   dv.setUint32(15, letter.totalLen, false);
-  out.set(letter.payload, HeaderSize);
-  const bodyLen = HeaderSize + letter.payload.length;
+  out.set(letter.payload, HEADER_SIZE);
+  const bodyLen = HEADER_SIZE + letter.payload.length;
   dv.setUint32(bodyLen, crc32(out.subarray(0, bodyLen)), false);
   return out;
 }
@@ -44,17 +44,17 @@ export function encode(letter: Letter): Uint8Array
 // バイト列を封書へ。長さ・crc・magic を検査する。
 export function decode(data: Uint8Array): Letter
 {
-  if(data.length < HeaderSize + CrcSize)
+  if(data.length < HEADER_SIZE + CRC_SIZE)
   {
     throw new Error("フレームが短すぎる");
   }
-  const bodyLen = data.length - CrcSize;
+  const bodyLen = data.length - CRC_SIZE;
   const dv = new DataView(data.buffer, data.byteOffset, data.length);
   if(crc32(data.subarray(0, bodyLen)) !== dv.getUint32(bodyLen, false))
   {
     throw new Error("crc32 不一致");
   }
-  if(dv.getUint8(0) !== MagicVersion)
+  if(dv.getUint8(0) !== MAGIC_VERSION)
   {
     throw new Error("magic/version 不一致");
   }
@@ -64,6 +64,6 @@ export function decode(data: Uint8Array): Letter
     seed: dv.getUint32(7, false),
     k: dv.getUint32(11, false),
     totalLen: dv.getUint32(15, false),
-    payload: data.slice(HeaderSize, bodyLen),
+    payload: data.slice(HEADER_SIZE, bodyLen),
   };
 }

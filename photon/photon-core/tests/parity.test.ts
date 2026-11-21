@@ -111,7 +111,7 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
     {
       const data = hexToBytes(e.dataHex);
 
-      const wrapped = DataFormat.File.encode({ name: e.name, data });
+      const wrapped = DataFormat.FILE.encode({ name: e.name, data });
 
       expect(bytesToHex(wrapped)).toBe(e.wrappedHex);
     }
@@ -122,7 +122,7 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
     {
       const wrapped = hexToBytes(e.wrappedHex);
 
-      const got = DataFormat.File.decode(wrapped);
+      const got = DataFormat.FILE.decode(wrapped);
 
       expect(got).not.toBeNull();
       expect(got!.name).toBe(e.name);

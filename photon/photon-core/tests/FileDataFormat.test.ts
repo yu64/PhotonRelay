@@ -4,7 +4,7 @@ import { EnvelopeFormat } from "photon-core/EnvelopeFormat";
 
 function roundTrip(name: string, data: Uint8Array<ArrayBuffer>)
 {
-  const r = DataFormat.File.decode(DataFormat.File.encode({ name, data }));
+  const r = DataFormat.FILE.decode(DataFormat.FILE.encode({ name, data }));
   if(r === null)
   {
     throw new Error("戻せなかった");
@@ -14,7 +14,7 @@ function roundTrip(name: string, data: Uint8Array<ArrayBuffer>)
 
 function decodeOrThrow(body: Uint8Array)
 {
-  const r = DataFormat.File.decode(body);
+  const r = DataFormat.FILE.decode(body);
   if(r == null)
   {
     throw new Error("戻せなかった");
@@ -37,8 +37,8 @@ describe("FileDataFormat", () => {
     const longest = "a".repeat(65535);
     const tooLong = "a".repeat(65536);
 
-    expect(() => DataFormat.File.encode({ name: longest, data })).not.toThrow();
-    expect(() => DataFormat.File.encode({ name: tooLong, data })).toThrow(
+    expect(() => DataFormat.FILE.encode({ name: longest, data })).not.toThrow();
+    expect(() => DataFormat.FILE.encode({ name: tooLong, data })).toThrow(
       /ファイル名が長すぎる（UTF-8 で 65536 バイト/
     );
   });
@@ -53,7 +53,7 @@ describe("FileDataFormat", () => {
   it("名前の UTF-8 が壊れていれば null", () => {
     const body = new Uint8Array([0, 2, 0xff, 0xfe, 1, 2]);
 
-    const r = DataFormat.File.decode(body);
+    const r = DataFormat.FILE.decode(body);
 
     expect(r).toBeNull();
   });
@@ -82,7 +82,7 @@ describe("FileDataFormat", () => {
   });
 
   it("名前もデータも空なら往復する（本体はちょうど2バイト）", () => {
-    const body = DataFormat.File.encode({ name: "", data: new Uint8Array(0) });
+    const body = DataFormat.FILE.encode({ name: "", data: new Uint8Array(0) });
     const r = roundTrip("", new Uint8Array(0));
 
     expect(body).toHaveLength(2);
@@ -91,8 +91,8 @@ describe("FileDataFormat", () => {
   });
 
   it("種類と封筒を持つ", () => {
-    expect(DataFormat.File.type).toBe("photon.file");
-    expect(DataFormat.File.envelope).toBe(EnvelopeFormat.Frame);
+    expect(DataFormat.FILE.type).toBe("photon.file");
+    expect(DataFormat.FILE.envelope).toBe(EnvelopeFormat.FRAME);
   });
 
   it("日本語ファイル名も保持する", () => {
