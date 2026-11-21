@@ -128,14 +128,15 @@ describe("countToComplete", () => {
 describe("Letter", () => {
   it("往復で全フィールドを保持する", () => {
     const payload = fillBytes(40, 2);
-    const d = Letter.decode(Letter.encode({
+    const letter = {
       dataType: 0xdeadbeef,
       sessionId: 0xabcd,
       seed: 0x01020304,
       k: 0x00012345,
       totalLen: 0xfedcba98,
       payload,
-    }));
+    };
+    const d = Letter.decode(Letter.encode(letter));
     expect(d.dataType).toBe(0xdeadbeef);
     expect(d.sessionId).toBe(0xabcd);
     expect(d.seed).toBe(0x01020304);

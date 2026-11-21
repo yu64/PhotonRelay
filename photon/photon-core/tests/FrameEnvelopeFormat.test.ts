@@ -86,10 +86,11 @@ describe("FrameEnvelopeFormat", () => {
     const b = fillBytes(900, 5);
     const splitA = frame.split(a, "test.a");
     const splitB = frame.split(b, "test.b");
-    const mixed = shuffle([
+    const parts = [
       ...splitA.parts.take(splitA.completeCount).toArray(),
       ...splitB.parts.take(splitB.completeCount).toArray(),
-    ], 11);
+    ];
+    const mixed = shuffle(parts, 11);
     const merge = frame.createMerger(["test.a", "test.b"]);
     const done = finishes(feed(merge, mixed));
     const byType = new Map(done.map((r) => [r.dataType, [...r.body]]));
