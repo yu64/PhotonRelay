@@ -124,8 +124,9 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
 
       const got = DataFormat.File.decode(wrapped);
 
-      expect(got?.name).toBe(e.name);
-      expect(bytesToHex(got?.data ?? new Uint8Array(0))).toBe(e.dataHex);
+      expect(got).not.toBeNull();
+      expect(got!.name).toBe(e.name);
+      expect(bytesToHex(got!.data)).toBe(e.dataHex);
     }
   });
 });

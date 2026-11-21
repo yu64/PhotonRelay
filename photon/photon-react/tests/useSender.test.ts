@@ -13,14 +13,19 @@ interface Props
   readonly codeFormat?: CodeFormat;
 }
 
+// バイト列を16進の文字列にする。
+function hexOf(bytes: Uint8Array): string
+{
+  return [...bytes]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 // 封書のバイト列をそのまま16進にして絵の代わりにする。読み取りはしない。
 const codeFormat: CodeFormat = {
   draw(data)
   {
-    const hex = [...data]
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-    return { markup: hex };
+    return { markup: hexOf(data) };
   },
   async detect()
   {
@@ -153,7 +158,7 @@ describe("useSender", () => {
     });
     // sessionId は乱数なので、たまたま同じになることがある。
     // 中身（"world"）が入っていることで見る。
-    const worldHex = Buffer.from("world").toString("hex");
+    const worldHex = hexOf(new TextEncoder().encode("world"));
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -183,7 +188,7 @@ describe("useSender", () => {
       },
       { initialProps: { content: "hello" } }
     );
-    const helloHex = Buffer.from("hello").toString("hex");
+    const helloHex = hexOf(new TextEncoder().encode("hello"));
     const before = rendered.length;
 
     rerender({ content: "world" });

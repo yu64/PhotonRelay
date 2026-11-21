@@ -25,22 +25,6 @@ function fillBytes(n: number, seed: number): Uint8Array
   return a;
 }
 
-function eq(a: Uint8Array, b: Uint8Array): boolean
-{
-  if(a.length !== b.length)
-  {
-    return false;
-  }
-  for(let i = 0; i < a.length; i++)
-  {
-    if(a[i] !== b[i])
-    {
-      return false;
-    }
-  }
-  return true;
-}
-
 describe("LubyTransform", () => {
   it("順不同＋重複＋3割ロスでも byte一致で復元", () => {
     const data = fillBytes(3000, 7);
@@ -74,7 +58,7 @@ describe("LubyTransform", () => {
     }
 
     expect(dec.isDone()).toBe(true);
-    expect(eq(dec.result(), data)).toBe(true);
+    expect(dec.result()).toEqual(data);
   });
 
   it("K=1 は全 symbol が同一（単一ブロック経路）", () => {
@@ -86,8 +70,8 @@ describe("LubyTransform", () => {
     const s123 = enc.symbol(123);
 
     expect(enc.k).toBe(1);
-    expect(eq(s5, s0)).toBe(true);
-    expect(eq(s123, s0)).toBe(true);
+    expect(s5).toEqual(s0);
+    expect(s123).toEqual(s0);
   });
 
   it("未完了は result throw・progress 0", () => {
@@ -125,12 +109,13 @@ describe("countToComplete", () => {
       const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
 
       let count = 0;
-      while(!dec.isDone())
+      while(!dec.isDone() && count < enc.k * 6)
       {
         dec.addSymbol(count, enc.symbol(count));
         count++;
       }
 
+      expect(dec.isDone()).toBe(true);
       expect(LubyTransform.countToComplete(enc.k)).toBe(count);
     }
   });
@@ -155,7 +140,7 @@ describe("Letter", () => {
     expect(d.seed).toBe(0x01020304);
     expect(d.k).toBe(0x00012345);
     expect(d.totalLen).toBe(0xfedcba98);
-    expect(eq(d.payload, payload)).toBe(true);
+    expect(d.payload).toEqual(payload);
   });
 
   it("crc が壊れたら弾く", () => {
@@ -230,7 +215,7 @@ describe("Base64", () => {
     const encoded = Base64.encode(data);
     const decoded = Base64.decode(encoded);
 
-    expect(eq(decoded, data)).toBe(true);
+    expect(decoded).toEqual(data);
   });
 
   it("base64url で往復し、URL に使えない文字を含まない", () => {
@@ -240,7 +225,7 @@ describe("Base64", () => {
     const decoded = Base64.decodeUrl(text);
 
     expect(text).toMatch(/^[A-Za-z0-9_-]*$/);
-    expect(eq(decoded!, data)).toBe(true);
+    expect(decoded).toEqual(data);
   });
 
   it("base64url で戻せないものは null", () => {
