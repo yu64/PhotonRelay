@@ -1,5 +1,5 @@
 {
-  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "_comment": "コーデック（LubyTransform/Letter/Base64/Crc32）と、封筒・データ形式をミューテーション対象にする。",
   "packageManager": "npm",
   "testRunner": "vitest",
