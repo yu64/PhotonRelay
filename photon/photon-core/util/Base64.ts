@@ -11,6 +11,7 @@ export function encode(bytes: Uint8Array): string
   return btoa(s);
 }
 
+// base64 を戻す。戻せないときは例外を投げる。
 export function decode(str: string): Uint8Array
 {
   const bin = atob(str);
