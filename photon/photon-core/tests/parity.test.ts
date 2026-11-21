@@ -90,8 +90,8 @@ describe("parity (JS↔Python)", () => {
     for(const e of v.envelopes)
     {
       const data = hexToBytes(e.dataHex);
-      expect(bytesToHex(DataFormat.FILE.encode({ name: e.name, data }))).toBe(e.wrappedHex);
-      const got = DataFormat.FILE.decode(hexToBytes(e.wrappedHex));
+      expect(bytesToHex(DataFormat.File.encode({ name: e.name, data }))).toBe(e.wrappedHex);
+      const got = DataFormat.File.decode(hexToBytes(e.wrappedHex));
       expect(got?.name).toBe(e.name);
       expect(bytesToHex(got?.data ?? new Uint8Array(0))).toBe(e.dataHex);
     }

@@ -37,7 +37,7 @@ export class QrCodeFormat implements CodeFormat
   draw(data: Uint8Array): SvgImage
   {
     const modules = encodeModules(data, this.ecc);
-    const size = modules.length + MARGIN * 2;
+    const size = modules.length + Margin * 2;
     // 同じ行で続く黒マスは、1つの長方形にまとめる（SVG の文字数がおよそ半分になる）。
     const dark: string[] = [];
     modules.forEach((line, row) => {
@@ -55,7 +55,7 @@ export class QrCodeFormat implements CodeFormat
           col++;
         }
         const width = col - start;
-        dark.push(`M${start + MARGIN} ${row + MARGIN}h${width}v1h-${width}z`);
+        dark.push(`M${start + Margin} ${row + Margin}h${width}v1h-${width}z`);
       }
     });
     const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">`
@@ -121,16 +121,16 @@ export class QrCodeFormat implements CodeFormat
 }
 
 // QR の決まりの余白（クワイエットゾーン）。
-const MARGIN = 4;
+const Margin = 4;
 
 // zxing-wasm は既定では overrides を浅く比べるので、インスタンスごとに locateFile が違うと、同じ URL でも wasm を読み直す。
 // wasm の URL どうしを比べ、同じなら読み直さない。
 function isSameWasm(cached: ZXingModuleOverrides, next: ZXingModuleOverrides): boolean
 {
-  return cached.locateFile?.(WASM_FILE, "") === next.locateFile?.(WASM_FILE, "");
+  return cached.locateFile?.(WasmFile, "") === next.locateFile?.(WasmFile, "");
 }
 
-const WASM_FILE = "zxing_reader.wasm";
+const WasmFile = "zxing_reader.wasm";
 
 // ImageData の無い環境（Node のテスト）でも見分けられるよう、形で見る。zxing-wasm も同じ見方をする。
 function isImageData(src: ImageBitmapSource): src is ImageData

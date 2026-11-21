@@ -28,9 +28,9 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
 
   split(body: Uint8Array, dataType: string): SplitResult
   {
-    if(body.length > MAX_BODY_LENGTH)
+    if(body.length > MaxBodyLength)
     {
-      throw new Error(`本体が大きすぎる（${body.length} バイト。上限は ${MAX_BODY_LENGTH} バイト）`);
+      throw new Error(`本体が大きすぎる（${body.length} バイト。上限は ${MaxBodyLength} バイト）`);
     }
     const encoder = new LtEncoder(body, this.blockSize);
     const dataTypeHash = hashDataType(dataType);
@@ -118,7 +118,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
 }
 
 // 封書の total_len（4バイト）で表せる長さまで。
-const MAX_BODY_LENGTH = 0xffffffff;
+const MaxBodyLength = 0xffffffff;
 
 // 届いた封書を、同じ種類・同じ送信ごとにまとめて組み立てる。
 interface Session

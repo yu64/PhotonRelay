@@ -10,7 +10,7 @@ export interface ReaderState
   // 最後の読み取りの失敗（wasm が読めない、など）。次に読めたら null に戻る。
   readonly error: Error | null;
   // 渡した形式の、組み立ての途中。形式の封筒と種類の組で引く。途中のものが無ければ null。
-  // 値の意味は封筒が決める（FRAME は戻せた block の割合 0〜1）。送る側が止まっても、値は残ったままになる。
+  // 値の意味は封筒が決める（Frame は戻せた block の割合 0〜1）。送る側が止まっても、値は残ったままになる。
   getProgress<TProgress>(format: DataFormat<unknown, TProgress>): TProgress | null;
   // 1コマ分の画像を読む。参照はずっと同じなので、effect の依存に入れてよい。
   // 最後まで読んだら（何も映らなくても、失敗しても）true、読まなかったら false を返す。失敗しても投げない（error に出し、true を返す）。
@@ -87,7 +87,7 @@ export function useReader(
       }
       const error = (e instanceof Error ? e : new Error(String(e)));
       requested.current = { mergers: running, isEmpty: false };
-      setResult((previous) => ({ mergers: running, boxes: NO_BOXES, error, progress: progressOf(previous, running) }));
+      setResult((previous) => ({ mergers: running, boxes: NoBoxes, error, progress: progressOf(previous, running) }));
       return true;
     }
     finally
@@ -118,7 +118,7 @@ export function useReader(
   }, []);
   const current = (mergers !== null && result !== null && result.mergers === mergers ? result : null);
   return {
-    boxes: current?.boxes ?? NO_BOXES,
+    boxes: current?.boxes ?? NoBoxes,
     error: current?.error ?? null,
     getProgress<TProgress>(format: DataFormat<unknown, TProgress>): TProgress | null
     {
@@ -129,7 +129,7 @@ export function useReader(
   };
 }
 
-const NO_BOXES: readonly (readonly Point[])[] = [];
+const NoBoxes: readonly (readonly Point[])[] = [];
 
 interface Merger
 {
@@ -147,7 +147,7 @@ interface Latest
 // 封筒ごと、種類ごとの、組み立ての途中。
 type Progress = ReadonlyMap<EnvelopeFormat<unknown>, ReadonlyMap<string, unknown>>;
 
-const NO_PROGRESS: Progress = new Map();
+const NoProgress: Progress = new Map();
 
 interface ReadResult
 {
@@ -213,7 +213,7 @@ function deliver(merged: readonly Merged[], handlers: readonly ReadHandler[]): v
 // 同じ merger の組の、前の途中。
 function progressOf(previous: ReadResult | null, mergers: readonly Merger[]): Progress
 {
-  return (previous !== null && previous.mergers === mergers ? previous.progress : NO_PROGRESS);
+  return (previous !== null && previous.mergers === mergers ? previous.progress : NoProgress);
 }
 
 // 届いた順に、途中のものは書き、揃ったものは消す。前の Map は変えずに、新しい Map を作る。

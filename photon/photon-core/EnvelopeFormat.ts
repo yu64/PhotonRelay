@@ -10,10 +10,10 @@ export interface EnvelopeFormat<TProgress>
   createMerger(dataTypes: readonly string[]): ((part: Uint8Array) => MergeResult<TProgress>);
 }
 
-// 用意している封筒。型の EnvelopeFormat と同じ名前で、Photon.EnvelopeFormat.FRAME のように使う。
+// 用意している封筒。型の EnvelopeFormat と同じ名前で、Photon.EnvelopeFormat.Frame のように使う。
 export const EnvelopeFormat = {
-  // 1通に 256 バイト。LT の DEFAULT_BLOCK_SIZE とは別に、この封筒の決まりとして持つ。
-  FRAME: new FrameEnvelopeFormat(256),
+  // 1通に 256 バイト。LT の DefaultBlockSize とは別に、この封筒の決まりとして持つ。
+  Frame: new FrameEnvelopeFormat(256),
 } as const;
 
 export interface SplitResult

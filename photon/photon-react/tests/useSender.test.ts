@@ -47,7 +47,7 @@ interface Props
 function render(initial: Props)
 {
   return renderHook(
-    (props: Props) => useSender(props.content, DataFormat.TEXT, {
+    (props: Props) => useSender(props.content, DataFormat.Text, {
       codeFormat: props.codeFormat ?? codeFormat,
       sheetSize: props.sheetSize ?? 4,
       interval: props.interval ?? 100,
@@ -127,7 +127,7 @@ describe("useSender", () => {
     const rendered: (readonly SvgImage[])[] = [];
     const { rerender } = renderHook(
       (props: { readonly content: string }) => {
-        const state = useSender(props.content, DataFormat.TEXT, { codeFormat, sheetSize: 1, interval: 100, isRunning: true });
+        const state = useSender(props.content, DataFormat.Text, { codeFormat, sheetSize: 1, interval: 100, isRunning: true });
         rendered.push(state.sheet);
         return state;
       },

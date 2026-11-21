@@ -2,12 +2,12 @@
 // PRNG(splitmix64) は BigInt で 64bit を厳密再現し、次数サンプリングは 2^32 スケールの
 // 整数CDFで行う。これで Python と「同じ seed・同じデータ → 同じ symbol バイト列」になる。
 
-const MASK64 = (1n << 64n) - 1n;
-const U32 = 2 ** 32;
+const Mask64 = (1n << 64n) - 1n;
+const U32Scale = 2 ** 32;
 
-export const DEFAULT_BLOCK_SIZE = 256;
-export const DEFAULT_C = 0.1;
-export const DEFAULT_DELTA = 0.5;
+export const DefaultBlockSize = 256;
+export const DefaultC = 0.1;
+export const DefaultDelta = 0.5;
 
 // =============================================================================
 // MARK: 決定的 PRNG（splitmix64）
@@ -18,16 +18,16 @@ class Rng
 
   constructor(seed: number)
   {
-    this.state = BigInt(seed) & MASK64;
+    this.state = BigInt(seed) & Mask64;
   }
 
   nextU64(): bigint
   {
-    this.state = (this.state + 0x9e3779b97f4a7c15n) & MASK64;
+    this.state = (this.state + 0x9e3779b97f4a7c15n) & Mask64;
     let z = this.state;
-    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
-    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
-    return (z ^ (z >> 31n)) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & Mask64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & Mask64;
+    return (z ^ (z >> 31n)) & Mask64;
   }
 
   nextBelow(n: number): number
@@ -43,7 +43,7 @@ function buildCdf(k: number, c: number, delta: number): number[]
 {
   if(k === 1)
   {
-    return [0, U32];
+    return [0, U32Scale];
   }
   const rho = new Array<number>(k + 1).fill(0);
   rho[1] = 1.0 / k;
@@ -72,9 +72,9 @@ function buildCdf(k: number, c: number, delta: number): number[]
   for(let i = 1; i <= k; i++)
   {
     acc += (rho[i] + tau[i]) / total;
-    cdf[i] = Math.floor(acc * U32);
+    cdf[i] = Math.floor(acc * U32Scale);
   }
-  cdf[k] = U32;
+  cdf[k] = U32Scale;
   return cdf;
 }
 
@@ -131,7 +131,7 @@ function xorInto(out: Uint8Array, block: Uint8Array): Uint8Array
 
 // seed 0 から順に何枚あれば戻せるか。
 // どの block を XOR するかは seed と k だけで決まるので、中身を使わずに、block の番号だけで復号をなぞって数える。
-export function countToComplete(k: number, c = DEFAULT_C, delta = DEFAULT_DELTA): number
+export function countToComplete(k: number, c = DefaultC, delta = DefaultDelta): number
 {
   const cdf = buildCdf(k, c, delta);
   const decoded = new Array<boolean>(k).fill(false);
@@ -184,7 +184,7 @@ export class LtEncoder
   private readonly blocks: Uint8Array[];
   private readonly cdf: number[];
 
-  constructor(data: Uint8Array, blockSize = DEFAULT_BLOCK_SIZE, c = DEFAULT_C, delta = DEFAULT_DELTA)
+  constructor(data: Uint8Array, blockSize = DefaultBlockSize, c = DefaultC, delta = DefaultDelta)
   {
     this.totalLen = data.length;
     this.blockSize = blockSize;
@@ -230,7 +230,7 @@ export class LtDecoder
   private count: number;
   private readonly symbols: Symbol[];
 
-  constructor(k: number, totalLen: number, c = DEFAULT_C, delta = DEFAULT_DELTA)
+  constructor(k: number, totalLen: number, c = DefaultC, delta = DefaultDelta)
   {
     this.k = k;
     this.totalLen = totalLen;

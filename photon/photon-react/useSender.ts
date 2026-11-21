@@ -52,10 +52,10 @@ export function useSender<TContent, TProgress>(
     };
   }, [codes, sheetSize, interval, isRunning]);
   const isShowing = isRunning && shown !== null && shown.codes === codes;
-  return { sheet: (isShowing ? shown.sheet : EMPTY) };
+  return { sheet: (isShowing ? shown.sheet : EmptySheet) };
 }
 
-const EMPTY: readonly SvgImage[] = [];
+const EmptySheet: readonly SvgImage[] = [];
 
 // 続きから count 枚。take は使い終わると元の iterator を閉じてしまうので、next で取る。
 function takeNext(codes: IteratorObject<SvgImage>, count: number): SvgImage[]

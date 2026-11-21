@@ -23,8 +23,8 @@ function hexToBytes(hex: string): Uint8Array
 describe("createCodes", () => {
   it("作った絵の中身を集めると元の値に戻る", () => {
     const text = "光で運ぶ".repeat(200);
-    const result = createCodes(text, DataFormat.TEXT, hexCodeFormat);
-    const merge = DataFormat.TEXT.envelope.createMerger([DataFormat.TEXT.type]);
+    const result = createCodes(text, DataFormat.Text, hexCodeFormat);
+    const merge = DataFormat.Text.envelope.createMerger([DataFormat.Text.type]);
     const finished = result.codes.take(result.completeCount).toArray()
       .map((image) => merge(hexToBytes(image.markup)))
       .find((r) => r.type === "finish");
@@ -32,7 +32,7 @@ describe("createCodes", () => {
     if(finished?.type === "finish")
     {
       expect(finished.dataType).toBe("photon.text");
-      expect(DataFormat.TEXT.decode(finished.body)).toBe(text);
+      expect(DataFormat.Text.decode(finished.body)).toBe(text);
     }
   });
 });

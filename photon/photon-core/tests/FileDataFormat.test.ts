@@ -4,7 +4,7 @@ import { EnvelopeFormat } from "photon-core/EnvelopeFormat";
 
 function roundTrip(name: string, data: Uint8Array<ArrayBuffer>)
 {
-  const r = DataFormat.FILE.decode(DataFormat.FILE.encode({ name, data }));
+  const r = DataFormat.File.decode(DataFormat.File.encode({ name, data }));
   if(r === null)
   {
     throw new Error("戻せなかった");
@@ -22,8 +22,8 @@ describe("FileDataFormat", () => {
 
   it("名前が UTF-8 で 65535 バイトを超えると例外", () => {
     const data = new Uint8Array(0);
-    expect(() => DataFormat.FILE.encode({ name: "a".repeat(65535), data })).not.toThrow();
-    expect(() => DataFormat.FILE.encode({ name: "a".repeat(65536), data })).toThrow(/ファイル名が長すぎる（UTF-8 で 65536 バイト/);
+    expect(() => DataFormat.File.encode({ name: "a".repeat(65535), data })).not.toThrow();
+    expect(() => DataFormat.File.encode({ name: "a".repeat(65536), data })).toThrow(/ファイル名が長すぎる（UTF-8 で 65536 バイト/);
   });
 
   it("名前なしも往復する", () => {
@@ -33,31 +33,31 @@ describe("FileDataFormat", () => {
   });
 
   it("名前の UTF-8 が壊れていれば null", () => {
-    expect(DataFormat.FILE.decode(new Uint8Array([0, 2, 0xff, 0xfe, 1, 2]))).toBeNull();
+    expect(DataFormat.File.decode(new Uint8Array([0, 2, 0xff, 0xfe, 1, 2]))).toBeNull();
   });
 
   it("2バイトより短い本体は、名前なしで中身を写して返す", () => {
     const body = new Uint8Array([7]);
-    const r = DataFormat.FILE.decode(body);
+    const r = DataFormat.File.decode(body);
     expect(r?.name).toBe("");
     expect([...(r?.data ?? [])]).toEqual([7]);
     expect(r?.data.buffer).toBeInstanceOf(ArrayBuffer);
     // 写しなので、返したものを書き換えても、受け取った本体は変わらない。
     r?.data.fill(0);
     expect([...body]).toEqual([7]);
-    expect(DataFormat.FILE.decode(new Uint8Array(0))?.data).toHaveLength(0);
+    expect(DataFormat.File.decode(new Uint8Array(0))?.data).toHaveLength(0);
   });
 
   it("名前もデータも空なら往復する（本体はちょうど2バイト）", () => {
-    expect(DataFormat.FILE.encode({ name: "", data: new Uint8Array(0) })).toHaveLength(2);
+    expect(DataFormat.File.encode({ name: "", data: new Uint8Array(0) })).toHaveLength(2);
     const r = roundTrip("", new Uint8Array(0));
     expect(r.name).toBe("");
     expect(r.data).toHaveLength(0);
   });
 
   it("種類と封筒を持つ", () => {
-    expect(DataFormat.FILE.type).toBe("photon.file");
-    expect(DataFormat.FILE.envelope).toBe(EnvelopeFormat.FRAME);
+    expect(DataFormat.File.type).toBe("photon.file");
+    expect(DataFormat.File.envelope).toBe(EnvelopeFormat.Frame);
   });
 
   it("日本語ファイル名も保持する", () => {
