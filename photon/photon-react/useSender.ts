@@ -10,7 +10,7 @@ export interface SenderState
 }
 
 // photon-core の createCodes で作った絵を、interval ごとに sheetSize 枚ずつ切り替えて出す。
-// 作り直すと送信が別のもの（session_id が変わる）になり、受信側の集めかけが無駄になる。createCodes は content・dataFormat・codeFormat のどれかが変わったときだけ呼ぶ。
+// 作り直すと送信が別のもの（sessionId が変わる）になり、受信側の集めかけが無駄になる。createCodes は content・dataFormat・codeFormat のどれかが変わったときだけ呼ぶ。
 // 止めてまた動かしたときは、同じ送信の続きから出す（受信側の集めかけはそのまま使える）。
 // content・dataFormat・codeFormat は参照で比べる。描画のたびに新しいオブジェクトを作って渡すと、毎回送信を作り直してしまう（受信側はいつまでも揃わず、描き直しも止まらない）。
 // state か useMemo で同じものを保って渡す。

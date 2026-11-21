@@ -4,14 +4,16 @@ import { crc32 } from "photon-core/util/Crc32";
 // ヘッダ: magic(B) data_type(I) session_id(H) seed(I) K(I) total_len(I) + payload + crc32(I)。
 // data_type は中身の種類の名前（UTF-8）の crc32。photonrelay/frame.py の type(B) を置き換えたので、Python 版とはまだ合わない。
 // すべてネットワークバイトオーダ（ビッグエンディアン）。
+// フィールドの名前は TS の慣習に合わせ、設計書・Python 版の data_type・session_id・total_len を
+// dataType・sessionId・totalLen と書く。
 
 export interface Letter
 {
-  readonly data_type: number;
-  readonly session_id: number;
+  readonly dataType: number;
+  readonly sessionId: number;
   readonly seed: number;
   readonly k: number;
-  readonly total_len: number;
+  readonly totalLen: number;
   readonly payload: Uint8Array;
 }
 
@@ -25,11 +27,11 @@ export function encode(letter: Letter): Uint8Array
   const out = new Uint8Array(HeaderSize + letter.payload.length + CrcSize);
   const dv = new DataView(out.buffer);
   dv.setUint8(0, MagicVersion);
-  dv.setUint32(1, letter.data_type >>> 0, false);
-  dv.setUint16(5, letter.session_id, false);
+  dv.setUint32(1, letter.dataType >>> 0, false);
+  dv.setUint16(5, letter.sessionId, false);
   dv.setUint32(7, letter.seed >>> 0, false);
   dv.setUint32(11, letter.k, false);
-  dv.setUint32(15, letter.total_len, false);
+  dv.setUint32(15, letter.totalLen, false);
   out.set(letter.payload, HeaderSize);
   const bodyLen = HeaderSize + letter.payload.length;
   dv.setUint32(bodyLen, crc32(out.subarray(0, bodyLen)), false);
@@ -54,11 +56,11 @@ export function decode(data: Uint8Array): Letter
     throw new Error("magic/version 不一致");
   }
   return {
-    data_type: dv.getUint32(1, false),
-    session_id: dv.getUint16(5, false),
+    dataType: dv.getUint32(1, false),
+    sessionId: dv.getUint16(5, false),
     seed: dv.getUint32(7, false),
     k: dv.getUint32(11, false),
-    total_len: dv.getUint32(15, false),
+    totalLen: dv.getUint32(15, false),
     payload: data.slice(HeaderSize, bodyLen),
   };
 }

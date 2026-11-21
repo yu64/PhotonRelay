@@ -46,7 +46,7 @@ function sessionOf(part: Uint8Array): number
   return (part[5] << 8) | part[6];
 }
 
-// partsOf と同じだが、others と別の送信になるまで作り直す（session_id は 16 ビットの乱数なので、たまに同じになる）。
+// partsOf と同じだが、others と別の送信になるまで作り直す（sessionId は 16 ビットの乱数なので、たまに同じになる）。
 function partsUnlike<T>(others: readonly Uint8Array[], format: DataFormat<T, unknown>, content: T, count?: number): Uint8Array[]
 {
   const taken = new Set(others.map(sessionOf));

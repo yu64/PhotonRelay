@@ -118,7 +118,7 @@ describe("useSender", () => {
       vi.advanceTimersByTime(300);
     });
     rerender({ content: "world", isRunning: true, sheetSize: 1 });
-    // session_id は乱数なので、たまたま同じになることがある。中身（"world"）が入っていることで見る。
+    // sessionId は乱数なので、たまたま同じになることがある。中身（"world"）が入っていることで見る。
     expect(seedOf(result.current.sheet[0])).toBe(0);
     expect(result.current.sheet[0].markup).toContain(Buffer.from("world").toString("hex"));
   });

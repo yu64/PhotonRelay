@@ -36,11 +36,11 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     const dataTypeHash = hashDataType(dataType);
     const sessionId = randomSessionId();
     const toLetter = (seed: number): Uint8Array => Letter.encode({
-      data_type: dataTypeHash,
-      session_id: sessionId,
+      dataType: dataTypeHash,
+      sessionId,
       seed,
       k: encoder.k,
-      total_len: encoder.totalLen,
+      totalLen: encoder.totalLen,
       payload: encoder.symbol(seed),
     });
     return {
@@ -67,7 +67,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     const current = new Map<number, string>();
     // 種類ごとの、直前に揃えたか捨てた送信。印だけ残し、その封書はもう読まない。
     // 揃ったあとも映り続ける絵や、送信の切り替わりの1コマに混ざった前の絵を読まないため。
-    // 直前の1つだけにするのは、session_id（16ビットの乱数）が、昔の送信とたまたま同じになった新しい送信を読み落とさないため。
+    // 直前の1つだけにするのは、sessionId（16ビットの乱数）が、昔の送信とたまたま同じになった新しい送信を読み落とさないため。
     // 直前の送信とたまたま同じ番号になった新しい送信は揃わない（送信1回ごとに 1/65536）。
     const closed = new Map<number, string>();
     return (part) => {
@@ -76,31 +76,31 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       {
         return { type: "skip" };
       }
-      const dataType = known.get(letter.data_type);
+      const dataType = known.get(letter.dataType);
       if(dataType === undefined)
       {
         return { type: "skip" };
       }
-      const key = `${letter.data_type}:${letter.session_id}`;
-      if(closed.get(letter.data_type) === key)
+      const key = `${letter.dataType}:${letter.sessionId}`;
+      if(closed.get(letter.dataType) === key)
       {
         return { type: "skip" };
       }
       let session = sessions.get(key);
       if(session === undefined)
       {
-        const previous = current.get(letter.data_type);
+        const previous = current.get(letter.dataType);
         if(previous !== undefined)
         {
           sessions.delete(previous);
-          closed.set(letter.data_type, previous);
+          closed.set(letter.dataType, previous);
         }
-        current.set(letter.data_type, key);
-        session = { decoder: new LtDecoder(letter.k, letter.total_len), seeds: new Set() };
+        current.set(letter.dataType, key);
+        session = { decoder: new LtDecoder(letter.k, letter.totalLen), seeds: new Set() };
         sessions.set(key, session);
       }
       // 同じ seed の重複と、同じ送信なのに長さの食い違うものは読まない。
-      if(session.seeds.has(letter.seed) || session.decoder.totalLen !== letter.total_len)
+      if(session.seeds.has(letter.seed) || session.decoder.totalLen !== letter.totalLen)
       {
         return { type: "skip" };
       }
@@ -108,8 +108,8 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       if(session.decoder.addSymbol(letter.seed, letter.payload))
       {
         sessions.delete(key);
-        current.delete(letter.data_type);
-        closed.set(letter.data_type, key);
+        current.delete(letter.dataType);
+        closed.set(letter.dataType, key);
         return { type: "finish", dataType, body: session.decoder.result() };
       }
       return { type: "reading", dataType, progress: session.decoder.progress() };
@@ -117,7 +117,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
   }
 }
 
-// 封書の total_len（4バイト）で表せる長さまで。
+// 封書の totalLen（4バイト）で表せる長さまで。
 const MaxBodyLength = 0xffffffff;
 
 // 届いた封書を、同じ種類・同じ送信ごとにまとめて組み立てる。
@@ -127,12 +127,12 @@ interface Session
   readonly seeds: Set<number>;
 }
 
-// この封筒の正しい送信から出てくる形か。payload は blockSize ちょうどで、k は total_len から決まる。
-// 別の blockSize の封筒の封書や、k が total_len と食い違う封書を、ここで落とす。
+// この封筒の正しい送信から出てくる形か。payload は blockSize ちょうどで、k は totalLen から決まる。
+// 別の blockSize の封筒の封書や、k が totalLen と食い違う封書を、ここで落とす。
 function isWellFormed(letter: Letter.Letter, blockSize: number): boolean
 {
   return letter.payload.length === blockSize
-    && letter.k === Math.max(1, Math.ceil(letter.total_len / blockSize));
+    && letter.k === Math.max(1, Math.ceil(letter.totalLen / blockSize));
 }
 
 function hashDataType(dataType: string): number

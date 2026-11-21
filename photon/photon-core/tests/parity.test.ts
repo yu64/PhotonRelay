@@ -68,20 +68,20 @@ describe("parity (JS↔Python)", () => {
     for(const f of v.frames)
     {
       const wire = Letter.encode({
-        data_type: f.type,
-        session_id: f.session_id,
+        dataType: f.type,
+        sessionId: f.session_id,
         seed: f.seed,
         k: f.k,
-        total_len: f.total_len,
+        totalLen: f.total_len,
         payload: hexToBytes(f.payloadHex),
       });
       expect(bytesToHex(wire)).toBe(f.wireHex);
       const d = Letter.decode(hexToBytes(f.wireHex));
-      expect(d.data_type).toBe(f.type);
-      expect(d.session_id).toBe(f.session_id);
+      expect(d.dataType).toBe(f.type);
+      expect(d.sessionId).toBe(f.session_id);
       expect(d.seed).toBe(f.seed);
       expect(d.k).toBe(f.k);
-      expect(d.total_len).toBe(f.total_len);
+      expect(d.totalLen).toBe(f.total_len);
       expect(bytesToHex(d.payload)).toBe(f.payloadHex);
     }
   });

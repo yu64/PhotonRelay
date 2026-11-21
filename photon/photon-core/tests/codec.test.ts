@@ -125,28 +125,28 @@ describe("Letter", () => {
   it("往復で全フィールドを保持する", () => {
     const payload = fillBytes(40, 2);
     const d = Letter.decode(Letter.encode({
-      data_type: 0xdeadbeef,
-      session_id: 0xabcd,
+      dataType: 0xdeadbeef,
+      sessionId: 0xabcd,
       seed: 0x01020304,
       k: 0x00012345,
-      total_len: 0xfedcba98,
+      totalLen: 0xfedcba98,
       payload,
     }));
-    expect(d.data_type).toBe(0xdeadbeef);
-    expect(d.session_id).toBe(0xabcd);
+    expect(d.dataType).toBe(0xdeadbeef);
+    expect(d.sessionId).toBe(0xabcd);
     expect(d.seed).toBe(0x01020304);
     expect(d.k).toBe(0x00012345);
-    expect(d.total_len).toBe(0xfedcba98);
+    expect(d.totalLen).toBe(0xfedcba98);
     expect(eq(d.payload, payload)).toBe(true);
   });
 
   it("crc が壊れたら弾く", () => {
     const wire = Letter.encode({
-      data_type: 1,
-      session_id: 1,
+      dataType: 1,
+      sessionId: 1,
       seed: 2,
       k: 3,
-      total_len: 4,
+      totalLen: 4,
       payload: new Uint8Array([1, 2, 3]),
     });
     wire[wire.length - 1] ^= 0xff;
@@ -155,11 +155,11 @@ describe("Letter", () => {
 
   it("決まったバイトの並びになる", () => {
     const letter = {
-      data_type: 0xdeadbeef,
-      session_id: 0xabcd,
+      dataType: 0xdeadbeef,
+      sessionId: 0xabcd,
       seed: 0x01020304,
       k: 0x00012345,
-      total_len: 0xfedcba98,
+      totalLen: 0xfedcba98,
       payload: new Uint8Array([0xaa, 0xbb]),
     };
     // magic data_type session_id seed k total_len payload crc32（crc32 は Python の zlib で求めた値）。
@@ -169,11 +169,11 @@ describe("Letter", () => {
 
   it("magic が違えば弾く", () => {
     const body = Letter.encode({
-      data_type: 1,
-      session_id: 1,
+      dataType: 1,
+      sessionId: 1,
       seed: 2,
       k: 3,
-      total_len: 4,
+      totalLen: 4,
       payload: new Uint8Array([1, 2, 3]),
     }).subarray(0, -4).slice();
     body[0] = 0x01;

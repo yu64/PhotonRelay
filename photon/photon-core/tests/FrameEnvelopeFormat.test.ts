@@ -91,9 +91,9 @@ describe("FrameEnvelopeFormat", () => {
   it("同じ種類の新しい送信が来たら、前の送信は捨て、その封書はもう読まない", () => {
     const merge = frame.createMerger(["test.a"]);
     const old = frame.split(fillBytes(3000, 14), "test.a").parts.take(30).toArray();
-    // session_id は 16 ビットの乱数なので、たまたま同じなら作り直す。take は元の iterator を閉じるので、1回で配列にする。
+    // sessionId は 16 ビットの乱数なので、たまたま同じなら作り直す。take は元の iterator を閉じるので、1回で配列にする。
     let next = frame.split(fillBytes(3000, 15), "test.a").parts.take(1).toArray();
-    while(Letter.decode(next[0]).session_id === Letter.decode(old[0]).session_id)
+    while(Letter.decode(next[0]).sessionId === Letter.decode(old[0]).sessionId)
     {
       next = frame.split(fillBytes(3000, 15), "test.a").parts.take(1).toArray();
     }
@@ -108,7 +108,7 @@ describe("FrameEnvelopeFormat", () => {
     const body = fillBytes(3000, 17);
     let next = frame.split(body, "test.a");
     let nextParts = next.parts.take(next.completeCount).toArray();
-    while(Letter.decode(nextParts[0]).session_id === Letter.decode(old[0]).session_id)
+    while(Letter.decode(nextParts[0]).sessionId === Letter.decode(old[0]).sessionId)
     {
       next = frame.split(body, "test.a");
       nextParts = next.parts.take(next.completeCount).toArray();
@@ -123,25 +123,25 @@ describe("FrameEnvelopeFormat", () => {
     expect([...done[0].body]).toEqual([...body]);
   });
 
-  it("2つ前に揃えた送信と session_id が同じでも、新しい送信は読む", () => {
+  it("2つ前に揃えた送信と sessionId が同じでも、新しい送信は読む", () => {
     const merge = frame.createMerger(["test.a"]);
     const first = frame.split(new Uint8Array([1]), "test.a").parts.take(1).toArray();
     let second = frame.split(new Uint8Array([2]), "test.a").parts.take(1).toArray();
-    while(Letter.decode(second[0]).session_id === Letter.decode(first[0]).session_id)
+    while(Letter.decode(second[0]).sessionId === Letter.decode(first[0]).sessionId)
     {
       second = frame.split(new Uint8Array([2]), "test.a").parts.take(1).toArray();
     }
     expect(feed(merge, first)[0].type).toBe("finish");
     expect(feed(merge, second)[0].type).toBe("finish");
-    // 3つ目の送信の session_id を、1つ目と同じにする（16ビットの乱数なので、たまたま起きる）。
+    // 3つ目の送信の sessionId を、1つ目と同じにする（16ビットの乱数なので、たまたま起きる）。
     const third = Letter.decode(frame.split(new Uint8Array([3]), "test.a").parts.take(1).toArray()[0]);
-    const collided = Letter.encode({ ...third, session_id: Letter.decode(first[0]).session_id });
+    const collided = Letter.encode({ ...third, sessionId: Letter.decode(first[0]).sessionId });
     const results = feed(merge, [collided]);
     expect(results[0].type).toBe("finish");
     expect(finishes(results)[0].body).toEqual(new Uint8Array([3]));
   });
 
-  it("本体が封書の total_len（4バイト）で表せないほど大きければ例外", () => {
+  it("本体が封書の totalLen（4バイト）で表せないほど大きければ例外", () => {
     // 4GiB を作らずに試すため、長さだけ大きく見せる。
     const huge = { length: 2 ** 32 } as unknown as Uint8Array;
     expect(() => frame.split(huge, "test.a")).toThrow(/本体が大きすぎる（4294967296 バイト。上限は 4294967295 バイト）/);
@@ -181,9 +181,9 @@ describe("FrameEnvelopeFormat", () => {
     const [part, next] = split.parts.take(2).toArray();
     expect(merge(part).type).toBe("reading");
     expect(merge(part)).toEqual({ type: "skip" });
-    // k は同じ（4）まま total_len だけ違う、形は正しい封書。
+    // k は同じ（4）まま totalLen だけ違う、形は正しい封書。
     const letter = Letter.decode(next);
-    expect(merge(Letter.encode({ ...letter, total_len: 999 }))).toEqual({ type: "skip" });
+    expect(merge(Letter.encode({ ...letter, totalLen: 999 }))).toEqual({ type: "skip" });
   });
 
   it("どの blockSize でも、同じ設定の封筒どうしで戻せる", () => {
