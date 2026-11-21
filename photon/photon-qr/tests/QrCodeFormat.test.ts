@@ -63,34 +63,29 @@ function sideBySide(a: ImageData, b: ImageData): ImageData
   return { width, height, data, colorSpace: "srgb" } as ImageData;
 }
 
-describe("QrCodeFormat", () =>
-{
+describe("QrCodeFormat", () => {
   const format = new QrCodeFormat({ wasmUrl });
 
-  it("既定の誤り訂正は M", () =>
-  {
+  it("既定の誤り訂正は M", () => {
     expect(format.ecc).toBe("M");
     expect(new QrCodeFormat({ wasmUrl, ecc: "H" }).ecc).toBe("H");
   });
 
-  it("どのバイトも、そのまま読み戻せる", async () =>
-  {
+  it("どのバイトも、そのまま読み戻せる", async () => {
     const data = new Uint8Array(256).map((_, i) => i);
     const found = await format.detect(rasterize(encodeModules(data, "M"), 4, 4));
     expect(found).toHaveLength(1);
     expect([...found[0].data]).toEqual([...data]);
   });
 
-  it.each<[QrEcc, number]>([["L", 1], ["M", 300], ["Q", 600], ["H", 1000]])("誤り訂正 %s・%i バイトを読み戻せる", async (ecc, n) =>
-  {
+  it.each<[QrEcc, number]>([["L", 1], ["M", 300], ["Q", 600], ["H", 1000]])("誤り訂正 %s・%i バイトを読み戻せる", async (ecc, n) => {
     const data = fillBytes(n, n);
     const found = await format.detect(rasterize(encodeModules(data, ecc), 4, 3));
     expect(found).toHaveLength(1);
     expect([...found[0].data]).toEqual([...data]);
   });
 
-  it("映った位置を、左上から時計回りの4点で返す", async () =>
-  {
+  it("映った位置を、左上から時計回りの4点で返す", async () => {
     const modules = encodeModules(fillBytes(50, 1), "M");
     const found = await format.detect(rasterize(modules, 4, 4));
     const far = (modules.length + 4) * 4;
@@ -102,22 +97,19 @@ describe("QrCodeFormat", () =>
     ]);
   });
 
-  it("1枚に2つ映っていれば、両方読む", async () =>
-  {
+  it("1枚に2つ映っていれば、両方読む", async () => {
     const a = fillBytes(40, 2);
     const b = fillBytes(80, 3);
     const found = await format.detect(sideBySide(rasterize(encodeModules(a, "M"), 4, 4), rasterize(encodeModules(b, "M"), 4, 4)));
     expect(found.map((d) => [...d.data]).sort((x, y) => x.length - y.length)).toEqual([[...a], [...b]]);
   });
 
-  it("何も映っていなければ空", async () =>
-  {
+  it("何も映っていなければ空", async () => {
     const blank = { width: 64, height: 64, data: new Uint8ClampedArray(64 * 64 * 4).fill(255), colorSpace: "srgb" } as ImageData;
     expect(await format.detect(blank)).toEqual([]);
   });
 
-  it("入りきらないバイト列は、元のメッセージを付けた Error で投げる", () =>
-  {
+  it("入りきらないバイト列は、元のメッセージを付けた Error で投げる", () => {
     let thrown: unknown;
     try
     {
@@ -131,8 +123,7 @@ describe("QrCodeFormat", () =>
     expect((thrown as Error).message).toMatch(/^QR にできない（3000 バイト、誤り訂正 M）: code length overflow/);
   });
 
-  it("同じ wasmUrl なら、インスタンスが違っても wasm を読み直さない", async () =>
-  {
+  it("同じ wasmUrl なら、インスタンスが違っても wasm を読み直さない", async () => {
     const a = new QrCodeFormat({ wasmUrl });
     const b = new QrCodeFormat({ wasmUrl });
     const image = rasterize(encodeModules(fillBytes(10, 6), "M"), 4, 4);
@@ -151,12 +142,10 @@ describe("QrCodeFormat", () =>
   });
 });
 
-describe("QrCodeFormat.draw", () =>
-{
+describe("QrCodeFormat.draw", () => {
   const format = new QrCodeFormat({ wasmUrl });
 
-  it("余白4マスを含めた大きさで、白地に黒のマスを描く", () =>
-  {
+  it("余白4マスを含めた大きさで、白地に黒のマスを描く", () => {
     const data = fillBytes(100, 4);
     const modules = encodeModules(data, "M");
     const size = modules.length + 8;
@@ -167,8 +156,7 @@ describe("QrCodeFormat.draw", () =>
     // 同じ行で続く黒マスは1つの長方形にまとめてあるので、1マスずつに戻して比べる。
     const cells = [...markup.matchAll(/M(\d+) (\d+)h(\d+)v1h-\3z/g)].flatMap((m) => Array.from({ length: Number(m[3]) }, (_, i) => [Number(m[1]) + i, Number(m[2])]));
     const expected: number[][] = [];
-    modules.forEach((line, row) => line.forEach((isDark, col) =>
-    {
+    modules.forEach((line, row) => line.forEach((isDark, col) => {
       if(isDark)
       {
         expected.push([col + 4, row + 4]);
@@ -177,8 +165,7 @@ describe("QrCodeFormat.draw", () =>
     expect(cells).toEqual(expected);
   });
 
-  it("誤り訂正を強くすると、同じ量でもマスが増える", () =>
-  {
+  it("誤り訂正を強くすると、同じ量でもマスが増える", () => {
     const data = fillBytes(200, 5);
     const sizeOf = (ecc: QrEcc): number => encodeModules(data, ecc).length;
     expect(sizeOf("L")).toBeLessThan(sizeOf("H"));

@@ -54,11 +54,9 @@ export function useReader(
   // 外したときと作り直すあいだは merger を null にして、読み終わった古い read の結果を捨てさせる。
   // 毎回の描画の値を写すので、依存は付けない（後片付けも描画のたびに走り、すぐ次の値で上書きされる）。
   const latest = useRef<Latest>({ handlers, codeFormat, mergers: null });
-  useLayoutEffect(() =>
-  {
+  useLayoutEffect(() => {
     latest.current = { handlers, codeFormat, mergers };
-    return () =>
-    {
+    return () => {
       latest.current = { ...latest.current, mergers: null };
     };
   });
@@ -68,8 +66,7 @@ export function useReader(
   // 最後に setResult で頼んだ結果が、どの merger の組の、枠もエラーも無いものか。何も変わらないときに setResult を呼ばないために見る（同じ値を返しても、React は1回描き直すことがある）。
   // 画面に出たものではなく頼んだものを見る。出る前に次の read が終わっても、前の枠を消し忘れない。
   const requested = useRef<{ readonly mergers: readonly Merger[]; readonly isEmpty: boolean } | null>(null);
-  const read = useCallback(async (source: ImageBitmapSource): Promise<boolean> =>
-  {
+  const read = useCallback(async (source: ImageBitmapSource): Promise<boolean> => {
     // running は、この read を始めたときの merger の組。
     const { mergers: running, codeFormat } = latest.current;
     if(running === null || isBusy.current)
@@ -266,8 +263,7 @@ function useEnvelopeGroups(handlers: readonly ReadHandler[]): readonly EnvelopeG
   const next = groupByEnvelope(handlers);
   const committed = useRef(next);
   const groups = (isSameGroups(committed.current, next) ? committed.current : next);
-  useLayoutEffect(() =>
-  {
+  useLayoutEffect(() => {
     committed.current = groups;
   });
   return groups;
@@ -293,8 +289,7 @@ function isSameGroups(a: readonly EnvelopeGroup[], b: readonly EnvelopeGroup[]):
     return false;
   }
   const byEnvelope = new Map(b.map((group) => [group.envelope, group.dataTypes]));
-  return a.every((group) =>
-  {
+  return a.every((group) => {
     const dataTypes = byEnvelope.get(group.envelope);
     return dataTypes !== undefined
       && dataTypes.length === group.dataTypes.length
@@ -310,8 +305,7 @@ function reportUncaught(error: unknown): void
     globalThis.reportError(error);
     return;
   }
-  queueMicrotask(() =>
-  {
+  queueMicrotask(() => {
     throw error;
   });
 }

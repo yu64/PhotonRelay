@@ -6,18 +6,20 @@
     "photon",
     "photon/*",
     "frontend",
-    "mock"
+    "mock",
+    "eslint-rules"
   ],
   "scripts": {
     "typecheck": "npm --workspace photon-core --workspace photon-react --workspace photon-qr --workspace photon run typecheck",
     "lint": "eslint photon",
-    "test": "npm --workspace photon-core --workspace photon-qr --workspace photon-react run test",
+    "test": "npm --workspace photon-core --workspace photon-qr --workspace photon-react --workspace eslint-rules run test",
     "mutation": "npm --workspace photon-core run mutation",
     "gen:vectors": "python client/tool/gen_vectors.py",
     "mock": "npm --workspace mock run dev",
     "mock:shots": "npm --workspace mock run shots"
   },
   "devDependencies": {
+    "@stylistic/eslint-plugin": "^6.0.1",
     "eslint": "^10.15.0",
     "eslint-plugin-import-x": "^4.18.1",
     "typescript-eslint": "^8.73.0"

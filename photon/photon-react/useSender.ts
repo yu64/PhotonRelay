@@ -37,20 +37,17 @@ export function useSender<TContent, TProgress>(
   );
   // どの送信の絵かも一緒に持ち、送信が変わった直後に前の絵を出さないようにする。
   const [shown, setShown] = useState<{ readonly codes: IteratorObject<SvgImage>; readonly sheet: readonly SvgImage[] } | null>(null);
-  useEffect(() =>
-  {
+  useEffect(() => {
     if(codes === null || !isRunning)
     {
       return;
     }
-    const show = (): void =>
-    {
+    const show = (): void => {
       setShown({ codes, sheet: takeNext(codes, sheetSize) });
     };
     show();
     const timer = setInterval(show, interval);
-    return () =>
-    {
+    return () => {
       clearInterval(timer);
     };
   }, [codes, sheetSize, interval, isRunning]);

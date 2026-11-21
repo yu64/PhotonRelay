@@ -33,14 +33,12 @@ function bytesToHex(b: Uint8Array): string
   return s;
 }
 
-describe("parity (JS↔Python)", () =>
-{
+describe("parity (JS↔Python)", () => {
   for(const c of v.cases)
   {
     const data = hexToBytes(c.dataHex);
 
-    it(`fountain encode が Python とバイト一致 (K=${c.k})`, () =>
-    {
+    it(`fountain encode が Python とバイト一致 (K=${c.k})`, () => {
       const enc = new LtEncoder(data, c.blockSize);
       expect(enc.k).toBe(c.k);
       expect(enc.totalLen).toBe(c.totalLen);
@@ -50,8 +48,7 @@ describe("parity (JS↔Python)", () =>
       }
     });
 
-    it(`Python生成symbolをTSが復号 (K=${c.k})`, () =>
-    {
+    it(`Python生成symbolをTSが復号 (K=${c.k})`, () => {
       const dec = new LtDecoder(c.k, c.totalLen);
       for(const row of c.fountain)
       {
@@ -67,8 +64,7 @@ describe("parity (JS↔Python)", () =>
   }
 
   // 封書のヘッダーを変えた（type → data_type）ので、Python 版が追いつくまで止める。
-  it.skip("Letter が全フィールドでバイト一致", () =>
-  {
+  it.skip("Letter が全フィールドでバイト一致", () => {
     for(const f of v.frames)
     {
       const wire = Letter.encode({
@@ -90,8 +86,7 @@ describe("parity (JS↔Python)", () =>
     }
   });
 
-  it("ファイルの形式が Python とバイト一致し、往復で名前とデータが戻る", () =>
-  {
+  it("ファイルの形式が Python とバイト一致し、往復で名前とデータが戻る", () => {
     for(const e of v.envelopes)
     {
       const data = hexToBytes(e.dataHex);

@@ -8,10 +8,8 @@ function first(format: UrlEnvelopeFormat, body: Uint8Array, dataType: string): U
   return format.split(body, dataType).parts.take(1).toArray()[0];
 }
 
-describe("UrlEnvelopeFormat", () =>
-{
-  it("<baseUrl>#<dataType>/<base64url> の URL になり、1枚で戻せる", () =>
-  {
+describe("UrlEnvelopeFormat", () => {
+  it("<baseUrl>#<dataType>/<base64url> の URL になり、1枚で戻せる", () => {
     const format = new UrlEnvelopeFormat(BASE);
     const body = new Uint8Array([0xfb, 0xff, 0x00, 0x41]);
     const split = format.split(body, "app.peer-id");
@@ -22,8 +20,7 @@ describe("UrlEnvelopeFormat", () =>
     expect(result).toEqual({ type: "finish", dataType: "app.peer-id", body });
   });
 
-  it("同じものが何度読めても、戻すのは一度だけ", () =>
-  {
+  it("同じものが何度読めても、戻すのは一度だけ", () => {
     const format = new UrlEnvelopeFormat(BASE);
     const part = first(format, new Uint8Array([1]), "app.x");
     const merge = format.createMerger(["app.x"]);
@@ -31,8 +28,7 @@ describe("UrlEnvelopeFormat", () =>
     expect(merge(part).type).toBe("skip");
   });
 
-  it("baseUrl が違う・受け取らない種類・壊れた本体は skip", () =>
-  {
+  it("baseUrl が違う・受け取らない種類・壊れた本体は skip", () => {
     const format = new UrlEnvelopeFormat(BASE);
     const merge = format.createMerger(["app.x"]);
     const encode = (text: string) => new TextEncoder().encode(text);

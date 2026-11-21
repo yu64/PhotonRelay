@@ -20,10 +20,8 @@ function hexToBytes(hex: string): Uint8Array
   return new Uint8Array((hex.match(/../g) ?? []).map((h) => parseInt(h, 16)));
 }
 
-describe("createCodes", () =>
-{
-  it("作った絵の中身を集めると元の値に戻る", () =>
-  {
+describe("createCodes", () => {
+  it("作った絵の中身を集めると元の値に戻る", () => {
     const text = "光で運ぶ".repeat(200);
     const result = createCodes(text, DataFormat.TEXT, hexCodeFormat);
     const merge = DataFormat.TEXT.envelope.createMerger([DataFormat.TEXT.type]);

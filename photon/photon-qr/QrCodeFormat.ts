@@ -40,8 +40,7 @@ export class QrCodeFormat implements CodeFormat
     const size = modules.length + MARGIN * 2;
     // 同じ行で続く黒マスは、1つの長方形にまとめる（SVG の文字数がおよそ半分になる）。
     const dark: string[] = [];
-    modules.forEach((line, row) =>
-    {
+    modules.forEach((line, row) => {
       let col = 0;
       while(col < line.length)
       {
@@ -62,7 +61,7 @@ export class QrCodeFormat implements CodeFormat
     const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">`
       + `<rect width="${size}" height="${size}" fill="#fff"/>`
       + `<path d="${dark.join("")}" fill="#000"/>`
-      + `</svg>`;
+      + "</svg>";
     return { markup };
   }
 

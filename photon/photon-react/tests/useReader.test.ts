@@ -7,8 +7,7 @@ import { useReader } from "photon-react/useReader";
 // 偽の2次元コード。detect のたびに、読ませたいものを1回分ずつ返す。
 class FakeCode implements CodeFormat
 {
-  readonly detect = vi.fn(async (): Promise<readonly Detected[]> =>
-  {
+  readonly detect = vi.fn(async (): Promise<readonly Detected[]> => {
     const next = this.queue.shift();
     if(next instanceof Error || typeof next === "string")
     {
@@ -73,8 +72,7 @@ function render(code: FakeCode, initial: Props)
 {
   let renders = 0;
   const hook = renderHook(
-    (props: Props) =>
-    {
+    (props: Props) => {
       renders++;
       return useReader(props.handlers, { codeFormat: props.code ?? code, enabled: props.enabled });
     },
@@ -87,8 +85,7 @@ function render(code: FakeCode, initial: Props)
 async function readFrame(state: { readonly current: { read(source: ImageBitmapSource): Promise<boolean> } }): Promise<boolean>
 {
   let isRead = false;
-  await act(async () =>
-  {
+  await act(async () => {
     isRead = await state.current.read(IMAGE);
   });
   return isRead;
@@ -106,16 +103,13 @@ async function readAll(code: FakeCode, state: { readonly current: { read(source:
 
 const LONG_TEXT = "PhotonRelay ".repeat(200);
 
-describe("useReader", () =>
-{
-  afterEach(() =>
-  {
+describe("useReader", () => {
+  afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
   });
 
-  it("揃ったら、形式で戻した値をハンドラに渡す", async () =>
-  {
+  it("揃ったら、形式で戻した値をハンドラに渡す", async () => {
     const code = new FakeCode();
     const received: string[] = [];
     const { result } = render(code, { handlers: [on(DataFormat.TEXT, (text) => received.push(text))], enabled: true });
@@ -124,8 +118,7 @@ describe("useReader", () =>
     expect(received).toEqual(["hello"]);
   });
 
-  it("途中は進み具合を出し、揃ったら消す。揃ったあとに同じ送信が映っても二度は渡さない", async () =>
-  {
+  it("途中は進み具合を出し、揃ったら消す。揃ったあとに同じ送信が映っても二度は渡さない", async () => {
     const code = new FakeCode();
     const received: string[] = [];
     const { result } = render(code, { handlers: [on(DataFormat.TEXT, (text) => received.push(text))], enabled: true });
@@ -141,8 +134,7 @@ describe("useReader", () =>
     expect(result.current.getProgress(DataFormat.TEXT)).toBeNull();
   });
 
-  it("1コマに1つの送信の断片が全部映っても、揃ったあとに途中が残らない", async () =>
-  {
+  it("1コマに1つの送信の断片が全部映っても、揃ったあとに途中が残らない", async () => {
     const code = new FakeCode();
     const received: string[] = [];
     const { result } = render(code, { handlers: [on(DataFormat.TEXT, (text) => received.push(text))], enabled: true });
@@ -152,8 +144,7 @@ describe("useReader", () =>
     expect(result.current.getProgress(DataFormat.TEXT)).toBeNull();
   });
 
-  it("同じコマで、揃った送信のあとに同じ種類の別の送信が来たら、その途中は残す", async () =>
-  {
+  it("同じコマで、揃った送信のあとに同じ種類の別の送信が来たら、その途中は残す", async () => {
     const code = new FakeCode();
     const received: string[] = [];
     const { result } = render(code, { handlers: [on(DataFormat.TEXT, (text) => received.push(text))], enabled: true });
@@ -166,8 +157,7 @@ describe("useReader", () =>
     expect(result.current.getProgress(DataFormat.TEXT)).not.toBeNull();
   });
 
-  it("同じ種類でも、封筒の設定が違う形式とは混ざらない", async () =>
-  {
+  it("同じ種類でも、封筒の設定が違う形式とは混ざらない", async () => {
     const code = new FakeCode();
     const small = new TextDataFormat("photon.text", new FrameEnvelopeFormat(100));
     const byDefault: string[] = [];
@@ -185,8 +175,7 @@ describe("useReader", () =>
     expect(byDefault).toEqual([]);
   });
 
-  it("1コマに映った全部を読み、位置を返す", async () =>
-  {
+  it("1コマに映った全部を読み、位置を返す", async () => {
     const code = new FakeCode();
     const received: string[] = [];
     const { result } = render(code, { handlers: [on(DataFormat.TEXT, (text) => received.push(text))], enabled: true });
@@ -198,8 +187,7 @@ describe("useReader", () =>
     expect(result.current.boxes[1][0]).toEqual({ x: 1, y: 0 });
   });
 
-  it("ハンドラが投げても、同じコマで揃ったほかのものは渡し、投げたものは error にせず外へ出す", async () =>
-  {
+  it("ハンドラが投げても、同じコマで揃ったほかのものは渡し、投げたものは error にせず外へ出す", async () => {
     const reported: unknown[] = [];
     vi.stubGlobal("reportError", (error: unknown) => reported.push(error));
     try
@@ -207,8 +195,7 @@ describe("useReader", () =>
       const code = new FakeCode();
       const received: string[] = [];
       const { result } = render(code, {
-        handlers: [on(DataFormat.TEXT, (text) =>
-        {
+        handlers: [on(DataFormat.TEXT, (text) => {
           if(text === "a")
           {
             throw new Error("ハンドラの失敗");
@@ -231,8 +218,7 @@ describe("useReader", () =>
     }
   });
 
-  it("ハンドラを作り直して描き直しても、組み立ての途中を捨てず、揃ったときは最新のハンドラを呼ぶ", async () =>
-  {
+  it("ハンドラを作り直して描き直しても、組み立ての途中を捨てず、揃ったときは最新のハンドラを呼ぶ", async () => {
     const code = new FakeCode();
     const received: string[] = [];
     const handlers = (): ReadHandler[] => [on(DataFormat.TEXT, (text) => received.push(`new:${text}`))];
@@ -250,8 +236,7 @@ describe("useReader", () =>
     expect(received).toEqual([`new:${LONG_TEXT}`]);
   });
 
-  it("動いているあいだに受け取る種類を足すと、その種類も届く", async () =>
-  {
+  it("動いているあいだに受け取る種類を足すと、その種類も届く", async () => {
     const code = new FakeCode();
     const received: string[] = [];
     const text = on(DataFormat.TEXT, (value) => received.push(value));
@@ -265,8 +250,7 @@ describe("useReader", () =>
   it.each<[string, DataFormat<string, number>]>([
     ["同じ封筒", DataFormat.TEXT],
     ["違う封筒", new TextDataFormat("photon.text", new FrameEnvelopeFormat(100))],
-  ])("ハンドラの並びを入れ替えただけなら、組み立ての途中を捨てない（%sの形式どうし）", async (_, other) =>
-  {
+  ])("ハンドラの並びを入れ替えただけなら、組み立ての途中を捨てない（%sの形式どうし）", async (_, other) => {
     const code = new FakeCode();
     const text = on(DataFormat.TEXT, () => undefined);
     // 同じ封筒の場合は、種類の違う FILE と入れ替える。
@@ -279,8 +263,7 @@ describe("useReader", () =>
     expect(result.current.getProgress(DataFormat.TEXT)).toBe(progress);
   });
 
-  it("codeFormat を変えると、組み立ての途中は残したまま、次の read から新しいもので読む", async () =>
-  {
+  it("codeFormat を変えると、組み立ての途中は残したまま、次の read から新しいもので読む", async () => {
     const code = new FakeCode();
     const handlers = [on(DataFormat.TEXT, () => undefined)];
     const { result, rerender } = render(code, { handlers, enabled: true });
@@ -294,32 +277,27 @@ describe("useReader", () =>
     expect(result.current.getProgress(DataFormat.TEXT)).toBe(progress);
   });
 
-  it("読んでいるあいだにハンドラを差し替えたら、揃ったときは新しいハンドラを呼ぶ", async () =>
-  {
+  it("読んでいるあいだにハンドラを差し替えたら、揃ったときは新しいハンドラを呼ぶ", async () => {
     let finish: (value: readonly Detected[]) => void = () => undefined;
     const code = new FakeCode();
-    code.detect.mockImplementationOnce(() => new Promise((resolve) =>
-    {
+    code.detect.mockImplementationOnce(() => new Promise((resolve) => {
       finish = resolve;
     }));
     const received: string[] = [];
     const { result, rerender } = render(code, { handlers: [on(DataFormat.TEXT, (text) => received.push(`old:${text}`))], enabled: true });
     let pending: Promise<boolean> = Promise.resolve(false);
-    act(() =>
-    {
+    act(() => {
       pending = result.current.read(IMAGE);
     });
     rerender({ handlers: [on(DataFormat.TEXT, (text) => received.push(`new:${text}`))], enabled: true });
-    await act(async () =>
-    {
+    await act(async () => {
       finish(partsOf(DataFormat.TEXT, "hello", 1).map((data) => ({ data, box: [] })));
       await pending;
     });
     expect(received).toEqual(["new:hello"]);
   });
 
-  it("止めると読まず、途中も消える。また動かすと、同じ断片から集め直す", async () =>
-  {
+  it("止めると読まず、途中も消える。また動かすと、同じ断片から集め直す", async () => {
     const code = new FakeCode();
     const { result, rerender } = render(code, { handlers: [on(DataFormat.TEXT, () => undefined)], enabled: true });
     const [part] = partsOf(DataFormat.TEXT, LONG_TEXT, 1);
@@ -341,8 +319,7 @@ describe("useReader", () =>
   it.each<[string, readonly Uint8Array[] | Error]>([
     ["何も映らないコマ", []],
     ["読み取りの失敗", new Error("読めない")],
-  ])("動かし直したあとの%sでは、前の受信の進み具合を引き継がない", async (_, next) =>
-  {
+  ])("動かし直したあとの%sでは、前の受信の進み具合を引き継がない", async (_, next) => {
     const code = new FakeCode();
     const handlers = [on(DataFormat.TEXT, () => undefined)];
     const { result, rerender } = render(code, { handlers, enabled: true });
@@ -355,27 +332,23 @@ describe("useReader", () =>
     expect(result.current.getProgress(DataFormat.TEXT)).toBeNull();
   });
 
-  it("前の read の途中に呼ばれた read は読まない", async () =>
-  {
+  it("前の read の途中に呼ばれた read は読まない", async () => {
     let finish: (value: readonly Detected[]) => void = () => undefined;
     const code = new FakeCode();
-    code.detect.mockImplementationOnce(() => new Promise((resolve) =>
-    {
+    code.detect.mockImplementationOnce(() => new Promise((resolve) => {
       finish = resolve;
     }));
     const { result } = render(code, { handlers: [on(DataFormat.TEXT, () => undefined)], enabled: true });
     let first: Promise<boolean> = Promise.resolve(false);
     let second = true;
-    await act(async () =>
-    {
+    await act(async () => {
       first = result.current.read(IMAGE);
       second = await result.current.read(IMAGE);
     });
     expect(second).toBe(false);
     expect(code.detect).toHaveBeenCalledTimes(1);
     let firstResult = false;
-    await act(async () =>
-    {
+    await act(async () => {
       finish([]);
       firstResult = await first;
     });
@@ -384,20 +357,17 @@ describe("useReader", () =>
     expect(code.detect).toHaveBeenCalledTimes(2);
   });
 
-  it("読んでいるあいだに止めて動かし直したら、その read の結果は捨てる", async () =>
-  {
+  it("読んでいるあいだに止めて動かし直したら、その read の結果は捨てる", async () => {
     let finish: (value: readonly Detected[]) => void = () => undefined;
     const code = new FakeCode();
-    code.detect.mockImplementationOnce(() => new Promise((resolve) =>
-    {
+    code.detect.mockImplementationOnce(() => new Promise((resolve) => {
       finish = resolve;
     }));
     const received: string[] = [];
     const handlers = [on(DataFormat.TEXT, (text) => received.push(text))];
     const { result, rerender } = render(code, { handlers, enabled: true });
     let pending: Promise<boolean> = Promise.resolve(false);
-    act(() =>
-    {
+    act(() => {
       pending = result.current.read(IMAGE);
     });
     rerender({ handlers, enabled: false });
@@ -407,8 +377,7 @@ describe("useReader", () =>
     expect(code.detect).toHaveBeenCalledTimes(1);
     const [part] = partsOf(DataFormat.TEXT, "hello", 1);
     let isRead = true;
-    await act(async () =>
-    {
+    await act(async () => {
       finish([{ data: part, box: [] }]);
       isRead = await pending;
     });
@@ -417,26 +386,22 @@ describe("useReader", () =>
     expect(result.current.boxes).toEqual([]);
   });
 
-  it("読んでいるあいだに止めて動かし直したら、その read の失敗も error に出さない", async () =>
-  {
+  it("読んでいるあいだに止めて動かし直したら、その read の失敗も error に出さない", async () => {
     let fail: (reason: unknown) => void = () => undefined;
     const code = new FakeCode();
-    code.detect.mockImplementationOnce(() => new Promise((_, reject) =>
-    {
+    code.detect.mockImplementationOnce(() => new Promise((_, reject) => {
       fail = reject;
     }));
     const handlers = [on(DataFormat.TEXT, () => undefined)];
     const { result, rerender } = render(code, { handlers, enabled: true });
     let pending: Promise<boolean> = Promise.resolve(false);
-    act(() =>
-    {
+    act(() => {
       pending = result.current.read(IMAGE);
     });
     rerender({ handlers, enabled: false });
     rerender({ handlers, enabled: true });
     let isRead = true;
-    await act(async () =>
-    {
+    await act(async () => {
       fail(new Error("前の読み取りの失敗"));
       isRead = await pending;
     });
@@ -444,12 +409,10 @@ describe("useReader", () =>
     expect(result.current.error).toBeNull();
   });
 
-  it("外したあとに読み終わった read は、ハンドラを呼ばない", async () =>
-  {
+  it("外したあとに読み終わった read は、ハンドラを呼ばない", async () => {
     let finish: (value: readonly Detected[]) => void = () => undefined;
     const code = new FakeCode();
-    code.detect.mockImplementationOnce(() => new Promise((resolve) =>
-    {
+    code.detect.mockImplementationOnce(() => new Promise((resolve) => {
       finish = resolve;
     }));
     const received: string[] = [];
@@ -461,8 +424,7 @@ describe("useReader", () =>
     expect(received).toEqual([]);
   });
 
-  it("読み取りに失敗したら error に出し、次に読めたら null に戻す", async () =>
-  {
+  it("読み取りに失敗したら error に出し、次に読めたら null に戻す", async () => {
     const code = new FakeCode();
     const { result } = render(code, { handlers: [on(DataFormat.TEXT, () => undefined)], enabled: true });
     code.show(new Error("wasm が読めない"));
@@ -477,8 +439,7 @@ describe("useReader", () =>
     expect(result.current.error).toBeNull();
   });
 
-  it("何も映らないコマのあとに失敗し、また何も映らなければ、error を null に戻す", async () =>
-  {
+  it("何も映らないコマのあとに失敗し、また何も映らなければ、error を null に戻す", async () => {
     const code = new FakeCode();
     const { result } = render(code, { handlers: [on(DataFormat.TEXT, () => undefined)], enabled: true });
     code.show([], new Error("読めない"), []);
@@ -489,8 +450,7 @@ describe("useReader", () =>
     expect(result.current.error).toBeNull();
   });
 
-  it("何も映らないコマが続くあいだは描き直さない", async () =>
-  {
+  it("何も映らないコマが続くあいだは描き直さない", async () => {
     const code = new FakeCode();
     const { result, renders } = render(code, { handlers: [on(DataFormat.TEXT, () => undefined)], enabled: true });
     await readFrame(result);
@@ -501,23 +461,20 @@ describe("useReader", () =>
     expect(renders()).toBe(before);
   });
 
-  it("枠が出たコマのすぐ後に何も映らないコマを読んだら、枠を消す", async () =>
-  {
+  it("枠が出たコマのすぐ後に何も映らないコマを読んだら、枠を消す", async () => {
     const code = new FakeCode();
     const { result } = render(code, { handlers: [on(DataFormat.TEXT, () => undefined)], enabled: true });
     await readFrame(result);
     // 1つ目の結果が画面に出る前に、2つ目を読み終える。
     code.show(partsOf(DataFormat.TEXT, LONG_TEXT, 1), []);
-    await act(async () =>
-    {
+    await act(async () => {
       await result.current.read(IMAGE);
       await result.current.read(IMAGE);
     });
     expect(result.current.boxes).toEqual([]);
   });
 
-  it("read はずっと同じ関数", () =>
-  {
+  it("read はずっと同じ関数", () => {
     const code = new FakeCode();
     const { result, rerender } = render(code, { handlers: [on(DataFormat.TEXT, () => undefined)], enabled: true });
     const read = result.current.read;

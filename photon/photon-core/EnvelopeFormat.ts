@@ -26,17 +26,17 @@ export interface SplitResult
 
 export type MergeResult<TProgress> = (
   | {
-    readonly type: "finish"
-    readonly dataType: string
-    readonly body: Uint8Array
+    readonly type: "finish";
+    readonly dataType: string;
+    readonly body: Uint8Array;
   }
   | {
-    readonly type: "reading"
-    readonly dataType: string
-    readonly progress: TProgress
+    readonly type: "reading";
+    readonly dataType: string;
+    readonly progress: TProgress;
   }
   // 新しく読むものが無い。自分の封筒でない、受け取らない種類、壊れている、もう読んだ（捨てた送信も含む）、のどれか。
   | {
-    readonly type: "skip"
+    readonly type: "skip";
   }
-)
+);

@@ -8,8 +8,7 @@ import { crc32 } from "photon-core/util/Crc32";
 function makeRng(seed: number): () => number
 {
   let s = seed >>> 0;
-  return () =>
-  {
+  return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
     return s;
   };
@@ -42,10 +41,8 @@ function eq(a: Uint8Array, b: Uint8Array): boolean
   return true;
 }
 
-describe("LubyTransform", () =>
-{
-  it("順不同＋重複＋3割ロスでも byte一致で復元", () =>
-  {
+describe("LubyTransform", () => {
+  it("順不同＋重複＋3割ロスでも byte一致で復元", () => {
     // 準備
     const data = fillBytes(3000, 7);
     const enc = new LtEncoder(data, 80);
@@ -81,8 +78,7 @@ describe("LubyTransform", () =>
     expect(eq(dec.result(), data)).toBe(true);
   });
 
-  it("K=1 は全 symbol が同一（単一ブロック経路）", () =>
-  {
+  it("K=1 は全 symbol が同一（単一ブロック経路）", () => {
     const data = fillBytes(50, 3);
     const enc = new LtEncoder(data, 256);
     expect(enc.k).toBe(1);
@@ -91,8 +87,7 @@ describe("LubyTransform", () =>
     expect(eq(enc.symbol(123), s0)).toBe(true);
   });
 
-  it("未完了は result throw・progress 0、完了で progress 1", () =>
-  {
+  it("未完了は result throw・progress 0、完了で progress 1", () => {
     const data = fillBytes(500, 1);
     const enc = new LtEncoder(data, 64);
     const dec = new LtDecoder(enc.k, enc.totalLen);
@@ -109,10 +104,8 @@ describe("LubyTransform", () =>
   });
 });
 
-describe("countToComplete", () =>
-{
-  it("中身を使って復号したときと同じ枚数になる", () =>
-  {
+describe("countToComplete", () => {
+  it("中身を使って復号したときと同じ枚数になる", () => {
     for(const n of [1, 255, 256, 257, 3000, 20000])
     {
       const enc = new LtEncoder(fillBytes(n, n), 256);
@@ -128,10 +121,8 @@ describe("countToComplete", () =>
   });
 });
 
-describe("Letter", () =>
-{
-  it("往復で全フィールドを保持する", () =>
-  {
+describe("Letter", () => {
+  it("往復で全フィールドを保持する", () => {
     const payload = fillBytes(40, 2);
     const d = Letter.decode(Letter.encode({
       data_type: 0xdeadbeef,
@@ -149,8 +140,7 @@ describe("Letter", () =>
     expect(eq(d.payload, payload)).toBe(true);
   });
 
-  it("crc が壊れたら弾く", () =>
-  {
+  it("crc が壊れたら弾く", () => {
     const wire = Letter.encode({
       data_type: 1,
       session_id: 1,
@@ -163,8 +153,7 @@ describe("Letter", () =>
     expect(() => Letter.decode(wire)).toThrow();
   });
 
-  it("決まったバイトの並びになる", () =>
-  {
+  it("決まったバイトの並びになる", () => {
     const letter = {
       data_type: 0xdeadbeef,
       session_id: 0xabcd,
@@ -178,8 +167,7 @@ describe("Letter", () =>
     expect(hex).toBe("02" + "deadbeef" + "abcd" + "01020304" + "00012345" + "fedcba98" + "aabb" + "8dc64c9f");
   });
 
-  it("magic が違えば弾く", () =>
-  {
+  it("magic が違えば弾く", () => {
     const body = Letter.encode({
       data_type: 1,
       session_id: 1,
@@ -195,36 +183,30 @@ describe("Letter", () =>
     expect(() => Letter.decode(wire)).toThrow();
   });
 
-  it("短すぎると弾く", () =>
-  {
+  it("短すぎると弾く", () => {
     expect(() => Letter.decode(new Uint8Array([1, 2, 3]))).toThrow();
   });
 });
 
-describe("Base64", () =>
-{
-  it("往復する", () =>
-  {
+describe("Base64", () => {
+  it("往復する", () => {
     const data = fillBytes(300, 5);
     expect(eq(Base64.decode(Base64.encode(data)), data)).toBe(true);
   });
 
-  it("base64url で往復し、URL に使えない文字を含まない", () =>
-  {
+  it("base64url で往復し、URL に使えない文字を含まない", () => {
     const data = fillBytes(300, 8);
     const text = Base64.encodeUrl(data);
     expect(text).toMatch(/^[A-Za-z0-9_-]*$/);
     expect(eq(Base64.decodeUrl(text) as Uint8Array, data)).toBe(true);
   });
 
-  it("base64url で戻せないものは null", () =>
-  {
+  it("base64url で戻せないものは null", () => {
     expect(Base64.decodeUrl("ab+c")).toBeNull();
     expect(Base64.decodeUrl("a")).toBeNull();
   });
 
-  it("空でも往復する", () =>
-  {
+  it("空でも往復する", () => {
     expect(Base64.decode(Base64.encode(new Uint8Array(0))).length).toBe(0);
   });
 });

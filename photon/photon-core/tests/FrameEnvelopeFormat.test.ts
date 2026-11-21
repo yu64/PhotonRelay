@@ -41,10 +41,8 @@ function finishes(results: MergeResult<number>[])
 
 const frame = new FrameEnvelopeFormat(256);
 
-describe("FrameEnvelopeFormat", () =>
-{
-  it("先頭から completeCount 枚で戻せる", () =>
-  {
+describe("FrameEnvelopeFormat", () => {
+  it("先頭から completeCount 枚で戻せる", () => {
     const body = fillBytes(3000, 1);
     const split = frame.split(body, "test.a");
     const parts = split.parts.take(split.completeCount).toArray();
@@ -54,8 +52,7 @@ describe("FrameEnvelopeFormat", () =>
     expect([...done[0].body]).toEqual([...body]);
   });
 
-  it("順番ばらばら・抜け・重複があっても戻せる", () =>
-  {
+  it("順番ばらばら・抜け・重複があっても戻せる", () => {
     const body = fillBytes(5000, 2);
     const split = frame.split(body, "test.a");
     const parts = split.parts.take(split.completeCount * 3).toArray()
@@ -66,8 +63,7 @@ describe("FrameEnvelopeFormat", () =>
     expect([...done[0].body]).toEqual([...body]);
   });
 
-  it("途中は reading で、割合が増えていく", () =>
-  {
+  it("途中は reading で、割合が増えていく", () => {
     const split = frame.split(fillBytes(2000, 3), "test.a");
     const results = feed(frame.createMerger(["test.a"]), split.parts.take(split.completeCount).toArray());
     const progress = results.flatMap((r) => r.type === "reading" ? [r.progress] : []);
@@ -76,8 +72,7 @@ describe("FrameEnvelopeFormat", () =>
     expect(results.at(-1)?.type).toBe("finish");
   });
 
-  it("違う種類・違う送信が混ざっても、それぞれ戻せる", () =>
-  {
+  it("違う種類・違う送信が混ざっても、それぞれ戻せる", () => {
     const a = fillBytes(1500, 4);
     const b = fillBytes(900, 5);
     const splitA = frame.split(a, "test.a");
@@ -93,8 +88,7 @@ describe("FrameEnvelopeFormat", () =>
     expect(byType.get("test.b")).toEqual([...b]);
   });
 
-  it("同じ種類の新しい送信が来たら、前の送信は捨て、その封書はもう読まない", () =>
-  {
+  it("同じ種類の新しい送信が来たら、前の送信は捨て、その封書はもう読まない", () => {
     const merge = frame.createMerger(["test.a"]);
     const old = frame.split(fillBytes(3000, 14), "test.a").parts.take(30).toArray();
     // session_id は 16 ビットの乱数なので、たまたま同じなら作り直す。take は元の iterator を閉じるので、1回で配列にする。
@@ -108,8 +102,7 @@ describe("FrameEnvelopeFormat", () =>
     expect(feed(merge, old.slice(10)).every((r) => r.type === "skip")).toBe(true);
   });
 
-  it("捨てた送信の封書があとで来ても読まず、新しい送信の途中を捨て返さない", () =>
-  {
+  it("捨てた送信の封書があとで来ても読まず、新しい送信の途中を捨て返さない", () => {
     const merge = frame.createMerger(["test.a"]);
     const old = frame.split(fillBytes(3000, 16), "test.a").parts.take(20).toArray();
     const body = fillBytes(3000, 17);
@@ -130,8 +123,7 @@ describe("FrameEnvelopeFormat", () =>
     expect([...done[0].body]).toEqual([...body]);
   });
 
-  it("2つ前に揃えた送信と session_id が同じでも、新しい送信は読む", () =>
-  {
+  it("2つ前に揃えた送信と session_id が同じでも、新しい送信は読む", () => {
     const merge = frame.createMerger(["test.a"]);
     const first = frame.split(new Uint8Array([1]), "test.a").parts.take(1).toArray();
     let second = frame.split(new Uint8Array([2]), "test.a").parts.take(1).toArray();
@@ -149,29 +141,25 @@ describe("FrameEnvelopeFormat", () =>
     expect(finishes(results)[0].body).toEqual(new Uint8Array([3]));
   });
 
-  it("本体が封書の total_len（4バイト）で表せないほど大きければ例外", () =>
-  {
+  it("本体が封書の total_len（4バイト）で表せないほど大きければ例外", () => {
     // 4GiB を作らずに試すため、長さだけ大きく見せる。
     const huge = { length: 2 ** 32 } as unknown as Uint8Array;
     expect(() => frame.split(huge, "test.a")).toThrow(/本体が大きすぎる（4294967296 バイト。上限は 4294967295 バイト）/);
   });
 
-  it("受け取らない種類は skip", () =>
-  {
+  it("受け取らない種類は skip", () => {
     const split = frame.split(fillBytes(100, 6), "test.other");
     const results = feed(frame.createMerger(["test.a"]), split.parts.take(20).toArray());
     expect(results.every((r) => r.type === "skip")).toBe(true);
   });
 
-  it("封書でないものは skip", () =>
-  {
+  it("封書でないものは skip", () => {
     const merge = frame.createMerger(["test.a"]);
     expect(merge(new Uint8Array([1, 2, 3])).type).toBe("skip");
     expect(merge(fillBytes(300, 8)).type).toBe("skip");
   });
 
-  it("揃った後に届いたものは skip", () =>
-  {
+  it("揃った後に届いたものは skip", () => {
     const split = frame.split(fillBytes(500, 9), "test.a");
     const merge = frame.createMerger(["test.a"]);
     const parts = split.parts.take(split.completeCount + 5).toArray();
@@ -180,16 +168,14 @@ describe("FrameEnvelopeFormat", () =>
     expect(results.slice(split.completeCount).every((r) => r.type === "skip")).toBe(true);
   });
 
-  it("k が 0 の封書は skip", () =>
-  {
+  it("k が 0 の封書は skip", () => {
     const merge = frame.createMerger(["test.a"]);
     const split = frame.split(new Uint8Array([1]), "test.a");
     const letter = Letter.decode(split.parts.take(1).toArray()[0]);
     expect(merge(Letter.encode({ ...letter, k: 0 }))).toEqual({ type: "skip" });
   });
 
-  it("揃う前の同じ seed の重複と、同じ送信なのに長さの食い違う封書は skip", () =>
-  {
+  it("揃う前の同じ seed の重複と、同じ送信なのに長さの食い違う封書は skip", () => {
     const merge = frame.createMerger(["test.a"]);
     const split = frame.split(fillBytes(1000, 11), "test.a");
     const [part, next] = split.parts.take(2).toArray();
@@ -200,8 +186,7 @@ describe("FrameEnvelopeFormat", () =>
     expect(merge(Letter.encode({ ...letter, total_len: 999 }))).toEqual({ type: "skip" });
   });
 
-  it("どの blockSize でも、同じ設定の封筒どうしで戻せる", () =>
-  {
+  it("どの blockSize でも、同じ設定の封筒どうしで戻せる", () => {
     const body = fillBytes(1000, 12);
     for(const blockSize of [1, 100, 1000, 4096])
     {
@@ -213,22 +198,19 @@ describe("FrameEnvelopeFormat", () =>
     }
   });
 
-  it("blockSize の違う封筒の封書は、k が合っていても skip", () =>
-  {
+  it("blockSize の違う封筒の封書は、k が合っていても skip", () => {
     // 500 バイトなら、blockSize 250 でも 256 でも k は 2。
     const split = new FrameEnvelopeFormat(250).split(fillBytes(500, 13), "test.a");
     const results = feed(frame.createMerger(["test.a"]), split.parts.take(split.completeCount).toArray());
     expect(results.every((r) => r.type === "skip")).toBe(true);
   });
 
-  it("blockSize は 1 以上の整数", () =>
-  {
+  it("blockSize は 1 以上の整数", () => {
     expect(() => new FrameEnvelopeFormat(0)).toThrow(/blockSize は 1 以上の整数にする（0）/);
     expect(() => new FrameEnvelopeFormat(1.5)).toThrow(/blockSize は 1 以上の整数にする（1.5）/);
   });
 
-  it("payload の長さや k が送信の決まりに合わない封書は skip", () =>
-  {
+  it("payload の長さや k が送信の決まりに合わない封書は skip", () => {
     const merge = frame.createMerger(["test.a"]);
     const split = frame.split(fillBytes(1000, 10), "test.a");
     const letter = Letter.decode(split.parts.take(1).toArray()[0]);
@@ -237,15 +219,13 @@ describe("FrameEnvelopeFormat", () =>
     expect(merge(Letter.encode({ ...letter, k: letter.k + 1 }))).toEqual({ type: "skip" });
   });
 
-  it("crc32 が同じ種類を一緒に受け取ろうとすると例外", () =>
-  {
+  it("crc32 が同じ種類を一緒に受け取ろうとすると例外", () => {
     // "plumless" と "buckeroo" は crc32 が同じ。
     expect(() => frame.createMerger(["plumless", "buckeroo"])).toThrow(/"plumless" と "buckeroo"/);
     expect(() => frame.createMerger(["test.a", "test.a"])).not.toThrow();
   });
 
-  it("空の本体も戻せる", () =>
-  {
+  it("空の本体も戻せる", () => {
     const split = frame.split(new Uint8Array(0), "test.a");
     const done = finishes(feed(frame.createMerger(["test.a"]), split.parts.take(split.completeCount).toArray()));
     expect(done).toHaveLength(1);

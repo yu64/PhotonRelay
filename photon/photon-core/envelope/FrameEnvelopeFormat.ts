@@ -70,8 +70,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     // 直前の1つだけにするのは、session_id（16ビットの乱数）が、昔の送信とたまたま同じになった新しい送信を読み落とさないため。
     // 直前の送信とたまたま同じ番号になった新しい送信は揃わない（送信1回ごとに 1/65536）。
     const closed = new Map<number, string>();
-    return (part) =>
-    {
+    return (part) => {
       const letter = tryDecode(part);
       if(letter === null || !isWellFormed(letter, this.blockSize))
       {

@@ -1,0 +1,23 @@
+{
+  "name": "eslint-rules",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./*": "./*.js"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@stylistic/eslint-plugin": "^6.0.1",
+    "eslint": "^10.15.0"
+  },
+  "devDependencies": {
+    "@stylistic/eslint-plugin": "^6.0.1",
+    "eslint": "^10.15.0",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^3.0.0"
+  }
+}

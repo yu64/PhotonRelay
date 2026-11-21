@@ -29,8 +29,7 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
     const prefix = `${this.baseUrl}#`;
     // 同じ2次元コードは映っている間ずっと読めるので、一度戻したものは二度目から読まない。
     const finished = new Set<string>();
-    return (part) =>
-    {
+    return (part) => {
       const url = tryDecodeUtf8(part);
       if(url === null || !url.startsWith(prefix) || finished.has(url))
       {
