@@ -39,7 +39,7 @@ function feed(
 
 function finishes(results: MergeResult<number>[])
 {
-  return results.flatMap((r) => r.type === "finish" ? [r] : []);
+  return results.flatMap((r) => (r.type === "finish" ? [r] : []));
 }
 
 const frame = new FrameEnvelopeFormat(256);

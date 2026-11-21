@@ -269,9 +269,12 @@ describe("useReader", () => {
   it("ハンドラを作り直して描き直しても、組み立ての途中を捨てず、揃ったときは最新のハンドラを呼ぶ", async () => {
     const code = new FakeCode();
     const received: string[] = [];
-    const handlers = (): ReadListener[] => [
-      on(DataFormat.Text, (text) => received.push(`new:${text}`)),
-    ];
+    function handlers(): ReadListener[]
+    {
+      return [
+        on(DataFormat.Text, (text) => received.push(`new:${text}`)),
+      ];
+    }
     const { result, rerender } = render(
       code,
       {

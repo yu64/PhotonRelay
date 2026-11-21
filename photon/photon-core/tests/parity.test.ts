@@ -20,7 +20,7 @@ function hexToBytes(h: string): Uint8Array<ArrayBuffer>
   const a = new Uint8Array(h.length / 2);
   for(let i = 0; i < a.length; i++)
   {
-    a[i] = parseInt(h.substr(i * 2, 2), 16);
+    a[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
   }
   return a;
 }

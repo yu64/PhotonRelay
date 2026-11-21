@@ -47,7 +47,7 @@ function eq(a: Uint8Array, b: Uint8Array): boolean
 
 describe("LubyTransform", () => {
   it("順不同＋重複＋3割ロスでも byte一致で復元", () => {
-    // 準備
+    // 準備。
     const data = fillBytes(3000, 7);
     const enc = new LtEncoder(data, 80);
     const dec = new LtDecoder(enc.k, enc.totalLen);
@@ -64,7 +64,7 @@ describe("LubyTransform", () => {
       order[i] = order[j];
       order[j] = t;
     }
-    // 実行
+    // 実行。
     for(const s of order)
     {
       if(dec.isDone())
@@ -77,7 +77,7 @@ describe("LubyTransform", () => {
       }
       dec.addSymbol(s, enc.symbol(s));
     }
-    // 確認
+    // 確認。
     expect(dec.isDone()).toBe(true);
     expect(eq(dec.result(), data)).toBe(true);
   });

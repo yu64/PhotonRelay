@@ -37,7 +37,7 @@ export function countToComplete(
     {
       waiting[i].push(unknown);
     }
-    const queue = unknown.size === 1 ? [unknown] : [];
+    const queue = (unknown.size === 1 ? [unknown] : []);
     while(queue.length > 0)
     {
       const sym = queue.pop() as Set<number>;
@@ -180,7 +180,7 @@ export class LtDecoder
       throw new Error("まだ復元できていない");
     }
     const first = this.decoded[0];
-    const bs = first !== null ? first.length : 0;
+    const bs = (first !== null ? first.length : 0);
     const out = new Uint8Array(this.k * bs);
     for(let i = 0; i < this.k; i++)
     {
@@ -275,7 +275,7 @@ function buildCdf(k: number, c: number, delta: number): number[]
   }
   const tau = new Array<number>(k + 1).fill(0);
   const r = c * Math.log(k / delta) * Math.sqrt(k);
-  const pivot = r > 0 ? Math.min(k, Math.floor(k / r)) : 0;
+  const pivot = (r > 0 ? Math.min(k, Math.floor(k / r)) : 0);
   for(let i = 1; i < pivot; i++)
   {
     tau[i] = r / (i * k);

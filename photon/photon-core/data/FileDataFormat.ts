@@ -54,16 +54,15 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
     const end = Math.min(2 + nameLen, body.length);
     // 名前の UTF-8 が壊れていれば、
     // TextDataFormat と同じく戻せないものとして null にする。
-    let name: string;
     try
     {
       const nameBytes = body.subarray(2, end);
-      name = new TextDecoder("utf-8", { fatal: true }).decode(nameBytes);
+      const name = new TextDecoder("utf-8", { fatal: true }).decode(nameBytes);
+      return { name, data: body.slice(end) };
     }
     catch
     {
       return null;
     }
-    return { name, data: body.slice(end) };
   }
 }

@@ -30,9 +30,9 @@ export function encode(letter: Letter): Uint8Array
   const out = new Uint8Array(HeaderSize + letter.payload.length + CrcSize);
   const dv = new DataView(out.buffer);
   dv.setUint8(0, MagicVersion);
-  dv.setUint32(1, letter.dataType >>> 0, false);
+  dv.setUint32(1, letter.dataType, false);
   dv.setUint16(5, letter.sessionId, false);
-  dv.setUint32(7, letter.seed >>> 0, false);
+  dv.setUint32(7, letter.seed, false);
   dv.setUint32(11, letter.k, false);
   dv.setUint32(15, letter.totalLen, false);
   out.set(letter.payload, HeaderSize);
