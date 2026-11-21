@@ -219,7 +219,7 @@ export class LtEncoder
 // =============================================================================
 // MARK: デコーダ
 
-type Symbol = [Set<number>, Uint8Array];
+type LtSymbol = [Set<number>, Uint8Array];
 
 export class LtDecoder
 {
@@ -228,7 +228,7 @@ export class LtDecoder
   private readonly cdf: number[];
   private readonly decoded: (Uint8Array | null)[];
   private count: number;
-  private readonly symbols: Symbol[];
+  private readonly symbols: LtSymbol[];
 
   constructor(k: number, totalLen: number, c = DefaultC, delta = DefaultDelta)
   {

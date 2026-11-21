@@ -2,7 +2,7 @@ import { prepareZXingModule, readBarcodes, type ZXingModuleOverrides } from "zxi
 import type { CodeFormat, Detected, SvgImage } from "photon-core";
 import { encodeModules, type QrEcc } from "photon-qr/QrModules";
 
-export interface QrCodeFormatOptions
+export interface QrCodeFormatConfig
 {
   // zxing-wasm の zxing_reader.wasm の URL。zxing-wasm は既定のままだと CDN へ取りに行き、オフラインで読めないので、必ずもらう。
   // Vite なら import wasmUrl from "zxing-wasm/reader/zxing_reader.wasm?url" で取れる。
@@ -25,7 +25,7 @@ export class QrCodeFormat implements CodeFormat
   // QrCodeFormat は1回作って使い回すので、画面を閉じても、ImageData 以外から最後に画素を取り出したコマの大きさのキャンバスが残る（受信画面はまた開くので、手放さずに使い回す。写真を読むと、その大きさのまま残る）。
   private pixels: { readonly canvas: OffscreenCanvas; readonly context: OffscreenCanvasRenderingContext2D } | null = null;
 
-  constructor(options: QrCodeFormatOptions)
+  constructor(options: QrCodeFormatConfig)
   {
     this.ecc = options.ecc ?? "M";
     const wasmUrl = options.wasmUrl;

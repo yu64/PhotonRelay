@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { DataFormat, FrameEnvelopeFormat, TextDataFormat, type CodeFormat, type Detected } from "photon-core";
-import { on, type ReadHandler } from "photon-react/on";
+import { on, type ReadListener } from "photon-react/on";
 import { useReader } from "photon-react/useReader";
 
 // 偽の2次元コード。detect のたびに、読ませたいものを1回分ずつ返す。
@@ -62,7 +62,7 @@ function partsUnlike<T>(others: readonly Uint8Array[], format: DataFormat<T, unk
 
 interface Props
 {
-  readonly handlers: readonly ReadHandler[];
+  readonly handlers: readonly ReadListener[];
   readonly enabled: boolean;
   // 省くと render に渡したもの。
   readonly code?: FakeCode;
@@ -221,7 +221,7 @@ describe("useReader", () => {
   it("ハンドラを作り直して描き直しても、組み立ての途中を捨てず、揃ったときは最新のハンドラを呼ぶ", async () => {
     const code = new FakeCode();
     const received: string[] = [];
-    const handlers = (): ReadHandler[] => [on(DataFormat.Text, (text) => received.push(`new:${text}`))];
+    const handlers = (): ReadListener[] => [on(DataFormat.Text, (text) => received.push(`new:${text}`))];
     const { result, rerender } = render(code, { handlers: [on(DataFormat.Text, (text) => received.push(`old:${text}`))], enabled: true });
     const parts = partsOf(DataFormat.Text, LongText);
     await readAll(code, result, parts.slice(0, 1));

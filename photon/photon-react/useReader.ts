@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CodeFormat, DataFormat, Detected, EnvelopeFormat, MergeResult, Point } from "photon-core";
-import type { ReadHandler } from "photon-react/on";
+import type { ReadListener } from "photon-react/on";
 
 export interface ReaderState
 {
@@ -35,7 +35,7 @@ export interface ReaderState
 // enabled を false にして true に戻す（止めて動かし直す）と merger を作り直すので、まだ映っている送信はもう一度揃い、同じ中身がもう一度ハンドラに届く。
 // 送信の決まり（設計書 §7）を外れたとき（2つ以上前の送信が映り込む、など）も、もう一度届くことがある。
 export function useReader(
-  handlers: readonly ReadHandler[],
+  handlers: readonly ReadListener[],
   options: {
     readonly codeFormat: CodeFormat;
     readonly enabled: boolean;
@@ -139,7 +139,7 @@ interface Merger
 
 interface Latest
 {
-  readonly handlers: readonly ReadHandler[];
+  readonly handlers: readonly ReadListener[];
   readonly codeFormat: CodeFormat;
   readonly mergers: readonly Merger[] | null;
 }
@@ -185,7 +185,7 @@ function mergeAll(mergers: readonly Merger[], found: readonly Detected[]): Merge
 
 // 揃ったものを、封筒と種類が合うハンドラに渡す。
 // ハンドラが投げても、同じコマで揃ったほかのものは渡す。投げたものは読み取りの失敗（error）にせず、外へ出す。
-function deliver(merged: readonly Merged[], handlers: readonly ReadHandler[]): void
+function deliver(merged: readonly Merged[], handlers: readonly ReadListener[]): void
 {
   for(const { envelope, result } of merged)
   {
@@ -258,7 +258,7 @@ interface EnvelopeGroup
 
 // handlers を封筒ごとにまとめる。handlers は描画のたびに作り直されることが多いので、封筒と種類が画面に出したときと同じなら、そのときのものを返し、merger を作り直させない。
 // 比べる相手は画面に出したあとで書き換える（描画の中で書くと、捨てられた描画の値と比べてしまう）。
-function useEnvelopeGroups(handlers: readonly ReadHandler[]): readonly EnvelopeGroup[]
+function useEnvelopeGroups(handlers: readonly ReadListener[]): readonly EnvelopeGroup[]
 {
   const next = groupByEnvelope(handlers);
   const committed = useRef(next);
@@ -269,7 +269,7 @@ function useEnvelopeGroups(handlers: readonly ReadHandler[]): readonly EnvelopeG
   return groups;
 }
 
-function groupByEnvelope(handlers: readonly ReadHandler[]): readonly EnvelopeGroup[]
+function groupByEnvelope(handlers: readonly ReadListener[]): readonly EnvelopeGroup[]
 {
   const byEnvelope = new Map<EnvelopeFormat<unknown>, Set<string>>();
   for(const handler of handlers)

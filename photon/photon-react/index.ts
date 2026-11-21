@@ -5,4 +5,4 @@ export type { SenderState } from "photon-react/useSender";
 export { useReader } from "photon-react/useReader";
 export type { ReaderState } from "photon-react/useReader";
 export { on } from "photon-react/on";
-export type { ReadHandler } from "photon-react/on";
+export type { ReadListener } from "photon-react/on";
