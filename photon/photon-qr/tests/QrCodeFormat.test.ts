@@ -101,9 +101,12 @@ describe("QrCodeFormat", () => {
   const format = new QrCodeFormat({ wasmUrl });
 
   it("既定の誤り訂正は M", () => {
+    expect(format.ecc).toBe("M");
+  });
+
+  it("誤り訂正を渡せば、その強さになる", () => {
     const strong = new QrCodeFormat({ wasmUrl, ecc: "H" });
 
-    expect(format.ecc).toBe("M");
     expect(strong.ecc).toBe("H");
   });
 
@@ -171,15 +174,6 @@ describe("QrCodeFormat", () => {
     expect(found).toEqual([]);
   });
 
-  it("入りきらないバイト列は、元のメッセージを付けた Error で投げる", () => {
-    const drawTooLong = () => format.draw(new Uint8Array(3000));
-
-    expect(drawTooLong).toThrow(Error);
-    expect(drawTooLong).toThrow(
-      /^QR にできない（3000 バイト、誤り訂正 M）: code length overflow/
-    );
-  });
-
   it("同じ wasmUrl なら、インスタンスが違っても wasm を読み直さない", async () => {
     const a = new QrCodeFormat({ wasmUrl });
     const b = new QrCodeFormat({ wasmUrl });
@@ -236,9 +230,20 @@ describe("QrCodeFormat.draw", () => {
 
     const lowSize = sizeOf("L");
     const highSize = sizeOf("H");
+    const lowViewBox = viewBox("L");
     const highViewBox = viewBox("H");
 
     expect(lowSize).toBeLessThan(highSize);
+    expect(lowViewBox).toBe(`0 0 ${lowSize + 8} ${lowSize + 8}`);
     expect(highViewBox).toBe(`0 0 ${highSize + 8} ${highSize + 8}`);
+  });
+
+  it("入りきらないバイト列は、元のメッセージを付けた Error で投げる", () => {
+    const drawTooLong = () => format.draw(new Uint8Array(3000));
+
+    expect(drawTooLong).toThrow(Error);
+    expect(drawTooLong).toThrow(
+      /^QR にできない（3000 バイト、誤り訂正 M）: code length overflow/
+    );
   });
 });

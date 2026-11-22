@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { DataFormat } from "photon-core";
+import { DataFormat, EnvelopeFormat, TextDataFormat } from "photon-core";
 import type { CodeFormat, SvgImage } from "photon-core";
 import { useSender } from "photon-react/useSender";
 
@@ -11,6 +11,8 @@ interface Props
   readonly sheetSize?: number;
   readonly interval?: number;
   readonly codeFormat?: CodeFormat;
+  // 省くと DataFormat.TEXT。
+  readonly dataFormat?: DataFormat<string, unknown>;
 }
 
 // バイト列を16進の文字列にする。
@@ -56,19 +58,27 @@ function seedOf(image: SvgImage): number
   return parseInt(image.markup.slice(14, 22), 16);
 }
 
-function render(initial: Props)
+// onRender には、描画のたびに出している分を渡す。
+function render(
+  initial: Props,
+  onRender?: (sheet: readonly SvgImage[]) => void
+)
 {
   return renderHook(
-    (props: Props) => useSender(
-      props.content,
-      DataFormat.TEXT,
-      {
-        codeFormat: props.codeFormat ?? codeFormat,
-        sheetSize: props.sheetSize ?? 4,
-        interval: props.interval ?? 100,
-        isRunning: props.isRunning,
-      }
-    ),
+    (props: Props) => {
+      const state = useSender(
+        props.content,
+        props.dataFormat ?? DataFormat.TEXT,
+        {
+          codeFormat: props.codeFormat ?? codeFormat,
+          sheetSize: props.sheetSize ?? 4,
+          interval: props.interval ?? 100,
+          isRunning: props.isRunning,
+        }
+      );
+      onRender?.(state.sheet);
+      return state;
+    },
     { initialProps: initial }
   );
 }
@@ -174,27 +184,14 @@ describe("useSender", () => {
 
   it("content が変わった直後の描画でも、前の送信の絵は出さない", () => {
     const rendered: (readonly SvgImage[])[] = [];
-    const { rerender } = renderHook(
-      (props: { readonly content: string }) => {
-        const state = useSender(
-          props.content,
-          DataFormat.TEXT,
-          {
-            codeFormat,
-            sheetSize: 1,
-            interval: 100,
-            isRunning: true,
-          }
-        );
-        rendered.push(state.sheet);
-        return state;
-      },
-      { initialProps: { content: "hello" } }
+    const { rerender } = render(
+      { content: "hello", isRunning: true, sheetSize: 1 },
+      (sheet) => rendered.push(sheet)
     );
     const helloHex = hexOf(new TextEncoder().encode("hello"));
     const before = rendered.length;
 
-    rerender({ content: "world" });
+    rerender({ content: "world", isRunning: true, sheetSize: 1 });
 
     const after = rendered.slice(before);
     expect(after.length).toBeGreaterThan(0);
@@ -296,6 +293,27 @@ describe("useSender", () => {
     const markup = result.current.sheet[0].markup.slice(MARK.length);
     expect(result.current.sheet[0].markup.startsWith(MARK)).toBe(true);
     expect(seedOf({ markup })).toBe(0);
+  });
+
+  it("dataFormat が変わったら、別の送信を最初から出す", () => {
+    const other = new TextDataFormat("app.other", EnvelopeFormat.FRAME);
+    const { result, rerender } = render({
+      content: "hello",
+      isRunning: true,
+      sheetSize: 1,
+    });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+
+    rerender({
+      content: "hello",
+      isRunning: true,
+      sheetSize: 1,
+      dataFormat: other,
+    });
+
+    expect(seedOf(result.current.sheet[0])).toBe(0);
   });
 
   it("sheetSize が 1 以上の整数でなければ投げる", () => {

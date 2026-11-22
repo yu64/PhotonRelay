@@ -58,26 +58,45 @@ describe("UrlEnvelopeFormat", () => {
     });
   });
 
-  it("baseUrl が違う・受け取らない種類・壊れた本体は skip", () => {
+  it("種類の名前の / と # は、区切りと混ざらないように書いて戻す", () => {
+    const format = new UrlEnvelopeFormat(BASE);
+    const body = new Uint8Array([1]);
+
+    const part = getFirstPart(format, body, "a/b#c");
+    const url = new TextDecoder().decode(part);
+    const result = format.createMerger(["a/b#c"])(part);
+
+    expect(url).toBe(`${BASE}#a%2Fb%23c/AQ`);
+    expect(result).toEqual({ type: "finish", dataType: "a/b#c", body });
+  });
+
+  it("baseUrl が違う・受け取らない種類は skip", () => {
     const format = new UrlEnvelopeFormat(BASE);
     const merge = format.createMerger(["app.x"]);
-    const encode = (text: string) => new TextEncoder().encode(text);
     const other = new UrlEnvelopeFormat("https://other.test/");
     const otherPart = getFirstPart(other, new Uint8Array([1]), "app.x");
     const unknownPart = getFirstPart(format, new Uint8Array([1]), "app.y");
+
+    const otherResult = merge(otherPart);
+    const unknownResult = merge(unknownPart);
+
+    expect(otherResult.type).toBe("skip");
+    expect(unknownResult.type).toBe("skip");
+  });
+
+  it("壊れた本体・区切りの / が無いもの・UTF-8 でないものは skip", () => {
+    const format = new UrlEnvelopeFormat(BASE);
+    const merge = format.createMerger(["app.x"]);
+    const encode = (text: string) => new TextEncoder().encode(text);
     // 区切りの / が無いものは、
     // 種類の名前で始まり、残りが base64url として読めても読まない。
     const noSlash = encode(`${BASE}#abcd`);
 
-    const otherResult = merge(otherPart);
-    const unknownResult = merge(unknownPart);
     const brokenResult = merge(encode(`${BASE}#app.x/!!`));
     const noBodyResult = merge(encode(`${BASE}#app.x`));
     const noSlashResult = format.createMerger(["abc"])(noSlash);
     const notTextResult = merge(new Uint8Array([0xff, 0xfe]));
 
-    expect(otherResult.type).toBe("skip");
-    expect(unknownResult.type).toBe("skip");
     expect(brokenResult.type).toBe("skip");
     expect(noBodyResult.type).toBe("skip");
     expect(noSlashResult.type).toBe("skip");

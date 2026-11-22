@@ -118,6 +118,7 @@ describe("useReader", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   // ===========================================================================
@@ -261,39 +262,32 @@ describe("useReader", () => {
   it("ハンドラが投げても、同じコマで揃ったほかのものは渡し、投げたものは error にせず外へ出す", async () => {
     const reported: unknown[] = [];
     vi.stubGlobal("reportError", (error: unknown) => reported.push(error));
-    try
-    {
-      const code = new FakeCode();
-      const received: string[] = [];
-      const { result } = render(
-        code,
-        {
-          handlers: [on(DataFormat.TEXT, (text) => {
-            if(text === "a")
-            {
-              throw new Error("ハンドラの失敗");
-            }
-            received.push(text);
-          })],
-          enabled: true,
-        }
-      );
-      const a = partsOf(DataFormat.TEXT, "a", 1);
-      code.show([...a, ...partsUnlike(a, DataFormat.TEXT, "b", 1)]);
+    const code = new FakeCode();
+    const received: string[] = [];
+    const { result } = render(
+      code,
+      {
+        handlers: [on(DataFormat.TEXT, (text) => {
+          if(text === "a")
+          {
+            throw new Error("ハンドラの失敗");
+          }
+          received.push(text);
+        })],
+        enabled: true,
+      }
+    );
+    const a = partsOf(DataFormat.TEXT, "a", 1);
+    code.show([...a, ...partsUnlike(a, DataFormat.TEXT, "b", 1)]);
 
-      const isRead = await readFrame(result);
+    const isRead = await readFrame(result);
 
-      expect(isRead).toBe(true);
-      expect(received).toEqual(["b"]);
-      expect(result.current.error).toBeNull();
-      expect(reported).toHaveLength(1);
-      expect(reported[0]).toBeInstanceOf(Error);
-      expect(reported[0]).toHaveProperty("message", "ハンドラの失敗");
-    }
-    finally
-    {
-      vi.unstubAllGlobals();
-    }
+    expect(isRead).toBe(true);
+    expect(received).toEqual(["b"]);
+    expect(result.current.error).toBeNull();
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toBeInstanceOf(Error);
+    expect(reported[0]).toHaveProperty("message", "ハンドラの失敗");
   });
 
   it("ハンドラを作り直して描き直しても、組み立ての途中を捨てず、揃ったときは最新のハンドラを呼ぶ", async () => {

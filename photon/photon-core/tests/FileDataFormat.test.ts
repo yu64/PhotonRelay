@@ -58,6 +58,15 @@ describe("FileDataFormat", () => {
     expect(r).toBeNull();
   });
 
+  it("nameLen が本体より長ければ、残りを名前にしてデータは空", () => {
+    const body = new Uint8Array([0, 5, 0x61]);
+
+    const r = decodeOrThrow(body);
+
+    expect(r.name).toBe("a");
+    expect(r.data).toHaveLength(0);
+  });
+
   it("2バイトより短い本体は、名前なしで中身を写して返す", () => {
     const body = new Uint8Array([7]);
 
