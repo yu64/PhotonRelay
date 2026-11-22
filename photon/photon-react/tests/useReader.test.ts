@@ -42,7 +42,7 @@ function partsOf<T>(
   return parts.take(count ?? completeCount + 5).toArray();
 }
 
-// 封書（設計書 §9）の session_id（5〜6バイト目）。
+// 封書（設計書 §9）の session_id（0 から数えて5〜6バイト目）。
 function sessionOf(part: Uint8Array): number
 {
   return (part[5] << 8) | part[6];

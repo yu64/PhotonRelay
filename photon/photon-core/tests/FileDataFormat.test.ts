@@ -51,6 +51,7 @@ describe("FileDataFormat", () => {
   });
 
   it("名前の UTF-8 が壊れていれば null", () => {
+    // nameLen=2、名前は UTF-8 として読めない 0xff 0xfe、データは 1, 2。
     const body = new Uint8Array([0, 2, 0xff, 0xfe, 1, 2]);
 
     const r = DataFormat.FILE.decode(body);

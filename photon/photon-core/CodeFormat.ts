@@ -2,7 +2,9 @@
 // どの2次元コードかは実装が決める（QR は photon-qr）。
 export interface CodeFormat
 {
+  // data を1枚の2次元コードにする。1枚に入りきらなければ投げる。
   draw(data: Uint8Array): SvgImage;
+  // 画像の中の2次元コードを読む。見つからなければ空の配列を返す。
   detect(src: ImageBitmapSource): Promise<readonly Detected[]>;
 }
 

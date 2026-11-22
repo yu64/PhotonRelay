@@ -11,6 +11,8 @@ export interface CodeResult
 
 // 値から、2次元コードの絵を1枚ずつ作る。
 // 時間は知らない（切り替えて見せるのは photon-react の useSender）。
+// 封筒によっては（FRAME など）呼ぶたびに別の送信になる。
+// 同じ送信を続けたいときは、返したものを使い回す。
 export function createCodes<TContent, TProgress>(
   content: TContent,
   dataFormat: DataFormat<TContent, TProgress>,

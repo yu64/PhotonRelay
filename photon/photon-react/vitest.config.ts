@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
-// photon-react の単体テスト（useSender・useReader）。
-// 2次元コードは偽物に置き換える。
+// photon-react の単体テスト。
+// フックを試すので DOM（happy-dom）の上で動かす。
 export default defineConfig({
   test: {
     environment: "happy-dom",
