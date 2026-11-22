@@ -1,31 +1,11 @@
 import { describe, it, expect } from "vitest";
 import * as Letter from "photon-core/envelope/Letter";
 import { crc32 } from "photon-core/util/crc32";
-
-// 決定的な擬似乱数（テストを再現可能にし、ミューテーション結果を安定させる）。
-function makeRng(seed: number): () => number
-{
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s;
-  };
-}
-
-function fillBytes(n: number, seed: number): Uint8Array
-{
-  const r = makeRng(seed);
-  const a = new Uint8Array(n);
-  for(let i = 0; i < n; i++)
-  {
-    a[i] = r() & 0xff;
-  }
-  return a;
-}
+import * as TestUtil from "photon-core/tests/TestUtil";
 
 describe("Letter", () => {
   it("往復で全フィールドを保持する", () => {
-    const payload = fillBytes(40, 2);
+    const payload = TestUtil.fillBytes(40, 2);
     const letter = {
       dataType: 0xdeadbeef,
       sessionId: 0xabcd,

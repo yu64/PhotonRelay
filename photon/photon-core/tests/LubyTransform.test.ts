@@ -1,33 +1,13 @@
 import { describe, it, expect } from "vitest";
 import * as LubyTransform from "photon-core/envelope/LubyTransform";
-
-// 決定的な擬似乱数（テストを再現可能にし、ミューテーション結果を安定させる）。
-function makeRng(seed: number): () => number
-{
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s;
-  };
-}
-
-function fillBytes(n: number, seed: number): Uint8Array
-{
-  const r = makeRng(seed);
-  const a = new Uint8Array(n);
-  for(let i = 0; i < n; i++)
-  {
-    a[i] = r() & 0xff;
-  }
-  return a;
-}
+import * as TestUtil from "photon-core/tests/TestUtil";
 
 describe("LubyTransform", () => {
   it("順不同＋重複＋3割ロスでも byte一致で復元", () => {
-    const data = fillBytes(3000, 7);
+    const data = TestUtil.fillBytes(3000, 7);
     const enc = new LubyTransform.LtEncoder(data, 80);
     const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
-    const rng = makeRng(99);
+    const rng = TestUtil.makeRng(99);
     const order: number[] = [];
     for(let s = 0; s < enc.k * 4; s++)
     {
@@ -59,7 +39,7 @@ describe("LubyTransform", () => {
   });
 
   it("K=1 は全 symbol が同一（単一ブロック経路）", () => {
-    const data = fillBytes(50, 3);
+    const data = TestUtil.fillBytes(50, 3);
     const enc = new LubyTransform.LtEncoder(data, 256);
 
     const s0 = enc.createSymbol(0);
@@ -72,7 +52,7 @@ describe("LubyTransform", () => {
   });
 
   it("未完了は result throw・progress 0", () => {
-    const data = fillBytes(500, 1);
+    const data = TestUtil.fillBytes(500, 1);
     const enc = new LubyTransform.LtEncoder(data, 64);
 
     const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
@@ -82,7 +62,7 @@ describe("LubyTransform", () => {
   });
 
   it("完了で progress 1", () => {
-    const data = fillBytes(500, 1);
+    const data = TestUtil.fillBytes(500, 1);
     const enc = new LubyTransform.LtEncoder(data, 64);
     const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
 
@@ -109,7 +89,7 @@ describe("LubyTransform", () => {
   });
 
   it("payload の長さが前と違えば throw", () => {
-    const data = fillBytes(500, 1);
+    const data = TestUtil.fillBytes(500, 1);
     const enc = new LubyTransform.LtEncoder(data, 64);
     const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
     dec.addSymbol(0, enc.createSymbol(0));
@@ -137,7 +117,7 @@ describe("countToComplete", () => {
   it("中身を使って復号したときと同じ枚数になる", () => {
     for(const n of [1, 255, 256, 257, 3000, 20000])
     {
-      const enc = new LubyTransform.LtEncoder(fillBytes(n, n), 256);
+      const enc = new LubyTransform.LtEncoder(TestUtil.fillBytes(n, n), 256);
       const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
 
       let count = 0;

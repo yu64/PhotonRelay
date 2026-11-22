@@ -10,6 +10,7 @@ import * as path from "node:path";
 import { LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import { DataFormat } from "photon-core/DataFormat";
+import * as HexUtil from "photon-core/tests/HexUtil";
 
 // fixtures/vectors.json の形。
 interface Vectors
@@ -60,30 +61,10 @@ const here = path.dirname(url.fileURLToPath(import.meta.url));
 const vectorsPath = path.join(here, "..", "..", "..", "fixtures", "vectors.json");
 const vectors: Vectors = JSON.parse(fs.readFileSync(vectorsPath, "utf8"));
 
-function hexToBytes(h: string): Uint8Array<ArrayBuffer>
-{
-  const a = new Uint8Array(h.length / 2);
-  for(let i = 0; i < a.length; i++)
-  {
-    a[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
-  }
-  return a;
-}
-
-function bytesToHex(b: Uint8Array): string
-{
-  let s = "";
-  for(let i = 0; i < b.length; i++)
-  {
-    s += b[i].toString(16).padStart(2, "0");
-  }
-  return s;
-}
-
 describe("Python とバイト一致するか（JS↔Python）", () => {
   for(const fountainCase of vectors.cases)
   {
-    const data = hexToBytes(fountainCase.dataHex);
+    const data = HexUtil.hexToBytes(fountainCase.dataHex);
 
     it(`fountain の符号化が Python とバイト一致する（K=${fountainCase.k}）`, () => {
       const encoder = new LtEncoder(data, fountainCase.blockSize);
@@ -92,7 +73,7 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
       expect(encoder.totalLen).toBe(fountainCase.totalLen);
       for(const row of fountainCase.fountain)
       {
-        expect(bytesToHex(encoder.createSymbol(row.seed))).toBe(row.symbolHex);
+        expect(HexUtil.bytesToHex(encoder.createSymbol(row.seed))).toBe(row.symbolHex);
       }
     });
 
@@ -101,7 +82,7 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
 
       for(const row of fountainCase.fountain)
       {
-        decoder.addSymbol(row.seed, hexToBytes(row.symbolHex));
+        decoder.addSymbol(row.seed, HexUtil.hexToBytes(row.symbolHex));
         if(decoder.isDone())
         {
           break;
@@ -109,7 +90,7 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
       }
 
       expect(decoder.isDone()).toBe(true);
-      expect(bytesToHex(decoder.getResult())).toBe(fountainCase.dataHex);
+      expect(HexUtil.bytesToHex(decoder.getResult())).toBe(fountainCase.dataHex);
     });
   }
 
@@ -124,12 +105,12 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
         seed: frame.seed,
         k: frame.k,
         totalLen: frame.total_len,
-        payload: hexToBytes(frame.payloadHex),
+        payload: HexUtil.hexToBytes(frame.payloadHex),
       };
 
       const wire = Letter.encode(letter);
 
-      expect(bytesToHex(wire)).toBe(frame.wireHex);
+      expect(HexUtil.bytesToHex(wire)).toBe(frame.wireHex);
     }
   });
 
@@ -138,7 +119,7 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
   it.skip("Python が作った Letter を全フィールドで復号できる", () => {
     for(const frame of vectors.frames)
     {
-      const wire = hexToBytes(frame.wireHex);
+      const wire = HexUtil.hexToBytes(frame.wireHex);
 
       const decoded = Letter.decode(wire);
 
@@ -147,31 +128,31 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
       expect(decoded.seed).toBe(frame.seed);
       expect(decoded.k).toBe(frame.k);
       expect(decoded.totalLen).toBe(frame.total_len);
-      expect(bytesToHex(decoded.payload)).toBe(frame.payloadHex);
+      expect(HexUtil.bytesToHex(decoded.payload)).toBe(frame.payloadHex);
     }
   });
 
   it("ファイルの形式が Python とバイト一致する", () => {
     for(const envelope of vectors.envelopes)
     {
-      const data = hexToBytes(envelope.dataHex);
+      const data = HexUtil.hexToBytes(envelope.dataHex);
 
       const wrapped = DataFormat.FILE.encode({ name: envelope.name, data });
 
-      expect(bytesToHex(wrapped)).toBe(envelope.wrappedHex);
+      expect(HexUtil.bytesToHex(wrapped)).toBe(envelope.wrappedHex);
     }
   });
 
   it("Python が作ったファイルの形式から、名前とデータが戻る", () => {
     for(const envelope of vectors.envelopes)
     {
-      const wrapped = hexToBytes(envelope.wrappedHex);
+      const wrapped = HexUtil.hexToBytes(envelope.wrappedHex);
 
       const got = DataFormat.FILE.decode(wrapped);
 
       expect(got).not.toBeNull();
       expect(got!.name).toBe(envelope.name);
-      expect(bytesToHex(got!.data)).toBe(envelope.dataHex);
+      expect(HexUtil.bytesToHex(got!.data)).toBe(envelope.dataHex);
     }
   });
 });

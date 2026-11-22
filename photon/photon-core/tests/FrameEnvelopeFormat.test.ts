@@ -2,18 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { MergeResult } from "photon-core/EnvelopeFormat";
 import { FrameEnvelopeFormat } from "photon-core/envelope/FrameEnvelopeFormat";
 import * as Letter from "photon-core/envelope/Letter";
-
-function fillBytes(n: number, seed: number): Uint8Array
-{
-  const out = new Uint8Array(n);
-  let x = seed;
-  for(let i = 0; i < n; i++)
-  {
-    x = (x * 1103515245 + 12345) >>> 0;
-    out[i] = x >>> 24;
-  }
-  return out;
-}
+import * as TestUtil from "photon-core/tests/TestUtil";
 
 // 決まった順に並べ替える（毎回同じ結果になるように）。
 function shuffle<T>(items: T[], seed: number): T[]
@@ -63,7 +52,7 @@ const frame = new FrameEnvelopeFormat(256);
 
 describe("FrameEnvelopeFormat", () => {
   it("先頭から completeCount 枚で戻せる", () => {
-    const body = fillBytes(3000, 1);
+    const body = TestUtil.fillBytes(3000, 1);
 
     const split = frame.split(body, "test.a");
     const parts = split.parts.take(split.completeCount).toArray();
@@ -75,7 +64,7 @@ describe("FrameEnvelopeFormat", () => {
   });
 
   it("順番ばらばら・抜け・重複があっても戻せる", () => {
-    const body = fillBytes(5000, 2);
+    const body = TestUtil.fillBytes(5000, 2);
     const split = frame.split(body, "test.a");
     const parts = split.parts.take(split.completeCount * 3).toArray()
       .filter((_, i) => i % 3 !== 0);
@@ -88,7 +77,7 @@ describe("FrameEnvelopeFormat", () => {
   });
 
   it("途中は reading で、割合が増えていく", () => {
-    const split = frame.split(fillBytes(2000, 3), "test.a");
+    const split = frame.split(TestUtil.fillBytes(2000, 3), "test.a");
     const parts = split.parts.take(split.completeCount).toArray();
 
     const results = feed(frame.createMerger(["test.a"]), parts);
@@ -105,8 +94,8 @@ describe("FrameEnvelopeFormat", () => {
   });
 
   it("違う種類・違う送信が混ざっても、それぞれ戻せる", () => {
-    const a = fillBytes(1500, 4);
-    const b = fillBytes(900, 5);
+    const a = TestUtil.fillBytes(1500, 4);
+    const b = TestUtil.fillBytes(900, 5);
     const splitA = frame.split(a, "test.a");
     const splitB = frame.split(b, "test.b");
     const parts = [
@@ -126,12 +115,12 @@ describe("FrameEnvelopeFormat", () => {
 
   it("同じ種類の新しい送信が来たら、前の送信は捨て、その封書はもう読まない", () => {
     const merge = frame.createMerger(["test.a"]);
-    const oldSplit = frame.split(fillBytes(3000, 14), "test.a");
+    const oldSplit = frame.split(TestUtil.fillBytes(3000, 14), "test.a");
     const old = oldSplit.parts.take(30).toArray();
     const oldSessionId = Letter.decode(old[0]).sessionId;
     // take は元の iterator を閉じるので、1回で配列にする。
     const next = splitOtherSession(
-      () => frame.split(fillBytes(3000, 15), "test.a").parts.take(1).toArray(),
+      () => frame.split(TestUtil.fillBytes(3000, 15), "test.a").parts.take(1).toArray(),
       oldSessionId
     );
 
@@ -146,10 +135,10 @@ describe("FrameEnvelopeFormat", () => {
 
   it("捨てた送信の封書があとで来ても読まず、新しい送信の途中を捨て返さない", () => {
     const merge = frame.createMerger(["test.a"]);
-    const oldSplit = frame.split(fillBytes(3000, 16), "test.a");
+    const oldSplit = frame.split(TestUtil.fillBytes(3000, 16), "test.a");
     const old = oldSplit.parts.take(20).toArray();
     const oldSessionId = Letter.decode(old[0]).sessionId;
-    const body = fillBytes(3000, 17);
+    const body = TestUtil.fillBytes(3000, 17);
     const nextParts = splitOtherSession(
       () => {
         const next = frame.split(body, "test.a");
@@ -210,7 +199,7 @@ describe("FrameEnvelopeFormat", () => {
   });
 
   it("受け取らない種類は skip", () => {
-    const split = frame.split(fillBytes(100, 6), "test.other");
+    const split = frame.split(TestUtil.fillBytes(100, 6), "test.other");
     const parts = split.parts.take(20).toArray();
 
     const results = feed(frame.createMerger(["test.a"]), parts);
@@ -222,14 +211,14 @@ describe("FrameEnvelopeFormat", () => {
     const merge = frame.createMerger(["test.a"]);
 
     const shortResult = merge(new Uint8Array([1, 2, 3]));
-    const noiseResult = merge(fillBytes(300, 8));
+    const noiseResult = merge(TestUtil.fillBytes(300, 8));
 
     expect(shortResult.type).toBe("skip");
     expect(noiseResult.type).toBe("skip");
   });
 
   it("揃った後に届いたものは skip", () => {
-    const split = frame.split(fillBytes(500, 9), "test.a");
+    const split = frame.split(TestUtil.fillBytes(500, 9), "test.a");
     const merge = frame.createMerger(["test.a"]);
     const parts = split.parts.take(split.completeCount + 5).toArray();
 
@@ -253,7 +242,7 @@ describe("FrameEnvelopeFormat", () => {
 
   it("揃う前の同じ seed の重複と、同じ送信なのに長さの食い違う封書は skip", () => {
     const merge = frame.createMerger(["test.a"]);
-    const split = frame.split(fillBytes(1000, 11), "test.a");
+    const split = frame.split(TestUtil.fillBytes(1000, 11), "test.a");
     const [part, next] = split.parts.take(2).toArray();
     // k は同じ（4）まま totalLen だけ違う、形は正しい封書。
     const letter = Letter.decode(next);
@@ -269,7 +258,7 @@ describe("FrameEnvelopeFormat", () => {
   });
 
   it("どの blockSize でも、同じ設定の封筒どうしで戻せる", () => {
-    const body = fillBytes(1000, 12);
+    const body = TestUtil.fillBytes(1000, 12);
     for(const blockSize of [1, 100, 1000, 4096])
     {
       const format = new FrameEnvelopeFormat(blockSize);
@@ -286,7 +275,7 @@ describe("FrameEnvelopeFormat", () => {
   it("blockSize の違う封筒の封書は、k が合っていても skip", () => {
     // 500 バイトなら、blockSize 250 でも 256 でも k は 2。
     const other = new FrameEnvelopeFormat(250);
-    const split = other.split(fillBytes(500, 13), "test.a");
+    const split = other.split(TestUtil.fillBytes(500, 13), "test.a");
     const parts = split.parts.take(split.completeCount).toArray();
 
     const results = feed(frame.createMerger(["test.a"]), parts);
@@ -304,7 +293,7 @@ describe("FrameEnvelopeFormat", () => {
 
   it("payload の長さや k が送信の決まりに合わない封書は skip", () => {
     const merge = frame.createMerger(["test.a"]);
-    const split = frame.split(fillBytes(1000, 10), "test.a");
+    const split = frame.split(TestUtil.fillBytes(1000, 10), "test.a");
     const letter = Letter.decode(split.parts.take(1).toArray()[0]);
     const payload = letter.payload.subarray(0, 100);
     const shortPayload = Letter.encode({ ...letter, payload });
