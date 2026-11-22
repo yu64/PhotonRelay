@@ -1,5 +1,10 @@
 {
   "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // tests/ の中は photon-core のテストだけが読む。
+    // package.json の exports で、この条件のときだけ開けている。
+    "customConditions": ["photon-test"]
+  },
   "include": ["**/*.ts"],
   "exclude": ["node_modules"]
 }
