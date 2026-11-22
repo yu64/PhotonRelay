@@ -6,7 +6,8 @@ import type { CodeFormat, DataFormat, SvgImage } from "photon-core";
 // 噴水符号の絵は終わりなく新しく、何周目という区切りが無い。
 export interface SenderState
 {
-  // 今出している分。content が null か停止中なら空。
+  // 今出している分。content が null か停止中、
+  // sheetSize か interval が正しくないなら空。
   // markup は CodeFormat.draw が作った SVG の文字列。
   // 送る中身の文字を入れないのが SvgImage の約束なので、
   // そのまま DOM に入れてよい。
@@ -44,14 +45,11 @@ export function useSender<TContent, TProgress>(
 ): SenderState
 {
   const { codeFormat, sheetSize, interval, isRunning } = options;
-  if(!Number.isInteger(sheetSize) || sheetSize < 1)
-  {
-    throw new Error(`sheetSize は 1 以上の整数にする（${sheetSize}）`);
-  }
-  if(!Number.isFinite(interval) || interval <= 0)
-  {
-    throw new Error(`interval は 0 より大きい数にする（${interval}）`);
-  }
+  // sheetSize は 1 以上の整数、interval は 0 より大きい数のときだけ出す。
+  // 設定の入力欄の値をそのまま渡しても、画面ごと落ちないよう、
+  // 例外にはせず、止めているのと同じく何も出さない。
+  const isValid = Number.isInteger(sheetSize) && sheetSize >= 1
+    && Number.isFinite(interval) && interval > 0;
   // React は useMemo の結果を捨てて作り直してもよいことになっている。
   // それでも、今は捨てないものとして使う。
   // 捨てられると送信が作り直され、受信側の集めかけが無駄になる。
@@ -67,7 +65,7 @@ export function useSender<TContent, TProgress>(
   // 送信が変わった直後に前の絵を出さないようにする。
   const [shown, setShown] = useState<Shown | null>(null);
   useEffect(() => {
-    if(codes === null || !isRunning)
+    if(codes === null || !isRunning || !isValid)
     {
       return;
     }
@@ -79,8 +77,8 @@ export function useSender<TContent, TProgress>(
     return () => {
       clearInterval(timer);
     };
-  }, [codes, sheetSize, interval, isRunning]);
-  const isShowing = isRunning && shown !== null && shown.codes === codes;
+  }, [codes, sheetSize, interval, isRunning, isValid]);
+  const isShowing = isRunning && isValid && shown !== null && shown.codes === codes;
   return { sheet: (isShowing ? shown.sheet : EMPTY) };
 }
 

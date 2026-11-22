@@ -317,29 +317,49 @@ describe("useSender", () => {
     expect(seedOf(result.current.sheet[0])).toBe(0);
   });
 
-  it("sheetSize が 1 以上の整数でなければ投げる", () => {
+  it("sheetSize が 1 以上の整数でなければ、投げずに何も出さない", () => {
     for(const sheetSize of [0, 1.5, Number.NaN])
     {
-      const renderBad = () => render({
+      const { result } = render({
         content: "hello",
         isRunning: true,
         sheetSize,
       });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
 
-      expect(renderBad).toThrow(/sheetSize/);
+      expect(result.current.sheet).toEqual([]);
+      cleanup();
     }
   });
 
-  it("interval が 0 より大きい有限の数でなければ投げる", () => {
+  it("interval が 0 より大きい有限の数でなければ、投げずに何も出さない", () => {
     for(const interval of [0, -1, Number.NaN, Number.POSITIVE_INFINITY])
     {
-      const renderBad = () => render({
+      const { result } = render({
         content: "hello",
         isRunning: true,
         interval,
       });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
 
-      expect(renderBad).toThrow(/interval/);
+      expect(result.current.sheet).toEqual([]);
+      cleanup();
     }
+  });
+
+  it("正しくない値を直せば、出し始める", () => {
+    const { result, rerender } = render({
+      content: "hello",
+      isRunning: true,
+      sheetSize: 0,
+    });
+
+    rerender({ content: "hello", isRunning: true, sheetSize: 2 });
+
+    expect(result.current.sheet.map(seedOf)).toEqual([0, 1]);
   });
 });
