@@ -39,7 +39,7 @@ describe("UrlEnvelopeFormat", () => {
     expect(secondResult.type).toBe("skip");
   });
 
-  it("同じ種類の別のものを挟めば、同じものをまた読める", () => {
+  it("同じ種類の別のものを挟んでも、前に戻したものはもう読まない", () => {
     const format = new UrlEnvelopeFormat(BASE);
     const partA = getFirstPart(format, new Uint8Array([1]), "app.x");
     const partB = getFirstPart(format, new Uint8Array([2]), "app.x");
@@ -48,10 +48,23 @@ describe("UrlEnvelopeFormat", () => {
     const firstA = merge(partA);
     const firstB = merge(partB);
     const secondA = merge(partA);
+    const secondB = merge(partB);
 
     expect(firstA.type).toBe("finish");
     expect(firstB.type).toBe("finish");
-    expect(secondA).toEqual({
+    expect(secondA.type).toBe("skip");
+    expect(secondB.type).toBe("skip");
+  });
+
+  it("merger を作り直せば、同じものをまた読める", () => {
+    const format = new UrlEnvelopeFormat(BASE);
+    const part = getFirstPart(format, new Uint8Array([1]), "app.x");
+
+    const first = format.createMerger(["app.x"])(part);
+    const again = format.createMerger(["app.x"])(part);
+
+    expect(first.type).toBe("finish");
+    expect(again).toEqual({
       type: "finish",
       dataType: "app.x",
       body: new Uint8Array([1]),
