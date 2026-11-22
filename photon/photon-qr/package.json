@@ -17,7 +17,7 @@
     "zxing-wasm": "^3.1.6"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^22.20.5",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"
   }
