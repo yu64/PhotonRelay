@@ -1,3 +1,4 @@
+// QR のモジュール（マス）の並びを作る処理をまとめるファイル。
 import qrcode from "qrcode-generator";
 
 // QR の誤り訂正の強さ。強いほど汚れに強いが、1枚に入る量は減る。

@@ -47,15 +47,16 @@ const markedCodeFormat: CodeFormat = {
   detect: codeFormat.detect,
 };
 
-// 封書（設計書 §9）の session_id（5〜6バイト目）と seed（7〜10バイト目）。
+// 封書（設計書 §9）の session_id。5〜6バイト目で、16進なので位置は2倍。
 function sessionOf(image: SvgImage): string
 {
-  return image.markup.slice(10, 14);
+  return image.markup.slice(5 * 2, 7 * 2);
 }
 
+// 封書（設計書 §9）の seed。7〜10バイト目で、16進なので位置は2倍。
 function seedOf(image: SvgImage): number
 {
-  return parseInt(image.markup.slice(14, 22), 16);
+  return parseInt(image.markup.slice(7 * 2, 11 * 2), 16);
 }
 
 // onRender には、描画のたびに出している分を渡す。

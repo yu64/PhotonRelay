@@ -13,6 +13,7 @@ export class TextDataFormat<TProgress> implements DataFormat<string, TProgress>
     this.envelope = envelope;
   }
 
+  // 対になっていないサロゲートは U+FFFD になる。
   public encode(content: string): Uint8Array
   {
     return new TextEncoder().encode(content);

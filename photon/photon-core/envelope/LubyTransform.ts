@@ -3,7 +3,12 @@
 // 次数サンプリングは 2^32 スケールの整数CDFで行う。
 // これで Python と「同じ seed・同じデータ → 同じ symbol バイト列」になる。
 
-type LtSymbol = [Set<number>, Uint8Array];
+// LtDecoder が持つ symbol。まだ分からない block の番号と、XOR した中身。
+interface LtSymbol
+{
+  readonly unknown: Set<number>;
+  payload: Uint8Array;
+}
 
 const MASK64 = (1n << 64n) - 1n;
 const U32 = 2 ** 32;
@@ -196,7 +201,7 @@ export class LtDecoder
     {
       return this.isDone();
     }
-    this.symbols.push([unknown, buf]);
+    this.symbols.push({ unknown, payload: buf });
     this.reduce();
     return this.isDone();
   }
@@ -237,7 +242,7 @@ export class LtDecoder
       isChanged = false;
       for(const sym of this.symbols)
       {
-        const unknown = sym[0];
+        const unknown = sym.unknown;
         if(unknown.size !== 1)
         {
           continue;
@@ -248,9 +253,9 @@ export class LtDecoder
         {
           continue;
         }
-        this.decoded[i] = sym[1];
+        this.decoded[i] = sym.payload;
         this.count++;
-        this.apply(i, sym[1]);
+        this.apply(i, sym.payload);
         isChanged = true;
       }
       this.dropSolved();
@@ -263,7 +268,7 @@ export class LtDecoder
     let n = 0;
     for(const sym of this.symbols)
     {
-      if(sym[0].size > 0)
+      if(sym.unknown.size > 0)
       {
         this.symbols[n] = sym;
         n++;
@@ -276,10 +281,10 @@ export class LtDecoder
   {
     for(const sym of this.symbols)
     {
-      const unknown = sym[0];
+      const unknown = sym.unknown;
       if(unknown.has(i))
       {
-        sym[1] = xorInto(sym[1].slice(), block);
+        sym.payload = xorInto(sym.payload.slice(), block);
         unknown.delete(i);
       }
     }

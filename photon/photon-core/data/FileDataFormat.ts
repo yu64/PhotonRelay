@@ -54,6 +54,8 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
     }
     const view = new DataView(body.buffer, body.byteOffset, body.length);
     const nameLen = view.getUint16(0, false);
+    // nameLen が本体の残りより長くても、読める所まで返す。
+    // Python 版の unwrap と同じく、壊れていても読める範囲は返すため。
     const end = Math.min(NAME_LENGTH_SIZE + nameLen, body.length);
     // 名前の UTF-8 が壊れていれば、
     // TextDataFormat と同じく戻せないものとして null にする。
