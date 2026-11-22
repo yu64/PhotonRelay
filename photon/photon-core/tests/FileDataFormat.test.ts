@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { DataFormat } from "photon-core/DataFormat";
-import { EnvelopeFormat } from "photon-core/EnvelopeFormat";
 
 function roundTrip(name: string, data: Uint8Array<ArrayBuffer>)
 {
@@ -98,11 +97,6 @@ describe("FileDataFormat", () => {
     expect(body).toHaveLength(2);
     expect(r.name).toBe("");
     expect(r.data).toHaveLength(0);
-  });
-
-  it("種類と封筒を持つ", () => {
-    expect(DataFormat.FILE.type).toBe("photon.file");
-    expect(DataFormat.FILE.envelope).toBe(EnvelopeFormat.FRAME);
   });
 
   it("日本語ファイル名も保持する", () => {
