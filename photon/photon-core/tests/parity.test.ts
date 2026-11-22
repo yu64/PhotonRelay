@@ -11,9 +11,54 @@ import { LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import { DataFormat } from "photon-core/DataFormat";
 
+// fixtures/vectors.json の形。
+interface Vectors
+{
+  readonly cases: readonly FountainCase[];
+  readonly frames: readonly FrameVector[];
+  readonly envelopes: readonly EnvelopeVector[];
+}
+
+// fountain の符号化の1件。
+interface FountainCase
+{
+  readonly blockSize: number;
+  readonly dataHex: string;
+  readonly k: number;
+  readonly totalLen: number;
+  readonly fountain: readonly FountainSymbol[];
+}
+
+// fountain の symbol の1つ。
+interface FountainSymbol
+{
+  readonly seed: number;
+  readonly symbolHex: string;
+}
+
+// Letter の1件（名前は Python の側に合わせている）。
+interface FrameVector
+{
+  readonly type: number;
+  readonly session_id: number;
+  readonly seed: number;
+  readonly k: number;
+  readonly total_len: number;
+  readonly payloadHex: string;
+  readonly wireHex: string;
+}
+
+// ファイルの形式の1件。
+interface EnvelopeVector
+{
+  readonly name: string;
+  readonly dataHex: string;
+  readonly wrappedHex: string;
+}
+
 const here = path.dirname(url.fileURLToPath(import.meta.url));
 const vectorsPath = path.join(here, "..", "..", "..", "fixtures", "vectors.json");
-const v = JSON.parse(fs.readFileSync(vectorsPath, "utf8"));
+const v: Vectors = JSON.parse(fs.readFileSync(vectorsPath, "utf8"));
 
 function hexToBytes(h: string): Uint8Array<ArrayBuffer>
 {
