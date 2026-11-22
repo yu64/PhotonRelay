@@ -107,10 +107,10 @@ describe("FrameEnvelopeFormat", () => {
 
     const done = getFinishes(feed(merge, mixed));
 
-    const byType = new Map(done.map((r) => [r.dataType, [...r.body]]));
+    const bodyDict = new Map(done.map((r) => [r.dataType, [...r.body]]));
     expect(done).toHaveLength(2);
-    expect(byType.get("test.a")).toEqual([...a]);
-    expect(byType.get("test.b")).toEqual([...b]);
+    expect(bodyDict.get("test.a")).toEqual([...a]);
+    expect(bodyDict.get("test.b")).toEqual([...b]);
   });
 
   it("同じ種類の新しい送信が来たら、前の送信は捨て、その封書はもう読まない", () => {

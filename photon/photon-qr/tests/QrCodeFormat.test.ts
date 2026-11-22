@@ -1,14 +1,14 @@
 import { describe, it, expect, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import * as fs from "node:fs";
+import * as module from "node:module";
 import { QrCodeFormat } from "photon-qr/QrCodeFormat";
 import { encodeModules } from "photon-qr/QrModules";
 import type { QrEcc } from "photon-qr/QrModules";
 
 // Node の fetch は file: を読めないので、wasm を data URL にして渡す。
-const wasmPath = createRequire(import.meta.url)
+const wasmPath = module.createRequire(import.meta.url)
   .resolve("zxing-wasm/reader/zxing_reader.wasm");
-const wasmBase64 = readFileSync(wasmPath).toString("base64");
+const wasmBase64 = fs.readFileSync(wasmPath).toString("base64");
 const wasmUrl = `data:application/wasm;base64,${wasmBase64}`;
 
 // rasterize で付ける余白のマス数と、1マスの画素数。
