@@ -44,23 +44,12 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
     // それを読み落とさないため（FrameEnvelopeFormat と同じ）。
     const finishedDict = new Map<string, string>();
     return (part) => {
-      const url = tryDecodeUtf8(part);
-      if(url == null || !url.startsWith(prefix))
+      const parsed = tryParse(part, prefix);
+      if(parsed == null || !dataTypes.includes(parsed.dataType))
       {
         return { type: "skip" };
       }
-      const rest = url.slice(prefix.length);
-      const slash = rest.indexOf("/");
-      if(slash < 0)
-      {
-        return { type: "skip" };
-      }
-      const dataType = tryDecodeUriComponent(rest.slice(0, slash));
-      const body = Base64.decodeUrl(rest.slice(slash + 1));
-      if(dataType == null || body == null || !dataTypes.includes(dataType))
-      {
-        return { type: "skip" };
-      }
+      const { url, dataType, body } = parsed;
       if(finishedDict.get(dataType) === url)
       {
         return { type: "skip" };
@@ -69,6 +58,33 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
       return { type: "finish", dataType, body };
     };
   }
+}
+
+// 読めた中身を、prefix に続く <dataType>/<本体の base64url> の形として読む。
+// この形でなければ null。
+function tryParse(
+  part: Uint8Array,
+  prefix: string
+): { url: string; dataType: string; body: Uint8Array } | null
+{
+  const url = tryDecodeUtf8(part);
+  if(url == null || !url.startsWith(prefix))
+  {
+    return null;
+  }
+  const rest = url.slice(prefix.length);
+  const slash = rest.indexOf("/");
+  if(slash < 0)
+  {
+    return null;
+  }
+  const dataType = tryDecodeUriComponent(rest.slice(0, slash));
+  const body = Base64.decodeUrl(rest.slice(slash + 1));
+  if(dataType == null || body == null)
+  {
+    return null;
+  }
+  return { url, dataType, body };
 }
 
 // 同じものを終わりなく。

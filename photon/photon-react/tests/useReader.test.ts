@@ -398,11 +398,8 @@ describe("useReader", () => {
   });
 
   it("読んでいるあいだにハンドラを差し替えたら、揃ったときは新しいハンドラを呼ぶ", async () => {
-    let finish: (value: readonly Detected[]) => void = () => undefined;
     const code = new FakeCode();
-    code.detect.mockImplementationOnce(() => new Promise((resolve) => {
-      finish = resolve;
-    }));
+    const { finish } = code.hold();
     const received: string[] = [];
     const { result, rerender } = render(
       code,
@@ -499,11 +496,8 @@ describe("useReader", () => {
   // MARK: read の重なり
 
   it("前の read の途中に呼ばれた read は読まない", async () => {
-    let finish: (value: readonly Detected[]) => void = () => undefined;
     const code = new FakeCode();
-    code.detect.mockImplementationOnce(() => new Promise((resolve) => {
-      finish = resolve;
-    }));
+    const { finish } = code.hold();
     const { result } = render(
       code,
       {
@@ -535,11 +529,8 @@ describe("useReader", () => {
   });
 
   it("読んでいるあいだに止めて動かし直したら、その read の結果は捨てる", async () => {
-    let finish: (value: readonly Detected[]) => void = () => undefined;
     const code = new FakeCode();
-    code.detect.mockImplementationOnce(() => new Promise((resolve) => {
-      finish = resolve;
-    }));
+    const { finish } = code.hold();
     const received: string[] = [];
     const handlers = [on(DataFormat.TEXT, (text) => received.push(text))];
     const { result, rerender } = render(code, { handlers, enabled: true });
@@ -569,11 +560,8 @@ describe("useReader", () => {
   });
 
   it("読んでいるあいだに止めて動かし直したら、その read の失敗も error に出さない", async () => {
-    let fail: (reason: unknown) => void = () => undefined;
     const code = new FakeCode();
-    code.detect.mockImplementationOnce(() => new Promise((_, reject) => {
-      fail = reject;
-    }));
+    const { fail } = code.hold();
     const handlers = [on(DataFormat.TEXT, () => undefined)];
     const { result, rerender } = render(code, { handlers, enabled: true });
 
@@ -594,11 +582,8 @@ describe("useReader", () => {
   });
 
   it("外したあとに読み終わった read は、ハンドラを呼ばない", async () => {
-    let finish: (value: readonly Detected[]) => void = () => undefined;
     const code = new FakeCode();
-    code.detect.mockImplementationOnce(() => new Promise((resolve) => {
-      finish = resolve;
-    }));
+    const { finish } = code.hold();
     const received: string[] = [];
     const { result, unmount } = render(
       code,
@@ -775,4 +760,26 @@ class FakeCode implements CodeFormat
   {
     this.queue.push(...next);
   }
+
+  // 次の detect を待たせる。返した finish か fail で、あとから終わらせる。
+  public hold(): HeldDetect
+  {
+    let resolveDetect: (value: readonly Detected[]) => void = () => undefined;
+    let rejectDetect: (reason: unknown) => void = () => undefined;
+    this.detect.mockImplementationOnce(() => new Promise((resolve, reject) => {
+      resolveDetect = resolve;
+      rejectDetect = reject;
+    }));
+    return {
+      finish: (value) => resolveDetect(value),
+      fail: (reason) => rejectDetect(reason),
+    };
+  }
+}
+
+// FakeCode.hold で待たせた detect を終わらせるもの。
+interface HeldDetect
+{
+  readonly finish: (value: readonly Detected[]) => void;
+  readonly fail: (reason: unknown) => void;
 }

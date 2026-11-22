@@ -27,8 +27,15 @@ function fillBytes(n: number, seed: number): Uint8Array
   return a;
 }
 
-// マス目を、余白 margin マス・1マス scale 画素の白黒の画像にする。
+// 白だけの画像。
 // ImageData の無い Node 用に、形だけ合わせる。
+function createBlank(width: number, height: number): ImageData
+{
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  return { width, height, data, colorSpace: "srgb" };
+}
+
+// マス目を、余白 margin マス・1マス scale 画素の白黒の画像にする。
 function rasterize(
   modules: boolean[][],
   margin: number,
@@ -36,7 +43,8 @@ function rasterize(
 ): ImageData
 {
   const size = (modules.length + margin * 2) * scale;
-  const data = new Uint8ClampedArray(size * size * 4).fill(255);
+  const image = createBlank(size, size);
+  const data = image.data;
   for(let y = 0; y < size; y++)
   {
     for(let x = 0; x < size; x++)
@@ -52,7 +60,7 @@ function rasterize(
       }
     }
   }
-  return { width: size, height: size, data, colorSpace: "srgb" };
+  return image;
 }
 
 // 2枚を横に並べる。
@@ -60,7 +68,8 @@ function sideBySide(a: ImageData, b: ImageData): ImageData
 {
   const width = a.width + b.width;
   const height = Math.max(a.height, b.height);
-  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const image = createBlank(width, height);
+  const data = image.data;
   for(let y = 0; y < height; y++)
   {
     if(y < a.height)
@@ -74,14 +83,7 @@ function sideBySide(a: ImageData, b: ImageData): ImageData
       data.set(line, (y * width + a.width) * 4);
     }
   }
-  return { width, height, data, colorSpace: "srgb" };
-}
-
-// 白だけの画像。
-function createBlank(width: number, height: number): ImageData
-{
-  const data = new Uint8ClampedArray(width * height * 4).fill(255);
-  return { width, height, data, colorSpace: "srgb" };
+  return image;
 }
 
 // draw の SVG の黒マスを、1マスずつの [列, 行] にする。

@@ -11,6 +11,7 @@ import { crc32 } from "photon-core/util/Crc32";
 // 届いた封書を、同じ種類・同じ送信ごとにまとめて組み立てる。
 interface Session
 {
+  readonly sessionId: number;
   readonly decoder: LubyTransform.LtDecoder;
   readonly seeds: Set<number>;
 }
@@ -78,31 +79,19 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
     dataTypes: readonly string[]
   ): (part: Uint8Array) => MergeResult<number>
   {
-    const dataTypeDict = new Map<number, string>();
-    for(const dataType of dataTypes)
-    {
-      const hash = hashDataType(dataType);
-      const other = dataTypeDict.get(hash);
-      if(other != null && other !== dataType)
-      {
-        throw new Error(
-          `中身の種類 "${other}" と "${dataType}" は、封書の上で見分けられない（crc32 が同じ）`
-        );
-      }
-      dataTypeDict.set(hash, dataType);
-    }
-    const sessionDict = new Map<string, Session>();
+    const dataTypeDict = createDataTypeDict(dataTypes);
     // 種類ごとの、いま組み立てている送信。
     // 同じ種類の新しい送信が来たら、前の送信（送る側が作り直した）の途中を捨てる。
-    const currentDict = new Map<number, string>();
-    // 種類ごとの、直前に揃えたか捨てた送信。印だけ残し、その封書はもう読まない。
+    const sessionDict = new Map<number, Session>();
+    // 種類ごとの、直前に揃えたか捨てた送信の sessionId。
+    // 印だけ残し、その封書はもう読まない。
     // 揃ったあとも映り続ける絵や、
     // 送信の切り替わりの1コマに混ざった前の絵を読まないため。
     // 直前の1つだけにするのは、sessionId（16ビットの乱数）が、
     // 昔の送信とたまたま同じになった新しい送信を読み落とさないため。
     // 直前の送信とたまたま同じ番号になった新しい送信は揃わない。
     // そうなるのは、送信1回ごとに 1/65536。
-    const closedDict = new Map<number, string>();
+    const closedDict = new Map<number, number>();
     return (part) => {
       const letter = tryDecode(part);
       if(letter == null || !isWellFormed(letter, this.blockSize))
@@ -114,26 +103,23 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       {
         return { type: "skip" };
       }
-      const key = `${letter.dataType}:${letter.sessionId}`;
-      if(closedDict.get(letter.dataType) === key)
+      if(closedDict.get(letter.dataType) === letter.sessionId)
       {
         return { type: "skip" };
       }
-      let session = sessionDict.get(key);
-      if(session == null)
+      let session = sessionDict.get(letter.dataType);
+      if(session == null || session.sessionId !== letter.sessionId)
       {
-        const previous = currentDict.get(letter.dataType);
-        if(previous != null)
+        if(session != null)
         {
-          sessionDict.delete(previous);
-          closedDict.set(letter.dataType, previous);
+          closedDict.set(letter.dataType, session.sessionId);
         }
-        currentDict.set(letter.dataType, key);
         session = {
+          sessionId: letter.sessionId,
           decoder: new LubyTransform.LtDecoder(letter.k, letter.totalLen),
           seeds: new Set(),
         };
-        sessionDict.set(key, session);
+        sessionDict.set(letter.dataType, session);
       }
       // 同じ seed の重複と、同じ送信なのに長さの食い違うものは読まない。
       if(
@@ -146,9 +132,8 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       session.seeds.add(letter.seed);
       if(session.decoder.addSymbol(letter.seed, letter.payload))
       {
-        sessionDict.delete(key);
-        currentDict.delete(letter.dataType);
-        closedDict.set(letter.dataType, key);
+        sessionDict.delete(letter.dataType);
+        closedDict.set(letter.dataType, letter.sessionId);
         return {
           type: "finish",
           dataType,
@@ -162,6 +147,28 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       };
     };
   }
+}
+
+// 中身の種類の名前を、封書に書く crc32 から引けるようにする。
+// crc32 が同じになる2つの名前は、封書の上で見分けられないので例外。
+function createDataTypeDict(
+  dataTypes: readonly string[]
+): Map<number, string>
+{
+  const dataTypeDict = new Map<number, string>();
+  for(const dataType of dataTypes)
+  {
+    const hash = hashDataType(dataType);
+    const other = dataTypeDict.get(hash);
+    if(other != null && other !== dataType)
+    {
+      throw new Error(
+        `中身の種類 "${other}" と "${dataType}" は、封書の上で見分けられない（crc32 が同じ）`
+      );
+    }
+    dataTypeDict.set(hash, dataType);
+  }
+  return dataTypeDict;
 }
 
 // この封筒の正しい送信から出てくる形か。

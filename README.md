@@ -49,7 +49,7 @@ photon（TypeScript）:
 npm run typecheck    # photon の全パッケージ
 npm run lint         # ESLint（package.json に無い import・相対パスの import を禁止）
 npm test             # Vitest（photon-core の単体＋parity、photon-qr の読み戻し、photon-react の hook）
-npm run mutation     # Stryker（LT・封書・Base64・CRC-32・封筒・データ形式のミューテーション）
+npm run mutation     # Stryker（photon-core の実装の全ファイルのミューテーション）
 ```
 
 parity（TS↔Python のバイト一致）は、先に Python でベクタを生成する:

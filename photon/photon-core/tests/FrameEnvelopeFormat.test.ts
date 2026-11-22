@@ -42,6 +42,23 @@ function finishes(results: MergeResult<number>[])
   return results.flatMap((r) => (r.type === "finish" ? [r] : []));
 }
 
+// split で断片を作り、sessionId が other と違うものになるまで作り直す。
+// sessionId は 16 ビットの乱数なので、たまたま同じになることがある。
+function splitOtherSession(
+  createParts: () => Uint8Array[],
+  other: number
+): Uint8Array[]
+{
+  for(;;)
+  {
+    const parts = createParts();
+    if(Letter.decode(parts[0]).sessionId !== other)
+    {
+      return parts;
+    }
+  }
+}
+
 const frame = new FrameEnvelopeFormat(256);
 
 describe("FrameEnvelopeFormat", () => {
@@ -112,17 +129,11 @@ describe("FrameEnvelopeFormat", () => {
     const oldSplit = frame.split(fillBytes(3000, 14), "test.a");
     const old = oldSplit.parts.take(30).toArray();
     const oldSessionId = Letter.decode(old[0]).sessionId;
-    // sessionId は 16 ビットの乱数なので、たまたま同じなら作り直す。
     // take は元の iterator を閉じるので、1回で配列にする。
-    const splitNext = () => {
-      const split = frame.split(fillBytes(3000, 15), "test.a");
-      return split.parts.take(1).toArray();
-    };
-    let next = splitNext();
-    while(Letter.decode(next[0]).sessionId === oldSessionId)
-    {
-      next = splitNext();
-    }
+    const next = splitOtherSession(
+      () => frame.split(fillBytes(3000, 15), "test.a").parts.take(1).toArray(),
+      oldSessionId
+    );
 
     const oldResults = feed(merge, old.slice(0, 10));
     const nextResults = feed(merge, next);
@@ -139,13 +150,13 @@ describe("FrameEnvelopeFormat", () => {
     const old = oldSplit.parts.take(20).toArray();
     const oldSessionId = Letter.decode(old[0]).sessionId;
     const body = fillBytes(3000, 17);
-    let next = frame.split(body, "test.a");
-    let nextParts = next.parts.take(next.completeCount).toArray();
-    while(Letter.decode(nextParts[0]).sessionId === oldSessionId)
-    {
-      next = frame.split(body, "test.a");
-      nextParts = next.parts.take(next.completeCount).toArray();
-    }
+    const nextParts = splitOtherSession(
+      () => {
+        const next = frame.split(body, "test.a");
+        return next.parts.take(next.completeCount).toArray();
+      },
+      oldSessionId
+    );
     feed(merge, old.slice(0, 10));
     // 切り替わりで、新しい送信の封書のあいだに前の送信の封書が混ざる。
     const mixed = nextParts.flatMap((part, i) => (
@@ -169,11 +180,7 @@ describe("FrameEnvelopeFormat", () => {
     };
     const first = splitOne(1);
     const firstSessionId = Letter.decode(first[0]).sessionId;
-    let second = splitOne(2);
-    while(Letter.decode(second[0]).sessionId === firstSessionId)
-    {
-      second = splitOne(2);
-    }
+    const second = splitOtherSession(() => splitOne(2), firstSessionId);
     // 3つ目の送信の sessionId を、1つ目と同じにする。
     // 16ビットの乱数なので、たまたま起きる。
     const third = Letter.decode(splitOne(3)[0]);
