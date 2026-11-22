@@ -34,7 +34,7 @@ export function countToComplete(
   delta = DEFAULT_DELTA
 ): number
 {
-  const cdf = buildCdf(k, c, delta);
+  const cdf = createCdf(k, c, delta);
   const decoded = new Array<boolean>(k).fill(false);
   // block ごとに、それを未知として含む symbol。
   const waiting: Set<number>[][] = Array.from({ length: k }, () => []);
@@ -102,10 +102,10 @@ export class LtEncoder
     this.blockSize = blockSize;
     this.k = countBlocks(this.totalLen, blockSize);
     this.blocks = this.split(data);
-    this.cdf = buildCdf(this.k, c, delta);
+    this.cdf = createCdf(this.k, c, delta);
   }
 
-  public symbol(seed: number): Uint8Array
+  public createSymbol(seed: number): Uint8Array
   {
     const out = new Uint8Array(this.blockSize);
     for(const i of selection(seed, this.k, this.cdf))
@@ -157,7 +157,7 @@ export class LtDecoder
     }
     this.k = k;
     this.totalLen = totalLen;
-    this.cdf = buildCdf(k, c, delta);
+    this.cdf = createCdf(k, c, delta);
     this.decoded = new Array<Uint8Array | null>(k).fill(null);
     this.count = 0;
     this.symbols = [];
@@ -201,25 +201,25 @@ export class LtDecoder
     return this.count === this.k;
   }
 
-  public progress(): number
+  public getProgress(): number
   {
     return this.count / this.k;
   }
 
-  public result(): Uint8Array
+  public getResult(): Uint8Array
   {
     if(!this.isDone())
     {
       throw new Error("まだ復元できていない");
     }
     const first = this.decoded[0];
-    const bs = (first !== null ? first.length : 0);
-    const out = new Uint8Array(this.k * bs);
+    const blockSize = (first !== null ? first.length : 0);
+    const out = new Uint8Array(this.k * blockSize);
     for(let i = 0; i < this.k; i++)
     {
       const block = this.decoded[i];
       if(block == null) throw new Error(`block ${i} が復元できていない`);
-      out.set(block, i * bs);
+      out.set(block, i * blockSize);
     }
     return out.slice(0, this.totalLen);
   }
@@ -295,7 +295,7 @@ class Rng
 // =============================================================================
 // MARK: Robust Soliton 分布 / 選択
 
-function buildCdf(k: number, c: number, delta: number): number[]
+function createCdf(k: number, c: number, delta: number): number[]
 {
   if(k === 1)
   {

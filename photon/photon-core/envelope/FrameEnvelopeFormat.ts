@@ -6,7 +6,7 @@ import type {
 import type { Letter as LetterData } from "photon-core/envelope/Letter";
 import * as LubyTransform from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
-import { crc32 } from "photon-core/util/Crc32";
+import { crc32 } from "photon-core/util/crc32";
 
 // 届いた封書を、同じ種類・同じ送信ごとにまとめて組み立てる。
 interface Session
@@ -67,7 +67,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       seed,
       k: encoder.k,
       totalLen: encoder.totalLen,
-      payload: encoder.symbol(seed),
+      payload: encoder.createSymbol(seed),
     });
     return {
       parts: seeds().map(toLetter),
@@ -137,13 +137,13 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
         return {
           type: "finish",
           dataType,
-          body: session.decoder.result(),
+          body: session.decoder.getResult(),
         };
       }
       return {
         type: "reading",
         dataType,
-        progress: session.decoder.progress(),
+        progress: session.decoder.getProgress(),
       };
     };
   }

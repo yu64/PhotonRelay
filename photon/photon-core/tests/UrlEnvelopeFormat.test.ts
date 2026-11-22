@@ -3,7 +3,7 @@ import { UrlEnvelopeFormat } from "photon-core/envelope/UrlEnvelopeFormat";
 
 const BASE = "https://example.test/photon/";
 
-function first(
+function getFirstPart(
   format: UrlEnvelopeFormat,
   body: Uint8Array,
   dataType: string
@@ -29,7 +29,7 @@ describe("UrlEnvelopeFormat", () => {
 
   it("同じものが何度読めても、戻すのは一度だけ", () => {
     const format = new UrlEnvelopeFormat(BASE);
-    const part = first(format, new Uint8Array([1]), "app.x");
+    const part = getFirstPart(format, new Uint8Array([1]), "app.x");
     const merge = format.createMerger(["app.x"]);
 
     const firstResult = merge(part);
@@ -41,8 +41,8 @@ describe("UrlEnvelopeFormat", () => {
 
   it("同じ種類の別のものを挟めば、同じものをまた読める", () => {
     const format = new UrlEnvelopeFormat(BASE);
-    const partA = first(format, new Uint8Array([1]), "app.x");
-    const partB = first(format, new Uint8Array([2]), "app.x");
+    const partA = getFirstPart(format, new Uint8Array([1]), "app.x");
+    const partB = getFirstPart(format, new Uint8Array([2]), "app.x");
     const merge = format.createMerger(["app.x"]);
 
     const firstA = merge(partA);
@@ -63,8 +63,8 @@ describe("UrlEnvelopeFormat", () => {
     const merge = format.createMerger(["app.x"]);
     const encode = (text: string) => new TextEncoder().encode(text);
     const other = new UrlEnvelopeFormat("https://other.test/");
-    const otherPart = first(other, new Uint8Array([1]), "app.x");
-    const unknownPart = first(format, new Uint8Array([1]), "app.y");
+    const otherPart = getFirstPart(other, new Uint8Array([1]), "app.x");
+    const unknownPart = getFirstPart(format, new Uint8Array([1]), "app.y");
     // 区切りの / が無いものは、
     // 種類の名前で始まり、残りが base64url として読めても読まない。
     const noSlash = encode(`${BASE}#abcd`);

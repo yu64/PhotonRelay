@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import * as LubyTransform from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import * as Base64 from "photon-core/util/Base64";
-import { crc32 } from "photon-core/util/Crc32";
+import { crc32 } from "photon-core/util/crc32";
 
 // 決定的な擬似乱数（テストを再現可能にし、ミューテーション結果を安定させる）。
 function makeRng(seed: number): () => number
@@ -54,20 +54,20 @@ describe("LubyTransform", () => {
       {
         continue;
       }
-      dec.addSymbol(s, enc.symbol(s));
+      dec.addSymbol(s, enc.createSymbol(s));
     }
 
     expect(dec.isDone()).toBe(true);
-    expect(dec.result()).toEqual(data);
+    expect(dec.getResult()).toEqual(data);
   });
 
   it("K=1 は全 symbol が同一（単一ブロック経路）", () => {
     const data = fillBytes(50, 3);
     const enc = new LubyTransform.LtEncoder(data, 256);
 
-    const s0 = enc.symbol(0);
-    const s5 = enc.symbol(5);
-    const s123 = enc.symbol(123);
+    const s0 = enc.createSymbol(0);
+    const s5 = enc.createSymbol(5);
+    const s123 = enc.createSymbol(123);
 
     expect(enc.k).toBe(1);
     expect(s5).toEqual(s0);
@@ -80,8 +80,8 @@ describe("LubyTransform", () => {
 
     const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
 
-    expect(() => dec.result()).toThrow();
-    expect(dec.progress()).toBe(0);
+    expect(() => dec.getResult()).toThrow();
+    expect(dec.getProgress()).toBe(0);
   });
 
   it("完了で progress 1", () => {
@@ -92,12 +92,12 @@ describe("LubyTransform", () => {
     let s = 0;
     while(!dec.isDone() && s < enc.k * 6)
     {
-      dec.addSymbol(s, enc.symbol(s));
+      dec.addSymbol(s, enc.createSymbol(s));
       s++;
     }
 
     expect(dec.isDone()).toBe(true);
-    expect(dec.progress()).toBe(1);
+    expect(dec.getProgress()).toBe(1);
   });
 
   it("blockSize と k は 1 以上の整数", () => {
@@ -115,9 +115,9 @@ describe("LubyTransform", () => {
     const data = fillBytes(500, 1);
     const enc = new LubyTransform.LtEncoder(data, 64);
     const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
-    dec.addSymbol(0, enc.symbol(0));
+    dec.addSymbol(0, enc.createSymbol(0));
 
-    const addShort = () => dec.addSymbol(1, enc.symbol(1).subarray(0, 63));
+    const addShort = () => dec.addSymbol(1, enc.createSymbol(1).subarray(0, 63));
 
     expect(addShort).toThrow(/payload の長さが違う（63、前は 64）/);
   });
@@ -146,7 +146,7 @@ describe("countToComplete", () => {
       let count = 0;
       while(!dec.isDone() && count < enc.k * 6)
       {
-        dec.addSymbol(count, enc.symbol(count));
+        dec.addSymbol(count, enc.createSymbol(count));
         count++;
       }
 

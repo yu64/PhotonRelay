@@ -210,7 +210,7 @@ export function useReader(
         mergers: running,
         boxes: NO_BOXES,
         error,
-        progress: progressOf(previous, running),
+        progress: getPreviousProgress(previous, running),
       }));
       return true;
     }
@@ -237,10 +237,10 @@ export function useReader(
         mergers: running,
         boxes: found.map((detected) => detected.box),
         error: null,
-        progress: progressOf(previous, running).update(merged),
+        progress: getPreviousProgress(previous, running).update(merged),
       }));
     }
-    deliver(merged, latest.current.handlers);
+    fireReceive(merged, latest.current.handlers);
     return true;
   }, []);
   const current = (
@@ -290,7 +290,7 @@ function mergeAll(
 // 揃ったものを、封筒と種類が合うハンドラに渡す。
 // ハンドラが投げても、同じコマで揃ったほかのものは渡す。
 // 投げたものは読み取りの失敗（error）にせず、外へ出す。
-function deliver(
+function fireReceive(
   merged: readonly Merged[],
   handlers: readonly ReadListener[]
 ): void
@@ -322,7 +322,7 @@ function deliver(
 }
 
 // 同じ merger の組の、前の途中。
-function progressOf(
+function getPreviousProgress(
   previous: ReadResult | null,
   mergers: readonly Merger[]
 ): ReadProgress

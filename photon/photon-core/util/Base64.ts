@@ -3,24 +3,24 @@
 
 export function encode(bytes: Uint8Array): string
 {
-  let s = "";
+  let binary = "";
   for(let i = 0; i < bytes.length; i++)
   {
-    s += String.fromCharCode(bytes[i]);
+    binary += String.fromCharCode(bytes[i]);
   }
-  return btoa(s);
+  return btoa(binary);
 }
 
 // base64 を戻す。戻せないときは例外を投げる。
-export function decode(str: string): Uint8Array
+export function decode(text: string): Uint8Array
 {
-  const bin = atob(str);
-  const a = new Uint8Array(bin.length);
-  for(let i = 0; i < bin.length; i++)
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for(let i = 0; i < binary.length; i++)
   {
-    a[i] = bin.charCodeAt(i);
+    bytes[i] = binary.charCodeAt(i);
   }
-  return a;
+  return bytes;
 }
 
 // base64url（+ を -、/ を _ にし、末尾の = を省く）。

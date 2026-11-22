@@ -37,7 +37,7 @@ function feed(
   return parts.map((part) => merge(part));
 }
 
-function finishes(results: MergeResult<number>[])
+function getFinishes(results: MergeResult<number>[])
 {
   return results.flatMap((r) => (r.type === "finish" ? [r] : []));
 }
@@ -67,7 +67,7 @@ describe("FrameEnvelopeFormat", () => {
 
     const split = frame.split(body, "test.a");
     const parts = split.parts.take(split.completeCount).toArray();
-    const done = finishes(feed(frame.createMerger(["test.a"]), parts));
+    const done = getFinishes(feed(frame.createMerger(["test.a"]), parts));
 
     expect(done).toHaveLength(1);
     expect(done[0].dataType).toBe("test.a");
@@ -81,7 +81,7 @@ describe("FrameEnvelopeFormat", () => {
       .filter((_, i) => i % 3 !== 0);
     const noisy = shuffle([...parts, ...parts.slice(0, 10)], 7);
 
-    const done = finishes(feed(frame.createMerger(["test.a"]), noisy));
+    const done = getFinishes(feed(frame.createMerger(["test.a"]), noisy));
 
     expect(done).toHaveLength(1);
     expect([...done[0].body]).toEqual([...body]);
@@ -116,7 +116,7 @@ describe("FrameEnvelopeFormat", () => {
     const mixed = shuffle(parts, 11);
     const merge = frame.createMerger(["test.a", "test.b"]);
 
-    const done = finishes(feed(merge, mixed));
+    const done = getFinishes(feed(merge, mixed));
 
     const byType = new Map(done.map((r) => [r.dataType, [...r.body]]));
     expect(done).toHaveLength(2);
@@ -166,7 +166,7 @@ describe("FrameEnvelopeFormat", () => {
     const results = feed(merge, mixed);
 
     const oldResults = results.slice(0, 20).filter((_, i) => i % 2 === 1);
-    const done = finishes(results);
+    const done = getFinishes(results);
     expect(oldResults.every((r) => r.type === "skip")).toBe(true);
     expect(done).toHaveLength(1);
     expect([...done[0].body]).toEqual([...body]);
@@ -193,7 +193,7 @@ describe("FrameEnvelopeFormat", () => {
     expect(firstResults[0].type).toBe("finish");
     expect(secondResults[0].type).toBe("finish");
     expect(results[0].type).toBe("finish");
-    expect(finishes(results)[0].body).toEqual(new Uint8Array([3]));
+    expect(getFinishes(results)[0].body).toEqual(new Uint8Array([3]));
   });
 
   it("本体が封書の totalLen（4バイト）で表せないほど大きければ例外", () => {
@@ -236,7 +236,7 @@ describe("FrameEnvelopeFormat", () => {
     const results = feed(merge, parts);
 
     const lateResults = results.slice(split.completeCount);
-    expect(finishes(results)).toHaveLength(1);
+    expect(getFinishes(results)).toHaveLength(1);
     expect(lateResults.every((r) => r.type === "skip")).toBe(true);
   });
 
@@ -276,7 +276,7 @@ describe("FrameEnvelopeFormat", () => {
 
       const split = format.split(body, "test.a");
       const parts = split.parts.take(split.completeCount).toArray();
-      const done = finishes(feed(format.createMerger(["test.a"]), parts));
+      const done = getFinishes(feed(format.createMerger(["test.a"]), parts));
 
       expect(done).toHaveLength(1);
       expect([...done[0].body]).toEqual([...body]);
@@ -333,7 +333,7 @@ describe("FrameEnvelopeFormat", () => {
     const split = frame.split(new Uint8Array(0), "test.a");
     const parts = split.parts.take(split.completeCount).toArray();
 
-    const done = finishes(feed(frame.createMerger(["test.a"]), parts));
+    const done = getFinishes(feed(frame.createMerger(["test.a"]), parts));
 
     expect(done).toHaveLength(1);
     expect(done[0].body.length).toBe(0);

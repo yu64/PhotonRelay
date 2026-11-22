@@ -2,7 +2,7 @@
 
 const POLYNOMIAL = 0xedb88320;
 
-const CRC_TABLE = buildTable();
+const CRC_TABLE = createTable();
 
 export function crc32(bytes: Uint8Array): number
 {
@@ -14,7 +14,7 @@ export function crc32(bytes: Uint8Array): number
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function buildTable(): Uint32Array
+function createTable(): Uint32Array
 {
   const table = new Uint32Array(256);
   for(let n = 0; n < 256; n++)

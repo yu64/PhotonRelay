@@ -1,4 +1,4 @@
-import { crc32 } from "photon-core/util/Crc32";
+import { crc32 } from "photon-core/util/crc32";
 
 // 封書（設計書 §9）の TS 実装。FRAME の封筒が1枚ずつ使う。
 // ヘッダ: magic(B) data_type(I) session_id(H) seed(I) K(I) total_len(I)。
