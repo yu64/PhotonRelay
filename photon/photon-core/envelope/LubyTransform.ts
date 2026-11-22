@@ -191,6 +191,11 @@ export class LtDecoder
         unknown.add(i);
       }
     }
+    // 全部が既知の symbol は、もう何も解けないので残さない。
+    if(unknown.size === 0)
+    {
+      return this.isDone();
+    }
     this.symbols.push([unknown, buf]);
     this.reduce();
     return this.isDone();
@@ -248,7 +253,23 @@ export class LtDecoder
         this.apply(i, sym[1]);
         isChanged = true;
       }
+      this.dropSolved();
     }
+  }
+
+  // 解き終わった symbol（unknown が空）を外し、次からなめ直さない。
+  private dropSolved(): void
+  {
+    let n = 0;
+    for(const sym of this.symbols)
+    {
+      if(sym[0].size > 0)
+      {
+        this.symbols[n] = sym;
+        n++;
+      }
+    }
+    this.symbols.length = n;
   }
 
   private apply(i: number, block: Uint8Array): void
