@@ -84,6 +84,10 @@ export class LtEncoder
     delta = DEFAULT_DELTA
   )
   {
+    if(!Number.isInteger(blockSize) || blockSize < 1)
+    {
+      throw new Error(`blockSize は 1 以上の整数にする（${blockSize}）`);
+    }
     this.totalLen = data.length;
     this.blockSize = blockSize;
     this.k = Math.max(1, Math.ceil(this.totalLen / blockSize));
@@ -135,6 +139,10 @@ export class LtDecoder
     delta = DEFAULT_DELTA
   )
   {
+    if(!Number.isInteger(k) || k < 1)
+    {
+      throw new Error(`k は 1 以上の整数にする（${k}）`);
+    }
     this.k = k;
     this.totalLen = totalLen;
     this.cdf = buildCdf(k, c, delta);

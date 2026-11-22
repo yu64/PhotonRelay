@@ -20,6 +20,15 @@ describe("TextDataFormat", () => {
     expect(decoded).toBe(text);
   });
 
+  it("先頭の BOM も消さずに往復する", () => {
+    const text = "﻿abc";
+
+    const encoded = DataFormat.TEXT.encode(text);
+    const decoded = DataFormat.TEXT.decode(encoded);
+
+    expect(decoded).toBe(text);
+  });
+
   it("UTF-8 として読めなければ null", () => {
     const body = new Uint8Array([0xff, 0xfe, 0x80]);
 

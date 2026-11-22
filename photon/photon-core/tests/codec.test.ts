@@ -99,6 +99,17 @@ describe("LubyTransform", () => {
     expect(dec.isDone()).toBe(true);
     expect(dec.progress()).toBe(1);
   });
+
+  it("blockSize と k は 1 以上の整数", () => {
+    const data = new Uint8Array([1, 2, 3]);
+    const zeroBlockSize = () => new LubyTransform.LtEncoder(data, 0);
+    const fractionBlockSize = () => new LubyTransform.LtEncoder(data, 1.5);
+    const zeroK = () => new LubyTransform.LtDecoder(0, 0);
+
+    expect(zeroBlockSize).toThrow(/blockSize は 1 以上の整数にする（0）/);
+    expect(fractionBlockSize).toThrow(/blockSize は 1 以上の整数にする（1.5）/);
+    expect(zeroK).toThrow(/k は 1 以上の整数にする（0）/);
+  });
 });
 
 describe("countToComplete", () => {
@@ -205,6 +216,35 @@ describe("Letter", () => {
 
   it("短すぎると弾く", () => {
     expect(() => Letter.decode(new Uint8Array([1, 2, 3]))).toThrow();
+  });
+
+  it("ヘッダの値が書ける範囲の外なら、書かずに弾く", () => {
+    const letter = {
+      dataType: 1,
+      sessionId: 1,
+      seed: 2,
+      k: 3,
+      totalLen: 4,
+      payload: new Uint8Array([1, 2, 3]),
+    };
+
+    const bigSessionId = () => Letter.encode({ ...letter, sessionId: 0x10000 });
+    const bigSeed = () => Letter.encode({ ...letter, seed: 0x100000000 });
+    const negativeK = () => Letter.encode({ ...letter, k: -1 });
+    const fractionTotalLen = () => Letter.encode({ ...letter, totalLen: 1.5 });
+    const largest = () => Letter.encode({
+      ...letter,
+      dataType: 0xffffffff,
+      sessionId: 0xffff,
+    });
+
+    expect(bigSessionId).toThrow(/sessionId は 0〜65535 の整数にする（65536）/);
+    expect(bigSeed).toThrow(/seed は 0〜4294967295 の整数にする（4294967296）/);
+    expect(negativeK).toThrow(/k は 0〜4294967295 の整数にする（-1）/);
+    expect(fractionTotalLen).toThrow(
+      /totalLen は 0〜4294967295 の整数にする（1.5）/
+    );
+    expect(largest).not.toThrow();
   });
 });
 

@@ -39,6 +39,25 @@ describe("UrlEnvelopeFormat", () => {
     expect(secondResult.type).toBe("skip");
   });
 
+  it("同じ種類の別のものを挟めば、同じものをまた読める", () => {
+    const format = new UrlEnvelopeFormat(BASE);
+    const partA = first(format, new Uint8Array([1]), "app.x");
+    const partB = first(format, new Uint8Array([2]), "app.x");
+    const merge = format.createMerger(["app.x"]);
+
+    const firstA = merge(partA);
+    const firstB = merge(partB);
+    const secondA = merge(partA);
+
+    expect(firstA.type).toBe("finish");
+    expect(firstB.type).toBe("finish");
+    expect(secondA).toEqual({
+      type: "finish",
+      dataType: "app.x",
+      body: new Uint8Array([1]),
+    });
+  });
+
   it("baseUrl が違う・受け取らない種類・壊れた本体は skip", () => {
     const format = new UrlEnvelopeFormat(BASE);
     const merge = format.createMerger(["app.x"]);

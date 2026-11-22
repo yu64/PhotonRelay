@@ -48,6 +48,13 @@ export function useSender<TContent, TProgress>(
   {
     throw new Error(`sheetSize は 1 以上の整数にする（${sheetSize}）`);
   }
+  if(!Number.isFinite(interval) || interval <= 0)
+  {
+    throw new Error(`interval は 0 より大きい数にする（${interval}）`);
+  }
+  // React は useMemo の結果を捨てて作り直してもよいことになっている。
+  // それでも、今は捨てないものとして使う。
+  // 捨てられると送信が作り直され、受信側の集めかけが無駄になる。
   const codes = useMemo(
     () => (
       content === null

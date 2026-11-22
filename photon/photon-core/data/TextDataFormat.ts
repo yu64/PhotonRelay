@@ -19,11 +19,13 @@ export class TextDataFormat<TProgress> implements DataFormat<string, TProgress>
   }
 
   // UTF-8 として読めなければ null。
+  // 先頭の BOM（U+FEFF）も中身として残す。送った文字列と同じにするため。
   public decode(body: Uint8Array): string | null
   {
     try
     {
-      return new TextDecoder("utf-8", { fatal: true }).decode(body);
+      const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+      return decoder.decode(body);
     }
     catch
     {

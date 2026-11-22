@@ -310,4 +310,17 @@ describe("useSender", () => {
       expect(renderBad).toThrow(/sheetSize/);
     }
   });
+
+  it("interval が 0 より大きい有限の数でなければ投げる", () => {
+    for(const interval of [0, -1, Number.NaN, Number.POSITIVE_INFINITY])
+    {
+      const renderBad = () => render({
+        content: "hello",
+        isRunning: true,
+        interval,
+      });
+
+      expect(renderBad).toThrow(/interval/);
+    }
+  });
 });

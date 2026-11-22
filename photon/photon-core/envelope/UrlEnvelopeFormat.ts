@@ -8,7 +8,7 @@ import * as Base64 from "photon-core/util/Base64";
 // URL の封筒。<baseUrl>#<dataType>/<本体の base64url> の形にする。
 // Photon 以外のカメラで読んでも、アプリが開くようにするため。
 // 1枚で必ず戻せるので completeCount は 1、途中の状態は無い。
-// baseUrl で始まらない URL、知らない種類、一度戻した URL は、
+// baseUrl で始まらない URL、知らない種類、その種類で直前に戻した URL は、
 // 新しく読むものが無いので skip にする。
 // 種類の名前に / や # が入っても区切りを壊さないよう、
 // 名前は encodeURIComponent で書く。
@@ -39,11 +39,13 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
   {
     const prefix = `${this.baseUrl}#`;
     // 同じ2次元コードは映っている間ずっと読める。
-    // なので、一度戻したものは二度目から読まない。
-    const finished = new Set<string>();
+    // なので、種類ごとに直前に戻したものは二度目から読まない。
+    // 直前の1つだけにするのは、別のものを挟んで同じものを送り直したとき、
+    // それを読み落とさないため（FrameEnvelopeFormat と同じ）。
+    const finishedDict = new Map<string, string>();
     return (part) => {
       const url = tryDecodeUtf8(part);
-      if(url == null || !url.startsWith(prefix) || finished.has(url))
+      if(url == null || !url.startsWith(prefix))
       {
         return { type: "skip" };
       }
@@ -59,7 +61,11 @@ export class UrlEnvelopeFormat implements EnvelopeFormat<null>
       {
         return { type: "skip" };
       }
-      finished.add(url);
+      if(finishedDict.get(dataType) === url)
+      {
+        return { type: "skip" };
+      }
+      finishedDict.set(dataType, url);
       return { type: "finish", dataType, body };
     };
   }

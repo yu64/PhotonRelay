@@ -23,10 +23,19 @@ export interface Letter
 const MAGIC_VERSION = 0x02;
 const HEADER_SIZE = 19;
 const CRC_SIZE = 4;
+const MAX_UINT16 = 0xffff;
+const MAX_UINT32 = 0xffffffff;
 
 // 封書をバイト列へ。
+// ヘッダの値が書ける範囲の外なら例外。
+// DataView は黙って切り詰めて別の値を書き、受け取る側では気付けないため。
 export function encode(letter: Letter): Uint8Array
 {
+  checkRange("dataType", letter.dataType, MAX_UINT32);
+  checkRange("sessionId", letter.sessionId, MAX_UINT16);
+  checkRange("seed", letter.seed, MAX_UINT32);
+  checkRange("k", letter.k, MAX_UINT32);
+  checkRange("totalLen", letter.totalLen, MAX_UINT32);
   const out = new Uint8Array(HEADER_SIZE + letter.payload.length + CRC_SIZE);
   const dv = new DataView(out.buffer);
   dv.setUint8(0, MAGIC_VERSION);
@@ -66,4 +75,12 @@ export function decode(data: Uint8Array): Letter
     totalLen: dv.getUint32(15, false),
     payload: data.slice(HEADER_SIZE, bodyLen),
   };
+}
+
+function checkRange(name: string, value: number, max: number): void
+{
+  if(!Number.isInteger(value) || value < 0 || value > max)
+  {
+    throw new Error(`${name} は 0〜${max} の整数にする（${value}）`);
+  }
 }
