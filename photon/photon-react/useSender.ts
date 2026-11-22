@@ -7,9 +7,9 @@ import type { CodeFormat, DataFormat, SvgImage } from "photon-core";
 export interface SenderState
 {
   // 今出している分。content が null か停止中なら空。
-  // markup は CodeFormat が作った SVG の文字列。
-  // QrCodeFormat の SVG には送る中身の文字は入らない（マス目の座標だけ）。
-  // なので、そのまま DOM に入れてよい。
+  // markup は CodeFormat.draw が作った SVG の文字列。
+  // 送る中身の文字を入れないのが SvgImage の約束なので、
+  // そのまま DOM に入れてよい。
   readonly sheet: readonly SvgImage[];
 }
 

@@ -8,12 +8,16 @@ export interface CodeFormat
 
 export interface SvgImage
 {
+  // <svg> 要素1つの文字列。
+  // 送る中身の文字を入れない（そのまま DOM に入れられるように）。
   readonly markup: string;
 }
 
 export interface Detected
 {
   readonly data: Uint8Array;
+  // detect に渡した画像の画素の座標。
+  // 点は左上・右上・右下・左下の順の4つ。
   readonly box: readonly Point[];
 }
 

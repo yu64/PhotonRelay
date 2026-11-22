@@ -110,6 +110,30 @@ describe("LubyTransform", () => {
     expect(fractionBlockSize).toThrow(/blockSize は 1 以上の整数にする（1.5）/);
     expect(zeroK).toThrow(/k は 1 以上の整数にする（0）/);
   });
+
+  it("payload の長さが前と違えば throw", () => {
+    const data = fillBytes(500, 1);
+    const enc = new LubyTransform.LtEncoder(data, 64);
+    const dec = new LubyTransform.LtDecoder(enc.k, enc.totalLen);
+    dec.addSymbol(0, enc.symbol(0));
+
+    const addShort = () => dec.addSymbol(1, enc.symbol(1).subarray(0, 63));
+
+    expect(addShort).toThrow(/payload の長さが違う（63、前は 64）/);
+  });
+
+  it("countBlocks は LtEncoder の k と同じ", () => {
+    const sizes = [0, 1, 63, 64, 65, 500];
+
+    const counts = sizes.map((n) => LubyTransform.countBlocks(n, 64));
+    const ks = sizes.map((n) => new LubyTransform.LtEncoder(
+      new Uint8Array(n),
+      64
+    ).k);
+
+    expect(counts).toEqual([1, 1, 1, 1, 2, 8]);
+    expect(counts).toEqual(ks);
+  });
 });
 
 describe("countToComplete", () => {

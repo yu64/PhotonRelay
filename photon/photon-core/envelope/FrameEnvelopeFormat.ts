@@ -170,7 +170,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
 function isWellFormed(letter: LetterData, blockSize: number): boolean
 {
   return letter.payload.length === blockSize
-    && letter.k === Math.max(1, Math.ceil(letter.totalLen / blockSize));
+    && letter.k === LubyTransform.countBlocks(letter.totalLen, blockSize);
 }
 
 function hashDataType(dataType: string): number

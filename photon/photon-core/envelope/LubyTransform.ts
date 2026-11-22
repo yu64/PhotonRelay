@@ -13,6 +13,16 @@ export const DEFAULT_C = 0.1;
 export const DEFAULT_DELTA = 0.5;
 
 // =============================================================================
+// MARK: block の数
+
+// totalLen バイトを blockSize ずつに分けた block の数（k）。
+// 空でも 1 にする。
+export function countBlocks(totalLen: number, blockSize: number): number
+{
+  return Math.max(1, Math.ceil(totalLen / blockSize));
+}
+
+// =============================================================================
 // MARK: 戻せる枚数
 
 // seed 0 から順に何枚あれば戻せるか。
@@ -90,7 +100,7 @@ export class LtEncoder
     }
     this.totalLen = data.length;
     this.blockSize = blockSize;
-    this.k = Math.max(1, Math.ceil(this.totalLen / blockSize));
+    this.k = countBlocks(this.totalLen, blockSize);
     this.blocks = this.split(data);
     this.cdf = buildCdf(this.k, c, delta);
   }
@@ -131,6 +141,8 @@ export class LtDecoder
   private readonly decoded: (Uint8Array | null)[];
   private count: number;
   private readonly symbols: LtSymbol[];
+  // 最初の payload の長さ。payload はみな同じ長さにする。
+  private blockSize: number | null;
 
   public constructor(
     k: number,
@@ -149,10 +161,22 @@ export class LtDecoder
     this.decoded = new Array<Uint8Array | null>(k).fill(null);
     this.count = 0;
     this.symbols = [];
+    this.blockSize = null;
   }
 
+  // payload の長さが前と違うときは投げる。
   public addSymbol(seed: number, payload: Uint8Array): boolean
   {
+    if(this.blockSize == null)
+    {
+      this.blockSize = payload.length;
+    }
+    else if(payload.length !== this.blockSize)
+    {
+      throw new Error(
+        `payload の長さが違う（${payload.length}、前は ${this.blockSize}）`
+      );
+    }
     const unknown = new Set<number>();
     let buf = payload;
     for(const i of selection(seed, this.k, this.cdf))
