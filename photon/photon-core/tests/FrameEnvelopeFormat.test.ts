@@ -185,17 +185,48 @@ describe("FrameEnvelopeFormat", () => {
     expect(getFinishes(results)[0].body).toEqual(new Uint8Array([3]));
   });
 
-  it("本体が封書の totalLen（4バイト）で表せないほど大きければ例外", () => {
-    // 4GiB を作らずに試すため、長さだけ大きく見せる。
+  it("本体が 16MiB を超えれば例外", () => {
+    // 大きな配列を作らずに試すため、長さだけ大きく見せる。
     const huge = Object.defineProperty(new Uint8Array(0), "length", {
-      value: 2 ** 32,
+      value: 16 * 1024 * 1024 + 1,
     });
 
     const splitHuge = () => frame.split(huge, "test.a");
 
     expect(splitHuge).toThrow(
-      /本体が大きすぎる（4294967296 バイト。上限は 4294967295 バイト）/
+      /本体が大きすぎる（16777217 バイト。上限は 16777216 バイト）/
     );
+  });
+
+  it("block が 65536 個を超えれば例外", () => {
+    const tiny = new FrameEnvelopeFormat(1);
+
+    const splitLimit = () => tiny.split(new Uint8Array(65536), "test.a");
+    const splitOver = () => tiny.split(new Uint8Array(65537), "test.a");
+
+    expect(splitLimit).not.toThrow();
+    expect(splitOver).toThrow(/block が多すぎる（65537 個。上限は 65536 個）/);
+  });
+
+  it("totalLen か k が上限を超える封書は skip", () => {
+    const merge = frame.createMerger(["test.a"]);
+    const tinyMerge = new FrameEnvelopeFormat(1).createMerger(["test.a"]);
+    const split = frame.split(new Uint8Array([1]), "test.a");
+    const letter = Letter.decode(split.parts.take(1).toArray()[0]);
+    const totalLen = 16 * 1024 * 1024 + 1;
+    const hugeBody = Letter.encode({ ...letter, totalLen, k: 65537 });
+    const tinyLetter = { ...letter, payload: new Uint8Array(1) };
+    const manyBlocks = Letter.encode({
+      ...tinyLetter,
+      totalLen: 65537,
+      k: 65537,
+    });
+
+    const hugeBodyResult = merge(hugeBody);
+    const manyBlocksResult = tinyMerge(manyBlocks);
+
+    expect(hugeBodyResult).toEqual({ type: "skip" });
+    expect(manyBlocksResult).toEqual({ type: "skip" });
   });
 
   it("受け取らない種類は skip", () => {

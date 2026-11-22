@@ -16,8 +16,14 @@ interface Session
   readonly seeds: Set<number>;
 }
 
-// 封書の totalLen（4バイト）で表せる長さまで。
-const MAX_BODY_LENGTH = 0xffffffff;
+// 送れる本体の大きさと block の数（k）の上限。
+// 送る側も読む側も、これを超えたら扱わない。
+// 読む側は、封書のヘッダの totalLen と k から復号の入れ物を作る。
+// 上限が無いと、細工した1枚の封書で巨大な配列を作らされ、画面が固まる。
+// 今の復号は k の2乗に比例して遅く、実用の上限は 1MB くらい。
+// なので、上限はそれより十分大きく、作る配列が小さく済む大きさにする。
+const MAX_BODY_LENGTH = 16 * 1024 * 1024;
+const MAX_BLOCK_COUNT = 65536;
 
 // フレームの封筒。
 // LT 符号（LubyTransform）で分割し、1枚ずつ Letter のヘッダーと CRC で包む。
@@ -59,6 +65,12 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       );
     }
     const encoder = new LubyTransform.LtEncoder(body, this.blockSize);
+    if(encoder.k > MAX_BLOCK_COUNT)
+    {
+      throw new Error(
+        `block が多すぎる（${encoder.k} 個。上限は ${MAX_BLOCK_COUNT} 個）`
+      );
+    }
     const dataTypeHash = hashDataType(dataType);
     const sessionId = randomSessionId();
     const toLetter = (seed: number): Uint8Array => Letter.encode({
@@ -172,11 +184,14 @@ function createDataTypeDict(
 }
 
 // この封筒の正しい送信から出てくる形か。
-// payload は blockSize ちょうどで、k は totalLen から決まる。
-// 別の blockSize の封筒の封書や、k が totalLen と食い違う封書を、ここで落とす。
+// payload は blockSize ちょうどで、k は totalLen から決まり、どちらも上限の中にある。
+// 別の blockSize の封筒の封書や、k が totalLen と食い違う封書、
+// 上限を超える封書を、ここで落とす。
 function isWellFormed(letter: LetterData, blockSize: number): boolean
 {
   return letter.payload.length === blockSize
+    && letter.totalLen <= MAX_BODY_LENGTH
+    && letter.k <= MAX_BLOCK_COUNT
     && letter.k === LubyTransform.countBlocks(letter.totalLen, blockSize);
 }
 

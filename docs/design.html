@@ -233,7 +233,7 @@ Python 版は QR に <code>base64(封書)</code> の文字列を入れている�
 </tbody>
 </table>
 <p>block サイズ B は封筒を作るときに決める（<code>EnvelopeFormat.FRAME</code> は B=256）。B が違えば別の封筒で、送る側と読む側は同じ B の封筒を使う。
-封書には B を書かず、payload の長さで見分ける。payload が B ちょうどでないもの、K が total_len と B から決まる値と違うものは読まない。本体の上限は total_len で表せる 4GiB−1 バイト。
+封書には B を書かず、payload の長さで見分ける。payload が B ちょうどでないもの、K が total_len と B から決まる値と違うものは読まない。本体の上限は 16MiB、K の上限は 65536 で、送る側は超えたら例外、読む側は超える封書を読まない（細工した1枚の封書で、巨大な入れ物を作らされないため）。
 実装は <code>photon-core/envelope/Letter.ts</code>（<code>photonrelay/frame.py</code> は古い並びのまま）。</p>
 <hr />
 
