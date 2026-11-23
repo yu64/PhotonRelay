@@ -11,7 +11,7 @@ interface LtSymbol
 }
 
 const MASK64 = (1n << 64n) - 1n;
-const U32 = 2 ** 32;
+const U32_RANGE = 2 ** 32;
 
 export const DEFAULT_BLOCK_SIZE = 256;
 export const DEFAULT_C = 0.1;
@@ -325,7 +325,7 @@ function createCdf(k: number, c: number, delta: number): number[]
 {
   if(k === 1)
   {
-    return [0, U32];
+    return [0, U32_RANGE];
   }
   const rho = new Array<number>(k + 1).fill(0);
   rho[1] = 1.0 / k;
@@ -354,9 +354,9 @@ function createCdf(k: number, c: number, delta: number): number[]
   for(let i = 1; i <= k; i++)
   {
     acc += (rho[i] + tau[i]) / total;
-    cdf[i] = Math.floor(acc * U32);
+    cdf[i] = Math.floor(acc * U32_RANGE);
   }
-  cdf[k] = U32;
+  cdf[k] = U32_RANGE;
   return cdf;
 }
 

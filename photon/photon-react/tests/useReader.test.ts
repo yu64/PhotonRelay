@@ -25,7 +25,7 @@ interface ReaderResult
 }
 
 // read に渡す1コマ。偽の CodeFormat は中を見ない。
-const IMAGE: ImageBitmapSource = new Blob();
+const DUMMY_IMAGE: ImageBitmapSource = new Blob();
 
 const LONG_TEXT = "PhotonRelay ".repeat(200);
 
@@ -92,7 +92,7 @@ async function readFrame(state: ReaderResult): Promise<boolean>
 {
   let isRead = false;
   await act(async () => {
-    isRead = await state.current.read(IMAGE);
+    isRead = await state.current.read(DUMMY_IMAGE);
   });
   return isRead;
 }
@@ -405,7 +405,7 @@ describe("useReader", () => {
 
     let pending: Promise<boolean> = Promise.resolve(false);
     act(() => {
-      pending = result.current.read(IMAGE);
+      pending = result.current.read(DUMMY_IMAGE);
     });
     rerender({
       handlers: [on(DataFormat.TEXT, (text) => received.push(`new:${text}`))],
@@ -503,8 +503,8 @@ describe("useReader", () => {
     let first: Promise<boolean> = Promise.resolve(false);
     let isSecondRead = true;
     await act(async () => {
-      first = result.current.read(IMAGE);
-      isSecondRead = await result.current.read(IMAGE);
+      first = result.current.read(DUMMY_IMAGE);
+      isSecondRead = await result.current.read(DUMMY_IMAGE);
     });
 
     expect(isSecondRead).toBe(false);
@@ -532,7 +532,7 @@ describe("useReader", () => {
 
     let pending: Promise<boolean> = Promise.resolve(false);
     act(() => {
-      pending = result.current.read(IMAGE);
+      pending = result.current.read(DUMMY_IMAGE);
     });
     rerender({ handlers, enabled: false });
     rerender({ handlers, enabled: true });
@@ -561,7 +561,7 @@ describe("useReader", () => {
 
     let pending: Promise<boolean> = Promise.resolve(false);
     act(() => {
-      pending = result.current.read(IMAGE);
+      pending = result.current.read(DUMMY_IMAGE);
     });
     rerender({ handlers, enabled: false });
     rerender({ handlers, enabled: true });
@@ -588,7 +588,7 @@ describe("useReader", () => {
     );
     const parts = partsOf(DataFormat.TEXT, "hello", 1);
 
-    const pending = result.current.read(IMAGE);
+    const pending = result.current.read(DUMMY_IMAGE);
     unmount();
     finish(parts.map((data) => ({ data, box: [] })));
     const isRead = await pending;
@@ -688,8 +688,8 @@ describe("useReader", () => {
     code.show(partsOf(DataFormat.TEXT, LONG_TEXT, 1), []);
 
     await act(async () => {
-      await result.current.read(IMAGE);
-      await result.current.read(IMAGE);
+      await result.current.read(DUMMY_IMAGE);
+      await result.current.read(DUMMY_IMAGE);
     });
 
     expect(result.current.boxes).toEqual([]);
