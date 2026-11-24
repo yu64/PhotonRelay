@@ -10,19 +10,19 @@ export interface ReadListener
   // 揃った本体を decode して、値があればハンドラに渡す。
   // どの形式の本体かは、useReader が選んでから渡す。
   // 選ぶのは「どの封筒の merger から揃ったか」と、封筒に書かれた種類で。
-  receive(body: Uint8Array): void;
+  onReceive(body: Uint8Array): void;
 }
 
 // 形式と、その形式の値を受け取るハンドラを組にする。
 // 描画のたびに作り直してよい（useReader は封筒と種類で見る）。
-export function on<TContent, TProgress>(
-  format: DataFormat<TContent, TProgress>,
+export function on<TContent>(
+  format: DataFormat<TContent, unknown>,
   handle: (content: TContent) => void
 ): ReadListener
 {
   return {
     format,
-    receive(body)
+    onReceive(body)
     {
       const content = format.decode(body);
       if(content == null) return;

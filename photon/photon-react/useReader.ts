@@ -303,7 +303,7 @@ function fireReceive(
       {
         try
         {
-          handler.receive(result.body);
+          handler.onReceive(result.body);
         }
         catch(e)
         {
