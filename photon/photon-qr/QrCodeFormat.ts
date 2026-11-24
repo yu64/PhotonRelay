@@ -1,6 +1,7 @@
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 import type { ZXingModuleOverrides } from "zxing-wasm/reader";
 import type { CodeFormat, Detected, SvgImage } from "photon-core";
+import * as Base45 from "photon-qr/Base45";
 import { encodeModules } from "photon-qr/QrModules";
 import type { QrEcc } from "photon-qr/QrModules";
 
@@ -30,8 +31,10 @@ const WASM_FILE = "zxing_reader.wasm";
 // QR。qrcode-generator と zxing-wasm を使うのは、このパッケージの中だけ。
 // draw は QR の周りの余白（4マス）も SVG に含める。
 // shape-rendering="crispEdges" も付ける。
-// detect はバイト列をそのまま受け取るため zxing-wasm を直接使う。
-// ブラウザ標準の BarcodeDetector は文字列しか返さない。
+// 中身は base45 にして英数字モードで入れ、detect で戻す（理由は Base45.ts）。
+// detect は zxing-wasm を直接使う。
+// ブラウザ標準の BarcodeDetector は、Windows の Chromium には無い。
+// base45 で戻せない QR（他の用途のもの）は、読まなかったことにする。
 // 1回作って使い回す。
 // 作り直すと、useSender が createCodes をやり直し、送信が別のものになる。
 // zxing-wasm の wasm はライブラリ全体で1つなので、
@@ -98,15 +101,25 @@ export class QrCodeFormat implements CodeFormat
     prepareZXingModule({ overrides: this.overrides, equalityFn: isSameWasm });
     const image = await this.toImageData(src);
     const results = await readBarcodes(image, { formats: ["QRCode"] });
-    return results.map((result) => ({
-      data: result.bytes,
-      box: [
-        result.position.topLeft,
-        result.position.topRight,
-        result.position.bottomRight,
-        result.position.bottomLeft,
-      ],
-    }));
+    const found: Detected[] = [];
+    for(const result of results)
+    {
+      const data = Base45.decode(result.text);
+      if(data == null)
+      {
+        continue;
+      }
+      found.push({
+        data,
+        box: [
+          result.position.topLeft,
+          result.position.topRight,
+          result.position.bottomRight,
+          result.position.bottomLeft,
+        ],
+      });
+    }
+    return found;
   }
 
   // zxing-wasm に渡すため、画素を取り出す。ImageData はそのまま使う。

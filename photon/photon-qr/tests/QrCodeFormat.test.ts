@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import * as fs from "node:fs";
 import * as module from "node:module";
+import qrcode from "qrcode-generator";
 import { QrCodeFormat } from "photon-qr/QrCodeFormat";
 import { encodeModules } from "photon-qr/QrModules";
 import type { QrEcc } from "photon-qr/QrModules";
@@ -164,6 +165,23 @@ describe("QrCodeFormat", () => {
       .map((d) => [...d.data])
       .sort((x, y) => x.length - y.length);
     expect(sorted).toEqual([[...a], [...b]]);
+  });
+
+  it("base45 で戻せない QR は読まない", async () => {
+    // 小文字は base45 に無い。
+    const qr = qrcode(0, "M");
+    qr.addData("hello", "Byte");
+    qr.make();
+    const n = qr.getModuleCount();
+    const modules = Array.from(
+      { length: n },
+      (_, row) => Array.from({ length: n }, (_, col) => qr.isDark(row, col))
+    );
+    const image = rasterize(modules, MARGIN, SCALE);
+
+    const found = await format.detect(image);
+
+    expect(found).toEqual([]);
   });
 
   it("何も映っていなければ空", async () => {

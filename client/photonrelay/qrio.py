@@ -1,11 +1,11 @@
 """QRの描画(qrcode)と復号(pyzbar)（設計書 §5, §9, §12）。
 
 生バイトのバイトモード格納はライブラリ都合で往復が安定しない（pyzbar の byte
-復号が環境依存で化ける）ため、設計書 §9 のフォールバックどおり base64 で格納する。
+復号が環境依存で化ける）ため、base45 にして英数字モードで格納する（Web 側と同じ。
+理由は base45.py）。base64 より 1 枚に入る量が 3 割ほど多い。
 密度（QRバージョン）はキャリブレーションで選べるよう、低→高のラダーを用意する。
 """
 
-import base64
 import enum
 import math
 
@@ -13,6 +13,8 @@ import qrcode
 from PIL import Image
 from pyzbar.pyzbar import ZBarSymbol
 from pyzbar.pyzbar import decode as _zbar_decode
+
+from . import base45
 
 
 class Ecc(enum.Enum):
@@ -29,8 +31,8 @@ DENSITY_LADDER = [10, 13, 16, 20, 25]
 
 
 def encode(data, version=None, ecc=Ecc.M, box_size=8, border=4):
-    # 生バイトを base64 にして QR 画像（PIL, グレースケール）を作る
-    payload = base64.b64encode(data).decode("ascii")
+    # 生バイトを base45 にし、英数字モードで QR 画像（PIL, グレースケール）を作る
+    payload = qrcode.util.QRData(base45.encode(data), mode=qrcode.util.MODE_ALPHA_NUM)
     qr = qrcode.QRCode(
         version=version,
         error_correction=ecc.value,
@@ -70,7 +72,7 @@ def decode_all(image):
     out = []
     for symbol in _zbar_decode(image, symbols=[ZBarSymbol.QRCODE]):
         try:
-            out.append(base64.b64decode(symbol.data, validate=True))
-        except Exception:
+            out.append(base45.decode(symbol.data.decode("ascii")))
+        except ValueError:
             continue
     return out

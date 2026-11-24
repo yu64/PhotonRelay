@@ -1,6 +1,9 @@
 """QRの描画・復号の往復テスト（カメラ無し、生成画像で検証）。"""
 
 import os
+
+import qrcode
+
 from photonrelay import qrio
 
 
@@ -25,3 +28,13 @@ def test_version_grows_with_size():
     large = qrio.encode(os.urandom(800))
     # 確認: box_size 固定なので、版が上がると画像も大きい
     assert large.size[0] > small.size[0]
+
+
+def test_skips_non_base45_qr():
+    # 準備: base45 に無い小文字の QR（他の用途のもの）
+    qr = qrcode.QRCode()
+    qr.add_data("hello")
+    qr.make(fit=True)
+    image = qr.make_image().convert("L")
+    # 実行・確認: 読まなかったことにする
+    assert qrio.decode(image) is None
