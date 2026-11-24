@@ -15,7 +15,7 @@ def test_status_text_is_cp932_encodable():
         recv.feed(
             frame.encode(
                 frame.Packet(
-                    frame.PacketType.DATA,
+                    frame.FILE_DATA_TYPE,
                     1,
                     seed,
                     encoder.k,

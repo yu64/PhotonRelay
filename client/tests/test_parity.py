@@ -42,7 +42,7 @@ def test_frame_golden_all_fields():
     for f in V["frames"]:
         payload = bytes.fromhex(f["payloadHex"])
         packet = frame.Packet(
-            frame.PacketType(f["type"]),
+            f["data_type"],
             f["session_id"],
             f["seed"],
             f["k"],
@@ -51,7 +51,7 @@ def test_frame_golden_all_fields():
         )
         assert frame.encode(packet).hex() == f["wireHex"]
         decoded = frame.decode(bytes.fromhex(f["wireHex"]))
-        assert int(decoded.type) == f["type"]
+        assert decoded.data_type == f["data_type"]
         assert decoded.session_id == f["session_id"]
         assert decoded.seed == f["seed"]
         assert decoded.k == f["k"]
@@ -65,3 +65,9 @@ def test_envelope_golden():
         data = bytes.fromhex(e["dataHex"])
         assert envelope.wrap(e["name"], data).hex() == e["wrappedHex"]
         assert envelope.unwrap(bytes.fromhex(e["wrappedHex"])) == (e["name"], data)
+
+
+def test_data_type_golden():
+    # 準備・実行・確認: 種類の名前から作る data_type が固定ベクタと一致する
+    for d in V["dataTypes"]:
+        assert frame.to_data_type(d["name"]) == d["dataType"]

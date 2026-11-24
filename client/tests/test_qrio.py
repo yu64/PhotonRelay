@@ -38,3 +38,12 @@ def test_skips_non_base45_qr():
     image = qr.make_image().convert("L")
     # 実行・確認: 読まなかったことにする
     assert qrio.decode(image) is None
+
+
+def test_zero_block_round_trip():
+    # 準備: 0 が長く続く封書（LT の最後のブロックの 0 埋めと同じ）。
+    # qrcode の不具合で、誤り訂正のブロックが全部 0 だと QR を作れなかった
+    for n in range(100, 200):
+        data = bytes(range(1, 21)) + bytes(n)
+        # 実行・確認
+        assert qrio.decode(qrio.encode(data)) == data

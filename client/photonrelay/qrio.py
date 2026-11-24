@@ -17,6 +17,30 @@ from pyzbar.pyzbar import decode as _zbar_decode
 from . import base45
 
 
+def _fix_zero_block():
+    # qrcode（8.2 で確認）の不具合を差し替えで直す。
+    # 誤り訂正のブロック1つ分のデータが全部 0 だと、Polynomial が先頭の 0 を
+    # 1つ落としきれずに残し、割り算で glog(0) の ValueError になる。
+    # base45 では、LT の最後のブロック（0 で埋めた部分）を含む封書で起きる。
+    # 先頭が 0 になるのは全部 0 のときだけで、その余り（誤り訂正）は全部 0 が正しい。
+    # 隔離PCのライブラリは入れ替えられないので、ここで直す。
+    polynomial = qrcode.base.Polynomial
+    if getattr(polynomial, "_photonrelay_fixed", False):
+        return
+    original = polynomial.__mod__
+
+    def mod(self, other):
+        if self[0] == 0:
+            return polynomial([0], 0)
+        return original(self, other)
+
+    polynomial.__mod__ = mod
+    polynomial._photonrelay_fixed = True
+
+
+_fix_zero_block()
+
+
 class Ecc(enum.Enum):
     """誤り訂正レベル。"""
 

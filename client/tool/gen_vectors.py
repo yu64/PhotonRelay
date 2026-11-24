@@ -40,20 +40,21 @@ def main():
         _case(42, 4000, 64),   # K=63（大）
     ]
 
-    # frame: 種別・各フィールドを変えて、エンディアン/フィールド取り違えを殺す
+    # frame: 種類・各フィールドを変えて、エンディアン/フィールド取り違えを殺す
+    # K は 2 バイトに収まらない値も入れる（K は 4 バイト）
     enc = fountain.Encoder(bytes(range(200)), 64)
     frames = []
     specs = [
-        (frame.PacketType.DATA, 0x1234, 0xDEADBEEF, enc.k, enc.total_len),
-        (frame.PacketType.CTRL, 0xABCD, 1, 7, 65535),
-        (frame.PacketType.DATA, 0x0001, 0x01020304, 300, 1),
-        (frame.PacketType.DATA, 0xFFFF, 0, 1, 70000),
+        (frame.FILE_DATA_TYPE, 0x1234, 0xDEADBEEF, enc.k, enc.total_len),
+        (frame.to_data_type("photon.text"), 0xABCD, 1, 7, 65535),
+        (0x00000001, 0x0001, 0x01020304, 70000, 1),
+        (0xFFFFFFFF, 0xFFFF, 0, 1, 70000),
     ]
-    for i, (ptype, sid, seed, k, total_len) in enumerate(specs):
+    for i, (data_type, sid, seed, k, total_len) in enumerate(specs):
         payload = enc.symbol(i)
-        packet = frame.Packet(ptype, sid, seed, k, total_len, payload)
+        packet = frame.Packet(data_type, sid, seed, k, total_len, payload)
         frames.append({
-            "type": int(ptype),
+            "data_type": data_type,
             "session_id": sid,
             "seed": seed,
             "k": k,
@@ -76,7 +77,13 @@ def main():
             "wrappedHex": envelope.wrap(name, data).hex(),
         })
 
-    out = {"cases": cases, "frames": frames, "envelopes": envelopes}
+    # 種類の名前から data_type を作る規則（UTF-8 の crc32）を固定する
+    data_types = [
+        {"name": name, "dataType": frame.to_data_type(name)}
+        for name in ["photon.file", "photon.text", "種類"]
+    ]
+
+    out = {"cases": cases, "frames": frames, "envelopes": envelopes, "dataTypes": data_types}
     path = os.path.join(os.path.dirname(__file__), "..", "..", "fixtures", "vectors.json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:

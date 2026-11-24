@@ -10,6 +10,7 @@ import * as path from "node:path";
 import { LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import { DataFormat } from "photon-core/DataFormat";
+import { crc32 } from "photon-core/util/crc32";
 import * as HexUtil from "photon-core/tests/HexUtil";
 
 // fixtures/vectors.json の形。
@@ -18,6 +19,7 @@ interface Vectors
   readonly cases: readonly FountainCase[];
   readonly frames: readonly FrameVector[];
   readonly envelopes: readonly EnvelopeVector[];
+  readonly dataTypes: readonly DataTypeVector[];
 }
 
 // fountain の符号化の1件。
@@ -40,7 +42,7 @@ interface FountainSymbol
 // Letter の1件（名前は Python の側に合わせている）。
 interface FrameVector
 {
-  readonly type: number;
+  readonly data_type: number;
   readonly session_id: number;
   readonly seed: number;
   readonly k: number;
@@ -55,6 +57,13 @@ interface EnvelopeVector
   readonly name: string;
   readonly dataHex: string;
   readonly wrappedHex: string;
+}
+
+// 種類の名前と、そこから作る data_type の1件。
+interface DataTypeVector
+{
+  readonly name: string;
+  readonly dataType: number;
 }
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
@@ -94,13 +103,11 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
     });
   }
 
-  // 封書のヘッダーを変えた（type → data_type）ので、
-  // Python 版が追いつくまで止める。
-  it.skip("Letter の符号化が全フィールドでバイト一致", () => {
+  it("Letter の符号化が全フィールドでバイト一致", () => {
     for(const frame of vectors.frames)
     {
       const letter = {
-        dataType: frame.type,
+        dataType: frame.data_type,
         sessionId: frame.session_id,
         seed: frame.seed,
         k: frame.k,
@@ -114,21 +121,28 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
     }
   });
 
-  // 封書のヘッダーを変えた（type → data_type）ので、
-  // Python 版が追いつくまで止める。
-  it.skip("Python が作った Letter を全フィールドで復号できる", () => {
+  it("Python が作った Letter を全フィールドで復号できる", () => {
     for(const frame of vectors.frames)
     {
       const wire = HexUtil.hexToBytes(frame.wireHex);
 
       const decoded = Letter.decode(wire);
 
-      expect(decoded.dataType).toBe(frame.type);
+      expect(decoded.dataType).toBe(frame.data_type);
       expect(decoded.sessionId).toBe(frame.session_id);
       expect(decoded.seed).toBe(frame.seed);
       expect(decoded.k).toBe(frame.k);
       expect(decoded.totalLen).toBe(frame.total_len);
       expect(HexUtil.bytesToHex(decoded.payload)).toBe(frame.payloadHex);
+    }
+  });
+
+  it("種類の名前から作る data_type が Python と一致する", () => {
+    for(const dataType of vectors.dataTypes)
+    {
+      const name = new TextEncoder().encode(dataType.name);
+
+      expect(crc32(name)).toBe(dataType.dataType);
     }
   });
 

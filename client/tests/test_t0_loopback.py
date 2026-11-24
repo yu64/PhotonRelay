@@ -23,7 +23,7 @@ def test_soft_loopback_with_loss():
     while not decoder.is_done() and seed < limit:
         wire = frame.encode(
             frame.Packet(
-                frame.PacketType.DATA,
+                frame.FILE_DATA_TYPE,
                 sid,
                 seed,
                 encoder.k,

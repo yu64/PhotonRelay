@@ -4,7 +4,7 @@ import { crc32 } from "photon-core/util/crc32";
 // ヘッダ: magic(B) data_type(I) session_id(H) seed(I) K(I) total_len(I)。
 // その後に payload と crc32(I) が続く。
 // data_type は中身の種類の名前（UTF-8）の crc32。
-// photonrelay/frame.py の type(B) を置き換えたので、Python 版とはまだ合わない。
+// 並びは photonrelay/frame.py と同じ（parity.test.ts で確かめる）。
 // すべてネットワークバイトオーダ（ビッグエンディアン）。
 // フィールドの名前は TS の慣習に合わせる。
 // 設計書・Python 版の data_type・session_id・total_len を、

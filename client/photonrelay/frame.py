@@ -2,36 +2,38 @@
 
 QR 1枚に 1 つの symbol（パケット）を載せる。ヘッダは固定長・ネットワーク
 バイトオーダで、末尾に crc32 を付けて QR の ECC とは別の端点チェックとする。
+並びは Web 側の photon-core/envelope/Letter.ts と同じ。
 """
 
-import enum
 import struct
 import zlib
 from dataclasses import dataclass
 
 
 # magic/version
-MAGIC_VERSION = 0x01
+MAGIC_VERSION = 0x02
 
-# ヘッダ: magic(B) type(B) session_id(H) seed(I) K(H) total_len(I)
-_HEADER_FORMAT = ">BBHIHI"
+# ヘッダ: magic(B) data_type(I) session_id(H) seed(I) K(I) total_len(I)
+_HEADER_FORMAT = ">BIHIII"
 _HEADER_SIZE = struct.calcsize(_HEADER_FORMAT)
 _CRC_FORMAT = ">I"
 _CRC_SIZE = struct.calcsize(_CRC_FORMAT)
 
 
-class PacketType(enum.IntEnum):
-    """パケット種別。"""
+def to_data_type(name):
+    # 中身の種類の名前（UTF-8）の crc32 を、封書に書く data_type にする
+    return zlib.crc32(name.encode("utf-8")) & 0xFFFFFFFF
 
-    DATA = 0
-    CTRL = 1
+
+# ファイル（名前付きの本体、envelope.wrap の形）の種類。Web 側の DataFormat.FILE と同じ名前
+FILE_DATA_TYPE = to_data_type("photon.file")
 
 
 @dataclass(frozen=True)
 class Packet:
     """光学1フレーム分のパケット。"""
 
-    type: PacketType
+    data_type: int
     session_id: int
     seed: int
     k: int
@@ -44,7 +46,7 @@ def encode(packet):
     header = struct.pack(
         _HEADER_FORMAT,
         MAGIC_VERSION,
-        packet.type,
+        packet.data_type,
         packet.session_id,
         packet.seed,
         packet.k,
@@ -63,11 +65,11 @@ def decode(data):
     (crc,) = struct.unpack(_CRC_FORMAT, data[-_CRC_SIZE:])
     if (zlib.crc32(body) & 0xFFFFFFFF) != crc:
         raise ValueError("crc32 不一致")
-    magic, type_, session_id, seed, k, total_len = struct.unpack(
+    magic, data_type, session_id, seed, k, total_len = struct.unpack(
         _HEADER_FORMAT, body[:_HEADER_SIZE]
     )
     if magic != MAGIC_VERSION:
         raise ValueError("magic/version 不一致")
     return Packet(
-        PacketType(type_), session_id, seed, k, total_len, body[_HEADER_SIZE:]
+        data_type, session_id, seed, k, total_len, body[_HEADER_SIZE:]
     )

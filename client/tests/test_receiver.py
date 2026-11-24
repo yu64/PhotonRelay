@@ -11,7 +11,7 @@ def _wires(data, name, session_id, block_size, seeds):
     return [
         frame.encode(
             frame.Packet(
-                frame.PacketType.DATA,
+                frame.FILE_DATA_TYPE,
                 session_id,
                 seed,
                 encoder.k,
@@ -118,3 +118,19 @@ def test_status_text_reports_progress():
     # 確認: 受信数・目安・速度が出る
     assert f"受信 5 / 目安 {recv.need()}枚" in text
     assert "実効 320 B/s" in text
+
+
+def test_other_data_type_is_ignored():
+    # 準備: ファイル以外の種類（Web 側の文字）の封書
+    encoder = fountain.Encoder(b"hello", 128)
+    wire = frame.encode(
+        frame.Packet(
+            frame.to_data_type("photon.text"), 1, 0, encoder.k, encoder.total_len, encoder.symbol(0)
+        )
+    )
+    recv = receiver.Receiver()
+    # 実行
+    done = recv.feed(wire)
+    # 確認: 受け取らず、転送も始めない
+    assert not done
+    assert recv.decoder is None

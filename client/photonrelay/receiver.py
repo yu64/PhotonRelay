@@ -38,7 +38,8 @@ class Receiver:
         except ValueError:
             self.reads_bad += 1  # CRC/形式不正（誤読）
             return False
-        if packet.type != frame.PacketType.DATA:
+        # ファイル以外の種類（Web 側の文字など）は受け取らない
+        if packet.data_type != frame.FILE_DATA_TYPE:
             return False
         if self.decoder is None or packet.session_id != self.session_id:
             self.reset()

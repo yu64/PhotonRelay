@@ -17,7 +17,8 @@ import numpy as np
 
 from . import envelope, fountain, frame, qrio, receiver, session
 
-DEFAULT_SEND_BLOCK = 128  # Web の既定と同じ（密度と読みやすさの釣り合い）
+# Web 側の EnvelopeFormat.FRAME と同じ。B が違うと Web 側は別の封筒とみなして読まない
+DEFAULT_SEND_BLOCK = 256
 STATUS_INTERVAL = 0.5     # 進捗表示の間隔（秒）
 
 
@@ -120,7 +121,7 @@ def send(in_path, fps, block_size, grid, ecc, box_size, full, name):
         wires = []
         for _ in range(grid):
             packet = frame.Packet(
-                frame.PacketType.DATA,
+                frame.FILE_DATA_TYPE,
                 session_id,
                 seed,
                 encoder.k,

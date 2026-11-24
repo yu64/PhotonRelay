@@ -23,7 +23,7 @@ def test_optical_loopback_camera_less():
     while not decoder.is_done() and seed < limit:
         wire = frame.encode(
             frame.Packet(
-                frame.PacketType.DATA,
+                frame.FILE_DATA_TYPE,
                 sid,
                 seed,
                 encoder.k,
