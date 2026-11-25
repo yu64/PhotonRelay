@@ -138,7 +138,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 │  ├─ photon-core/   形式の型、封筒（Frame / Url）、データ形式（Text / File）、LT・封書・Base64・CRC-32、tests/
 │  ├─ photon-react/  useSender / useReader / on、tests/
 │  └─ photon-qr/     QrCodeFormat（qrcode-generator / zxing-wasm）、tests/
-├─ frontend/                             # Webアプリ（mock/ をもとに作り直し中。まだ空）
+├─ frontend/                             # Webアプリ（mock/ の見た目で作り直し中。QR の送信と受信ができた）
 ├─ mock/                                 # 画面のモック（React＋Vite）
 ├─ client/                               # Python 光学クライアント＋共有コーデック
 │  ├─ photonrelay/   frame / fountain / qrio / session / optical
@@ -323,7 +323,7 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 
 <h2 id="16">16. 検証状況と未決</h2>
 <p><strong>検証済み（自動）</strong>：P0 コーデック parity（TS↔Python、今は LT の symbol だけバイト一致）、uv クライアントの隔離環境実行、pytest／Vitest 一式、ミューテーション（Stryker／cosmic-ray）。
-P1 光学ループバックは旧Webアプリで確認済みだが、Webアプリは作り直し中（photon は実装済み。画面はまだ）。</p>
+P1 光学ループバックは旧Webアプリで確認済み。作り直した Webアプリでも、送信画面の QR を偽のカメラ（canvas の captureStream）で受信画面に流し、テキストとファイルが SHA-256 一致で届くことを手で確かめた（自動の E2E はまだ）。P2P と Python版の画面はまだ。</p>
 <p><strong>人の検証待ち</strong>：P2 光学実機、P4 P2P 実転送（2端末）。</p>
 <p><strong>未決</strong>：Python 版を新しい封書に合わせる方法（§7）、QR経由のP2Pシグナリング実装、密度ラダーの実測チューニング、LTパラメータ（c, δ, B）の実測、hero シナリオの確定。</p>
 </main>

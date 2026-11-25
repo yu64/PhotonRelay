@@ -1,4 +1,4 @@
-// photon の各パッケージが、自分の package.json に書いたものだけを import しているかを見る。
+// photon の各パッケージと frontend が、自分の package.json に書いたものだけを import しているかを見る。
 // npm workspaces は node_modules をルートにまとめるので、書いていないものでも import できてしまう。それをここで止める。
 // あわせて、書式を @stylistic で見る。`eslint photon --fix` で整形できる（Prettier は使わない）。
 import tseslint from "typescript-eslint";
@@ -8,15 +8,20 @@ import local from "eslint-rules";
 
 export default [
   {
-    files: ["photon/**/*.ts"],
+    // TanStack Router が作るファイル。
+    ignores: ["frontend/src/routeTree.gen.ts"],
+  },
+  {
+    files: ["photon/**/*.ts", "frontend/src/**/*.{ts,tsx}", "frontend/vite.config.ts"],
     languageOptions: { parser: tseslint.parser },
     plugins: { "import-x": importX, "@stylistic": stylistic, local },
     rules: {
       // いちばん近い package.json の dependencies / devDependencies / peerDependencies に無いものは import しない。
       "import-x/no-extraneous-dependencies": ["error", { peerDependencies: true }],
-      // 相対パスで import しない。パッケージ名から書く。
+      // 相対パスで import しない。photon はパッケージ名から、frontend は @/ から書く。
+      // 文字列の中なので、点は "\\." と書く（"\." だと任意の1文字になり、"@/" まで止める）。
       "no-restricted-imports": ["error", {
-        patterns: [{ regex: "^\.{1,2}(/|$)", message: "相対パスではなく、パッケージ名から import する。" }],
+        patterns: [{ regex: "^\\.{1,2}(/|$)", message: "相対パスではなく、パッケージ名か @/ から import する。" }],
       }],
 
       // =======================================================================

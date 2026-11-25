@@ -1,0 +1,151 @@
+import { useRef, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import * as Photon from "photon";
+import { useCodeFormat } from "@/photon/CodeFormatContext";
+import { CameraPicker } from "@/receive/CameraPicker";
+import { CameraView } from "@/receive/CameraView";
+import { toReceivedKind } from "@/receive/Received";
+import type { Received } from "@/receive/Received";
+import { ReceivedList } from "@/receive/ReceivedList";
+import { useCamera } from "@/receive/useCamera";
+import type { CameraResolution, CameraState } from "@/receive/useCamera";
+import { ProgressBar } from "@/ui/ProgressBar";
+import { Segmented } from "@/ui/Segmented";
+import { buttonClass, LABEL_CLASS } from "@/ui/style";
+import { TwoPane } from "@/ui/TwoPane";
+import { toSha256Hex } from "@/util/HashUtil";
+
+export const Route = createFileRoute("/receive")({
+  component: ReceivePage,
+});
+
+const RESOLUTION_OPTIONS: readonly { value: CameraResolution; label: string }[] = [
+  { value: "STANDARD", label: "標準" },
+  { value: "HIGH", label: "高" },
+];
+
+// テキストを保存するときの名前。
+const TEXT_FILE_NAME = "受信したテキスト.txt";
+
+// 送信画面と同じく、状態が変わっても画面の形は変えない。
+// 右は 設定 → ボタン → ゲージ → 履歴 の順。高さが変わる履歴は最後に置く。
+// カメラと解像度は受信中でも切り替えられる。
+// 受信はカメラを動かしている間だけ行うので、ボタンは「受信を開始／停止」と呼ぶ。
+// 1件受け終わると自動で次を待ち受けるので、「続けて受信」ボタンは無い。
+function ReceivePage()
+{
+  const codeFormat = useCodeFormat();
+  const [isReceiving, setReceiving] = useState(false);
+  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const [resolution, setResolution] = useState<CameraResolution>("HIGH");
+  const [items, setItems] = useState<readonly Received[]>([]);
+  const nextId = useRef(0);
+  const add = (name: string, data: Uint8Array<ArrayBuffer>): void => {
+    const receivedAt = new Date();
+    void toSha256Hex(data).then((sha256) => {
+      setItems((previous) => {
+        // 受信を動かし直すと、まだ映っている送信がもう一度揃う（useReader を参照）。
+        // 同じ名前・同じ中身なら、並べ直さない。
+        if(previous.some((item) => item.name === name && item.sha256 === sha256))
+        {
+          return previous;
+        }
+        const id = nextId.current++;
+        const kind = toReceivedKind(name, data);
+        return [{ id, kind, name, data, sha256, receivedAt }, ...previous];
+      });
+    });
+  };
+  const handlers = [
+    Photon.on(Photon.DataFormat.FILE, (file) => add(file.name, file.data)),
+    Photon.on(Photon.DataFormat.TEXT, (text) => {
+      add(TEXT_FILE_NAME, new TextEncoder().encode(text));
+    }),
+  ];
+  const reader = Photon.useReader(handlers, { codeFormat, enabled: isReceiving });
+  const camera = useCamera(isReceiving, deviceId, resolution);
+  const activeDeviceId = camera.stream?.getVideoTracks()[0]?.getSettings().deviceId ?? null;
+  const progress = (
+    reader.getProgress(Photon.DataFormat.FILE) ?? reader.getProgress(Photon.DataFormat.TEXT)
+  );
+  return (
+    <TwoPane
+      primary={(
+        <CameraView
+          stream={camera.stream}
+          read={reader.read}
+          boxes={reader.boxes}
+          message={toMessage(isReceiving, camera, reader.boxes.length > 0 || progress != null)}
+        />
+      )}
+      secondary={(
+        <div className="space-y-5">
+          <div>
+            <p className={LABEL_CLASS}>カメラ</p>
+            <CameraPicker
+              devices={camera.devices}
+              deviceId={deviceId}
+              activeDeviceId={activeDeviceId}
+              onChange={setDeviceId}
+            />
+          </div>
+          <Segmented
+            label="解像度"
+            options={RESOLUTION_OPTIONS}
+            value={resolution}
+            onChange={setResolution}
+          />
+          <button
+            type="button"
+            className={buttonClass((isReceiving ? "secondary" : "primary"), true)}
+            onClick={() => setReceiving(!isReceiving)}
+          >
+            {(isReceiving ? "受信を停止" : "受信を開始")}
+          </button>
+          <div>
+            <ProgressBar
+              ratio={progress ?? 0}
+              left={toProgressLabel(isReceiving, progress)}
+            />
+            {reader.error != null && (
+              <p className="mt-1.5 text-xs text-ng">読み取りに失敗しました：{reader.error.message}</p>
+            )}
+          </div>
+          <ReceivedList items={items} />
+        </div>
+      )}
+    />
+  );
+}
+
+// 映像の上に出す案内。2次元コードが映っているか、組み立ての途中なら出さない。
+function toMessage(
+  isReceiving: boolean,
+  camera: CameraState,
+  isReading: boolean
+): string | null
+{
+  if(camera.error != null)
+  {
+    return camera.error.message;
+  }
+  if(!isReceiving)
+  {
+    return "「受信を開始」を押すとカメラが動きます";
+  }
+  if(camera.stream == null)
+  {
+    return "カメラを開いています…";
+  }
+  return (isReading ? null : "送信側の画面全体を映してください");
+}
+
+// 進み具合は、戻せた block の割合（FRAME の封筒の値）。
+function toProgressLabel(isReceiving: boolean, progress: number | null): string
+{
+  if(!isReceiving)
+  {
+    return "開始前";
+  }
+  return (progress == null ? "待ち受け中" : `受信中　${Math.round(progress * 100)}%`);
+}

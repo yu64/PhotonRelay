@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+/* 色は用途で名前を付ける。ダークモードは OS の設定に従う。 */
+@theme
+{
+  --color-page: #f6f6f4;
+  --color-panel: #ffffff;
+  --color-line: #e2e1dc;
+  --color-ink: #1f1f1d;
+  --color-sub: #5f5e5a;
+  --color-mute: #8a8984;
+  --color-accent: #185fa5;
+  --color-accent-soft: #e6f1fb;
+  --color-ok: #3b6d11;
+  --color-ok-strong: #4f9a1a;
+  --color-ok-soft: #eaf3de;
+  --color-ng: #a32d2d;
+}
+
+@media (prefers-color-scheme: dark)
+{
+  :root
+  {
+    --color-page: #161615;
+    --color-panel: #1f1f1d;
+    --color-line: #34342f;
+    --color-ink: #ecebe6;
+    --color-sub: #b4b2a9;
+    --color-mute: #888780;
+    --color-accent: #85b7eb;
+    --color-accent-soft: #0c2a48;
+    --color-ok: #97c459;
+    --color-ok-strong: #6fae2c;
+    --color-ok-soft: #1f3209;
+    --color-ng: #f09595;
+  }
+}
+
+/* 縦スクロールバーの有無で横幅が変わり、表示欄の大きさがずれるのを防ぐ。 */
+html
+{
+  scrollbar-gutter: stable;
+}
+
+body
+{
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+}
