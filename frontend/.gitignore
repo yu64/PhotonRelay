@@ -1,2 +1,4 @@
 node_modules/
 dist/
+# 開発用の自分で署名した証明書（npm run cert で作る）
+.cert/

@@ -4,14 +4,32 @@
     {
       "name": "mock",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "mock"],
+      "runtimeArgs": [
+        "run",
+        "mock"
+      ],
       "port": 5180
     },
     {
       "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "frontend"],
+      "runtimeArgs": [
+        "run",
+        "frontend"
+      ],
       "port": 5181
+    },
+    {
+      "name": "frontend-https",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--workspace",
+        "photonrelay-frontend",
+        "run",
+        "dev:https"
+      ],
+      "port": 5181,
+      "url": "https://localhost:5181"
     }
   ]
 }

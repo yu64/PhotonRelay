@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:https": "vite --mode https",
+    "cert": "node scripts/makeCert.mjs",
     "build": "vite build",
     "typecheck": "tsc --noEmit"
   },
