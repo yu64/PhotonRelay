@@ -7,7 +7,7 @@ import { CodeSheet } from "@/send/CodeSheet";
 import { ContentInfo } from "@/send/ContentInfo";
 import { ContentPicker } from "@/send/ContentPicker";
 import type { SendContent } from "@/send/SendContent";
-import { SEND_SPEED } from "@/send/SendSpeed";
+import { CUSTOM_INTERVALS, CUSTOM_SHEET_SIZES, SEND_SPEED } from "@/send/SendSpeed";
 import type { SendSpeedKey } from "@/send/SendSpeed";
 import { Segmented } from "@/ui/Segmented";
 import { buttonClass } from "@/ui/style";
@@ -18,9 +18,26 @@ export const Route = createFileRoute("/send")({
   component: SendPage,
 });
 
-const SPEED_OPTIONS = (Object.keys(SEND_SPEED) as SendSpeedKey[]).map((key) => ({
-  value: key,
-  label: SEND_SPEED[key].label,
+// 決まった速さに加えて、並べ方と間隔を自分で選ぶ「カスタム」を置く。
+type SpeedChoice = SendSpeedKey | "CUSTOM";
+
+const SPEED_OPTIONS: readonly { value: SpeedChoice; label: string }[] = [
+  ...(Object.keys(SEND_SPEED) as SendSpeedKey[]).map((key) => ({
+    value: key,
+    label: SEND_SPEED[key].label,
+  })),
+  { value: "CUSTOM", label: "カスタム" },
+];
+
+// Segmented の値は文字列なので、数は文字列にして渡す。
+const SHEET_SIZE_OPTIONS = CUSTOM_SHEET_SIZES.map((size) => {
+  const side = Math.sqrt(size);
+  return { value: String(size), label: `${side}×${side}` };
+});
+
+const INTERVAL_OPTIONS = CUSTOM_INTERVALS.map((interval) => ({
+  value: String(interval),
+  label: `${interval}ms`,
 }));
 
 // 状態（未選択・選択済み・送信中）が変わっても、画面の形は変えない。
@@ -31,14 +48,17 @@ function SendPage()
 {
   const codeFormat = useCodeFormat();
   const [content, setContent] = useState<SendContent | null>(null);
-  const [speedKey, setSpeedKey] = useState<SendSpeedKey>("NORMAL");
+  const [speedKey, setSpeedKey] = useState<SpeedChoice>("NORMAL");
+  // カスタムの値は、ほかの速さに切り替えても残す。
+  const [customSheetSize, setCustomSheetSize] = useState(SEND_SPEED.NORMAL.sheetSize);
+  const [customInterval, setCustomInterval] = useState(SEND_SPEED.NORMAL.interval);
   const [isRunning, setRunning] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
-  const speed = SEND_SPEED[speedKey];
+  const isCustom = speedKey === "CUSTOM";
   const options = {
     codeFormat,
-    sheetSize: speed.sheetSize,
-    interval: speed.interval,
+    sheetSize: (isCustom ? customSheetSize : SEND_SPEED[speedKey].sheetSize),
+    interval: (isCustom ? customInterval : SEND_SPEED[speedKey].interval),
     isRunning,
   };
   // 形式ごとに1つずつ。送るものが無い方は null を渡し、何も出さない。
@@ -84,6 +104,24 @@ function SendPage()
             onChange={setSpeedKey}
             disabled={isRunning}
           />
+          {isCustom && (
+            <div className="space-y-3 rounded-lg border border-line p-3">
+              <Segmented
+                label="並べ方"
+                options={SHEET_SIZE_OPTIONS}
+                value={String(customSheetSize)}
+                onChange={(value) => setCustomSheetSize(Number(value))}
+                disabled={isRunning}
+              />
+              <Segmented
+                label="切り替える間隔"
+                options={INTERVAL_OPTIONS}
+                value={String(customInterval)}
+                onChange={(value) => setCustomInterval(Number(value))}
+                disabled={isRunning}
+              />
+            </div>
+          )}
           <div className="flex gap-2">
             <button
               type="button"
