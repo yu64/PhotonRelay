@@ -1,0 +1,39 @@
+import { IconPlugConnected } from "@tabler/icons-react";
+import type { PeerState } from "@/p2p/usePeer";
+import { buttonClass } from "@/ui/style";
+
+interface Props
+{
+  // 読み取った接続用のリンクの、相手の ID。
+  readonly peerId: string;
+  readonly peer: PeerState;
+}
+
+// 受信画面で P2P の接続用のリンクを読んだときのカード。受信したものの一覧には並べない（すぐ用済みになるため）。
+// 押すと、この画面のまま仲介サーバーを通してつなぐ。つながったら消える。
+export function PeerOffer({ peerId, peer }: Props)
+{
+  const isConnecting = (peer.status === "CONNECTING");
+  return (
+    <div className="rounded-lg border border-accent/40 bg-accent-soft p-3 text-sm">
+      <p className="flex items-center gap-1.5 font-medium text-accent">
+        <IconPlugConnected size={16} />
+        P2P接続の申し込み
+      </p>
+      <p className="my-2 text-xs text-sub">
+        ID {peerId} の相手と、仲介サーバーを通して接続します。受信したものを、ここからP2Pで送れるようになります。
+      </p>
+      <button
+        type="button"
+        disabled={peer.status !== "READY"}
+        className={buttonClass("secondary")}
+        onClick={() => peer.connect(peerId)}
+      >
+        {(isConnecting ? "接続しています…" : "この相手と接続")}
+      </button>
+      {peer.error != null && (
+        <p className="mt-1.5 text-xs text-ng">{peer.error.message}</p>
+      )}
+    </div>
+  );
+}

@@ -3,17 +3,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { IconLink } from "@tabler/icons-react";
 import * as Photon from "photon";
 import { FileDrop } from "@/p2p/FileDrop";
-import { usePeer } from "@/p2p/usePeer";
+import { PeerConnected } from "@/p2p/PeerConnected";
+import { usePeerContext } from "@/p2p/PeerContext";
+import { PEER_LINK_FORMAT, toPeerLink } from "@/p2p/PeerLink";
+import { PeerProgressBar } from "@/p2p/PeerProgressBar";
 import type { PeerState } from "@/p2p/usePeer";
 import { useCodeFormat } from "@/photon/CodeFormatContext";
+import { useReceived } from "@/receive/ReceivedContext";
 import { ReceivedList } from "@/receive/ReceivedList";
-import { useReceivedList } from "@/receive/useReceivedList";
 import { CodeSheet } from "@/send/CodeSheet";
 import { CopyButton } from "@/ui/CopyButton";
-import { ProgressBar } from "@/ui/ProgressBar";
-import { buttonClass, ICON_BUTTON_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/ui/style";
+import { buttonClass, INPUT_CLASS, LABEL_CLASS } from "@/ui/style";
 import { TwoPane } from "@/ui/TwoPane";
-import { formatSize } from "@/util/FileUtil";
 
 interface Search
 {
@@ -31,47 +32,24 @@ export const Route = createFileRoute("/p2p")({
 // 送信・受信画面と同じ組み立て。左は大きさ固定の表示欄、右は 設定 → ボタン → ゲージ → 履歴。
 // 左は、つながるまでは自分の ID を入れたリンクの QR、つながったら送るファイルの置き場になる。
 // QR をスマホの標準カメラで読めば、相手の ID を入れた状態でこの画面が開く。
+// PhotonRelay の「QRで受信」で読めば、受信画面から申し込める。
 // 右の入力欄はつながったあとも残し（薄く出す）、「接続」と「切断」は同じ位置で入れ替わる。
+// 接続と受け取ったものの一覧はアプリ全体で持つので、ほかの画面に移っても切れず、消えない。
 // つなぐ方法は、今は仲介サーバーだけ（サーバーを使わない QR での交換は、まだ作っていない）。
 function P2pPage()
 {
   const { peer: linkedPeer } = Route.useSearch();
-  const { items, add } = useReceivedList();
-  const listeners = [
-    Photon.on(Photon.DataFormat.FILE, (file) => add(file.name, file.data)),
-  ];
-  const peer = usePeer(listeners);
+  const { items } = useReceived().peer;
+  const peer = usePeerContext();
   const [peerInput, setPeerInput] = useState(linkedPeer ?? "");
-  const [sendError, setSendError] = useState<Error | null>(null);
   const isConnected = (peer.status === "CONNECTED");
-  const sendFiles = async (files: readonly File[]): Promise<void> => {
-    setSendError(null);
-    try
-    {
-      // 1つずつ読んで送る。全部を先に読むと、そのぶんメモリを使うため。
-      for(const file of files)
-      {
-        if(file.size > Photon.MAX_PEER_BODY_SIZE)
-        {
-          throw new Error(`${file.name} は大きすぎます（上限は ${formatSize(Photon.MAX_PEER_BODY_SIZE)}）`);
-        }
-        const data = new Uint8Array(await file.arrayBuffer());
-        await peer.sendFile({ name: file.name, data });
-      }
-    }
-    catch(error)
-    {
-      setSendError(error instanceof Error ? error : new Error(String(error)));
-    }
-  };
-  const error = peer.error ?? sendError;
   return (
     <TwoPane
       primary={(
         <div className="aspect-square overflow-hidden rounded-lg">
           {(
             isConnected
-              ? <FileDrop onFiles={(files) => void sendFiles(files)} />
+              ? <FileDrop onFiles={peer.sendFiles} />
               : <LinkQr myId={peer.myId} />
           )}
         </div>
@@ -112,22 +90,9 @@ function P2pPage()
             peer={peer}
             peerInput={peerInput}
           />
-          <div>
-            <ProgressBar
-              ratio={toProgressRatio(peer)}
-              left={toProgressLabel(peer)}
-              right={toSizeLabel(peer)}
-            />
-            {error != null && (
-              <p className="mt-1.5 text-xs text-ng">{error.message}</p>
-            )}
-          </div>
-          {isConnected && (
-            <p className="flex items-center gap-2 text-sm text-sub">
-              <span className="inline-block size-2 rounded-full bg-ok-strong" />
-              <span>P2P：{peer.peerName ?? "相手"}と接続済み</span>
-            </p>
-          )}
+          <PeerProgressBar peer={peer} />
+          {isConnected && <PeerConnected peerName={peer.peerName} />}
+          {/* P2P で受け取ったもの。送り返すことはないので「P2Pで送る」は出さない。 */}
           <ReceivedList items={items} />
         </div>
       )}
@@ -140,21 +105,20 @@ interface MyIdProps
   readonly myId: string | null;
 }
 
-// 自分の ID を入れた、この画面を開くリンク。
-function toLink(myId: string): string
-{
-  return `${location.origin}${location.pathname}#/p2p?peer=${myId}`;
-}
-
 // 自分の ID のリンクを1枚の QR にして、静止して出す。
 // リンクは文字のまま QR に入るので、スマホの標準カメラで読んでも開ける。
 function LinkQr({ myId }: MyIdProps)
 {
   const codeFormat = useCodeFormat();
-  const image = useMemo(
-    () => (myId == null ? null : codeFormat.draw(new TextEncoder().encode(toLink(myId)))),
-    [codeFormat, myId]
-  );
+  // リンクの封筒は1枚で戻せるので、最初の1枚だけを出す。
+  const image = useMemo(() => {
+    if(myId == null)
+    {
+      return null;
+    }
+    const next = Photon.createCodes(myId, PEER_LINK_FORMAT, codeFormat).codes.next();
+    return (next.done === true ? null : next.value);
+  }, [codeFormat, myId]);
   if(image == null)
   {
     return (
@@ -184,17 +148,11 @@ function MyIdField({ myId }: MyIdProps)
               text={myId}
               label="自分のIDをコピー"
             />
-            <button
-              type="button"
-              aria-label="接続用のリンクをコピー"
-              title="接続用のリンクをコピー"
-              className={ICON_BUTTON_CLASS}
-              onClick={() => {
-                void navigator.clipboard.writeText(toLink(myId));
-              }}
-            >
-              <IconLink size={16} />
-            </button>
+            <CopyButton
+              text={toPeerLink(myId)}
+              label="接続用のリンクをコピー"
+              icon={IconLink}
+            />
           </>
         )}
       </p>
@@ -233,52 +191,4 @@ function ConnectButton({ peer, peerInput }: ConnectButtonProps)
       {(peer.status === "CONNECTING" ? "接続しています…" : "接続")}
     </button>
   );
-}
-
-function toProgressRatio(peer: PeerState): number
-{
-  const progress = peer.progress?.progress;
-  if(progress == null)
-  {
-    return 0;
-  }
-  return (progress.total === 0 ? 1 : progress.done / progress.total);
-}
-
-function toProgressLabel(peer: PeerState): string
-{
-  switch(peer.status)
-  {
-    case "STARTING":
-      return "仲介サーバーにつないでいます";
-    case "READY":
-      return "未接続";
-    case "CONNECTING":
-      return "接続しています";
-    case "CONNECTED":
-      break;
-  }
-  const current = peer.progress;
-  if(current == null)
-  {
-    return "接続済み";
-  }
-  const { done, total, label } = current.progress;
-  const isDone = (done >= total);
-  const verb = (
-    current.direction === "SEND"
-      ? (isDone ? "送信しました" : "送信中")
-      : (isDone ? "受信しました" : "受信中")
-  );
-  return `${verb}　${label}`;
-}
-
-function toSizeLabel(peer: PeerState): string | undefined
-{
-  const progress = peer.progress?.progress;
-  if(progress == null)
-  {
-    return undefined;
-  }
-  return `${formatSize(progress.done)} / ${formatSize(progress.total)}`;
 }

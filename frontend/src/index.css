@@ -36,6 +36,16 @@
   }
 }
 
+/* Tailwind v4 はボタンの指のカーソルを外したので、押せるものには付け直す。 */
+@layer base
+{
+  button:not(:disabled),
+  [role="button"]:not(:disabled)
+  {
+    cursor: pointer;
+  }
+}
+
 /* 縦スクロールバーの有無で横幅が変わり、表示欄の大きさがずれるのを防ぐ。 */
 html
 {

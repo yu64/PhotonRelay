@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import type { DragEvent } from "react";
+import { dropZoneClass } from "@/ui/style";
+import { useFileDrop } from "@/ui/useFileDrop";
 
 interface Props
 {
@@ -13,17 +14,13 @@ interface Props
 export function FileDrop({ onFiles, note }: Props)
 {
   const input = useRef<HTMLInputElement>(null);
-  const onDrop = (event: DragEvent): void => {
-    event.preventDefault();
-    onFiles([...event.dataTransfer.files]);
-  };
+  const drop = useFileDrop(onFiles);
   return (
     <button
       type="button"
-      className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-mute/60 px-4 text-center text-sm text-sub"
+      className={dropZoneClass(drop.isDragging)}
       onClick={() => input.current?.click()}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={onDrop}
+      {...drop.handlers}
     >
       <span>送るファイルをドラッグ、またはクリックして選択</span>
       <span className="text-xs text-mute">{note ?? "いくつでも続けて送れます"}</span>

@@ -1,13 +1,18 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Photon from "photon";
+import { PeerConnected } from "@/p2p/PeerConnected";
+import { usePeerContext } from "@/p2p/PeerContext";
+import { PEER_LINK_FORMAT } from "@/p2p/PeerLink";
+import { PeerOffer } from "@/p2p/PeerOffer";
+import { PeerProgressBar } from "@/p2p/PeerProgressBar";
 import { useCodeFormat } from "@/photon/CodeFormatContext";
 import { CameraPicker } from "@/receive/CameraPicker";
 import { CameraView } from "@/receive/CameraView";
+import { useReceived } from "@/receive/ReceivedContext";
 import { ReceivedList } from "@/receive/ReceivedList";
 import { useCamera } from "@/receive/useCamera";
 import type { CameraResolution, CameraState } from "@/receive/useCamera";
-import { useReceivedList } from "@/receive/useReceivedList";
 import { ProgressBar } from "@/ui/ProgressBar";
 import { Segmented } from "@/ui/Segmented";
 import { buttonClass, LABEL_CLASS } from "@/ui/style";
@@ -30,14 +35,21 @@ const TEXT_FILE_NAME = "受信したテキスト.txt";
 // カメラと解像度は受信中でも切り替えられる。
 // 受信はカメラを動かしている間だけ行うので、ボタンは「受信を開始／停止」と呼ぶ。
 // 1件受け終わると自動で次を待ち受けるので、「続けて受信」ボタンは無い。
+// P2P の接続用のリンクを読んだら、申し込みのカードを出し、この画面のままつなげる。
+// P2P でつながっているあいだは、QR で受け取ったものを P2P で送れる（P2P で受け取ったものは P2P の画面に出す）。
 function ReceivePage()
 {
   const codeFormat = useCodeFormat();
   const [isReceiving, setReceiving] = useState(false);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [resolution, setResolution] = useState<CameraResolution>("HIGH");
-  const { items, add } = useReceivedList();
+  const { items, add } = useReceived().qr;
+  const peer = usePeerContext();
+  // 読み取った P2P の接続用のリンクの、相手の ID。つながったら用済み。
+  const [offeredId, setOfferedId] = useState<string | null>(null);
+  const isConnected = (peer.status === "CONNECTED");
   const handlers = [
+    Photon.on(PEER_LINK_FORMAT, setOfferedId),
     Photon.on(Photon.DataFormat.FILE, (file) => add(file.name, file.data)),
     Photon.on(Photon.DataFormat.TEXT, (text) => {
       add(TEXT_FILE_NAME, new TextEncoder().encode(text));
@@ -93,7 +105,26 @@ function ReceivePage()
               <p className="mt-1.5 text-xs text-ng">読み取りに失敗しました：{reader.error.message}</p>
             )}
           </div>
-          <ReceivedList items={items} />
+          {(offeredId != null && !isConnected) && (
+            <PeerOffer
+              peerId={offeredId}
+              peer={peer}
+            />
+          )}
+          {isConnected && (
+            <div className="space-y-3">
+              <PeerConnected peerName={peer.peerName} />
+              {/* 「接続済み」は上の行で分かるので、送り始めるまでゲージは出さない。 */}
+              {/* P2P で受け取ったものは P2P の画面に出すので、ここでは送る側だけを見せる。 */}
+              {(peer.progress?.direction === "SEND" || peer.error != null) && (
+                <PeerProgressBar peer={peer} />
+              )}
+            </div>
+          )}
+          <ReceivedList
+            items={items}
+            onSend={(isConnected ? peer.sendFile : undefined)}
+          />
         </div>
       )}
     />

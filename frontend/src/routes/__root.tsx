@@ -1,4 +1,7 @@
 import { Link, Outlet, createRootRoute } from "@tanstack/react-router";
+import { PRESSABLE_CLASS } from "@/ui/style";
+import { PeerProvider } from "@/p2p/PeerContext";
+import { ReceivedProvider } from "@/receive/ReceivedContext";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -12,6 +15,7 @@ const TABS = [
 ] as const;
 
 // 上部のバーはどの画面でも同じ。
+// 受け取ったものの一覧（QR と P2P で別）と P2P の接続はここで持ち、画面を切り替えても消えない・切れないようにする。
 // 幅が狭いときは2段にし、1段目にアプリ名、2段目にタブを均等に並べる。
 function RootLayout()
 {
@@ -25,8 +29,9 @@ function RootLayout()
               <Link
                 key={tab.to}
                 to={tab.to}
-                className="rounded-md px-2 py-1.5 text-center text-sm whitespace-nowrap text-sub sm:px-3"
+                className={`rounded-md px-2 py-1.5 text-center text-sm whitespace-nowrap sm:px-3 ${PRESSABLE_CLASS}`}
                 activeProps={{ className: "bg-accent-soft text-accent" }}
+                inactiveProps={{ className: "text-sub hover:bg-line/50 hover:text-ink active:bg-line" }}
               >
                 {tab.label}
               </Link>
@@ -35,7 +40,11 @@ function RootLayout()
         </nav>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-6">
-        <Outlet />
+        <ReceivedProvider>
+          <PeerProvider>
+            <Outlet />
+          </PeerProvider>
+        </ReceivedProvider>
       </main>
     </div>
   );

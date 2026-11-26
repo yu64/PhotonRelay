@@ -1,4 +1,4 @@
-import { DISABLED_CLASS, LABEL_CLASS } from "@/ui/style";
+import { DISABLED_CLASS, LABEL_CLASS, PRESSABLE_CLASS } from "@/ui/style";
 
 export interface SegmentedOption<TValue extends string>
 {
@@ -35,11 +35,11 @@ export function Segmented<TValue extends string>(
             role="radio"
             aria-checked={option.value === value}
             disabled={disabled}
-            className={(
+            className={`rounded-md px-3 py-1 text-sm ${PRESSABLE_CLASS} ${(
               option.value === value
-                ? "rounded-md bg-panel px-3 py-1 text-sm text-ink shadow-sm"
-                : "rounded-md px-3 py-1 text-sm text-sub"
-            )}
+                ? "bg-panel text-ink shadow-sm"
+                : "text-sub enabled:hover:bg-panel/60 enabled:hover:text-ink enabled:active:bg-panel"
+            )}`}
             onClick={() => onChange(option.value)}
           >
             {option.label}

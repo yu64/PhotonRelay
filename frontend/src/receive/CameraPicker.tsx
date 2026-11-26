@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { IconCheck, IconChevronDown } from "@tabler/icons-react";
+import { HOVER_CLASS, PRESSABLE_CLASS } from "@/ui/style";
 
 interface Props
 {
@@ -43,7 +44,7 @@ export function CameraPicker({ devices, deviceId, activeDeviceId, onChange }: Pr
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         title={name}
-        className="inline-flex max-w-56 items-center gap-1 rounded-md border border-line bg-panel px-2 py-1 text-xs text-sub"
+        className={`inline-flex max-w-56 items-center gap-1 rounded-md border border-line bg-panel px-2 py-1 text-xs text-sub enabled:hover:text-ink ${HOVER_CLASS} ${PRESSABLE_CLASS}`}
         onClick={() => setOpen(!isOpen)}
       >
         <span className="truncate">{name}</span>
@@ -65,7 +66,7 @@ export function CameraPicker({ devices, deviceId, activeDeviceId, onChange }: Pr
             >
               <button
                 type="button"
-                className="flex w-full items-center gap-2 whitespace-nowrap px-3 py-1.5 text-left"
+                className={`flex w-full items-center gap-2 whitespace-nowrap px-3 py-1.5 text-left ${HOVER_CLASS} ${PRESSABLE_CLASS}`}
                 onClick={() => {
                   onChange(device.deviceId);
                   setOpen(false);

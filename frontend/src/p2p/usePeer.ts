@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Photon from "photon";
 import type { FileContent, PeerChannel, PeerProgress, ReadListener } from "photon";
+import { formatSize } from "@/util/FileUtil";
 
 export type PeerStatus = "STARTING" | "READY" | "CONNECTING" | "CONNECTED";
 
@@ -27,11 +28,15 @@ export interface PeerState
   // 人が入れた文字（ID かリンク）の相手につなぐ。
   readonly connect: (input: string) => void;
   readonly disconnect: () => void;
-  readonly sendFile: (file: FileContent) => Promise<void>;
+  // 送る。失敗は error に出す。送っているあいだに呼べば、前のものを送り終えてから送る。
+  readonly sendFile: (file: FileContent) => void;
+  // 選んだファイルを、1つずつ読んで送る。
+  readonly sendFiles: (files: readonly File[]) => void;
 }
 
 // 仲介サーバー（PeerJS）を通して、相手と1本だけつなぐ。
-// 画面を開いているあいだは名乗り続け、相手からつないでくるのも受ける。
+// アプリ全体で1つだけ使う（PeerProvider）。画面を切り替えても接続を保つため。
+// アプリを開いているあいだは名乗り続け、相手からつないでくるのも受ける。
 // つながっているあいだに来た別の相手は断る。
 // 受け取った本体は、封筒に書かれた種類が合う listeners に渡す（useReader と同じ on で作る）。
 export function usePeer(listeners: readonly ReadListener[]): PeerState
@@ -166,7 +171,7 @@ export function usePeer(listeners: readonly ReadListener[]): PeerState
     transfer.current?.close();
   };
 
-  const sendFile = (file: FileContent): Promise<void> => {
+  const sendOne = (file: FileContent): Promise<void> => {
     const current = transfer.current;
     if(current == null)
     {
@@ -177,7 +182,41 @@ export function usePeer(listeners: readonly ReadListener[]): PeerState
     });
   };
 
-  return { myId, status, peerId, peerName, progress, error, connect, disconnect, sendFile };
+  const sendFile = (file: FileContent): void => {
+    setError(null);
+    sendOne(file).catch((sendError: unknown) => setError(toError(sendError)));
+  };
+
+  const sendFiles = (files: readonly File[]): void => {
+    setError(null);
+    // 1つずつ読んで送る。全部を先に読むと、そのぶんメモリを使うため。
+    const run = async (): Promise<void> => {
+      for(const file of files)
+      {
+        if(file.size > Photon.MAX_PEER_BODY_SIZE)
+        {
+          const limit = formatSize(Photon.MAX_PEER_BODY_SIZE);
+          throw new Error(`${file.name} は大きすぎます（上限は ${limit}）`);
+        }
+        const data = new Uint8Array(await file.arrayBuffer());
+        await sendOne({ name: file.name, data });
+      }
+    };
+    run().catch((sendError: unknown) => setError(toError(sendError)));
+  };
+
+  return {
+    myId,
+    status,
+    peerId,
+    peerName,
+    progress,
+    error,
+    connect,
+    disconnect,
+    sendFile,
+    sendFiles,
+  };
 }
 
 // 相手の画面に出す、こちらの呼び名。

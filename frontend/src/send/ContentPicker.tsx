@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { DragEvent } from "react";
 import { IconFileText } from "@tabler/icons-react";
 import { fromFile, fromText, MAX_SEND_LENGTH } from "@/send/SendContent";
 import type { SendContent } from "@/send/SendContent";
+import { dropZoneClass } from "@/ui/style";
+import { useFileDrop } from "@/ui/useFileDrop";
 import { formatSize } from "@/util/FileUtil";
 
 interface Props
@@ -46,21 +47,19 @@ export function ContentPicker({ content, onPick }: Props)
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
   }, []);
-  const onDrop = (event: DragEvent): void => {
-    event.preventDefault();
-    const file = event.dataTransfer.files[0];
+  const drop = useFileDrop((files) => {
+    const file = files[0];
     if(file != null)
     {
       pick(fromFile(file));
     }
-  };
+  });
   return (
     <button
       type="button"
-      className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-mute/60 px-4 text-center text-sm text-sub"
+      className={dropZoneClass(drop.isDragging)}
       onClick={() => input.current?.click()}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={onDrop}
+      {...drop.handlers}
     >
       {(content == null ? <EmptyLabel /> : <PickedLabel content={content} />)}
       {error != null && <span className="text-xs text-ng">{error}</span>}
