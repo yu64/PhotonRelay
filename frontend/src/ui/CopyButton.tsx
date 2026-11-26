@@ -32,11 +32,12 @@ export function CopyButton({ text, label, isSmall = false, icon = IconCopy }: Pr
     return () => clearTimeout(timer);
   }, [result]);
   const ShownIcon = (result === "DONE" ? IconCheck : (result === "FAILED" ? IconX : icon));
-  const title = (
+  const resultText = (
     result === "DONE"
       ? "コピーしました"
-      : (result === "FAILED" ? "コピーできませんでした" : label)
+      : (result === "FAILED" ? "コピーできませんでした" : null)
   );
+  const title = resultText ?? label;
   return (
     <button
       type="button"
@@ -51,6 +52,13 @@ export function CopyButton({ text, label, isSmall = false, icon = IconCopy }: Pr
         size={(isSmall ? 14 : 16)}
         className={(result === "DONE" ? "text-ok" : (result === "FAILED" ? "text-ng" : undefined))}
       />
+      {/* アイコンと吹き出しは目でしか分からないので、結果を読み上げる。 */}
+      <span
+        className="sr-only"
+        aria-live="polite"
+      >
+        {resultText}
+      </span>
     </button>
   );
 }

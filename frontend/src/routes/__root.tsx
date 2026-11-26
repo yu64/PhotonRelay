@@ -14,6 +14,9 @@ const TABS = [
   { to: "/p2p", label: "P2Pで転送" },
 ] as const;
 
+// 選んでいないタブ。地の上に置く押せるものと同じ反応にする（Link は disabled を持たないので enabled: を付けない）。
+const INACTIVE_TAB_CLASS = "text-sub hover:bg-line/50 hover:text-ink active:bg-line";
+
 // 上部のバーはどの画面でも同じ。
 // 受け取ったものの一覧（QR と P2P で別）と P2P の接続はここで持ち、画面を切り替えても消えない・切れないようにする。
 // 幅が狭いときは2段にし、1段目にアプリ名、2段目にタブを均等に並べる。
@@ -22,16 +25,20 @@ function RootLayout()
   return (
     <div className="min-h-dvh">
       <header className="border-b border-line bg-panel">
-        <nav className="mx-auto grid max-w-5xl grid-cols-[1fr_auto] items-center gap-x-1 gap-y-2 px-4 py-2.5 sm:flex">
+        <nav
+          className={"mx-auto grid max-w-5xl grid-cols-[1fr_auto] items-center gap-x-1 gap-y-2"
+            + " px-4 py-2.5 sm:flex"}
+        >
           <span className="text-[15px] font-medium sm:mr-3">PhotonRelay</span>
           <div className="col-span-2 row-start-2 grid grid-cols-3 gap-1 sm:flex">
             {TABS.map((tab) => (
               <Link
                 key={tab.to}
                 to={tab.to}
-                className={`rounded-md px-2 py-1.5 text-center text-sm whitespace-nowrap sm:px-3 ${PRESSABLE_CLASS}`}
+                className={"rounded-md px-2 py-1.5 text-center text-sm whitespace-nowrap sm:px-3"
+                  + ` ${PRESSABLE_CLASS}`}
                 activeProps={{ className: "bg-accent-soft text-accent" }}
-                inactiveProps={{ className: "text-sub hover:bg-line/50 hover:text-ink active:bg-line" }}
+                inactiveProps={{ className: INACTIVE_TAB_CLASS }}
               >
                 {tab.label}
               </Link>

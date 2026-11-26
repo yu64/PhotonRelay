@@ -12,7 +12,8 @@ export function CodeSheet({ sheet }: Props)
   const columns = Math.ceil(Math.sqrt(sheet.length));
   return (
     <div
-      className="grid h-full content-center gap-[clamp(6px,3vw,20px)] bg-white p-[clamp(8px,3vw,20px)]"
+      className={"grid h-full content-center gap-[clamp(6px,3vw,20px)] bg-white"
+        + " p-[clamp(8px,3vw,20px)]"}
       style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
     >
       {sheet.map((image, i) => (

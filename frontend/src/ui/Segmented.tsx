@@ -38,7 +38,8 @@ export function Segmented<TValue extends string>(
             className={`rounded-md px-3 py-1 text-sm ${PRESSABLE_CLASS} ${(
               option.value === value
                 ? "bg-panel text-ink shadow-sm"
-                : "text-sub enabled:hover:bg-panel/60 enabled:hover:text-ink enabled:active:bg-panel"
+                : "text-sub enabled:hover:bg-panel/60 enabled:hover:text-ink"
+                  + " enabled:active:bg-panel"
             )}`}
             onClick={() => onChange(option.value)}
           >

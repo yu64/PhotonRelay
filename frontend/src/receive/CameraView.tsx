@@ -78,8 +78,12 @@ export function CameraView({ stream, read, boxes, overlay }: Props)
           ))}
         </svg>
       )}
+      {/* 状態が変わると文字も変わるので、読み上げる。 */}
       {overlay != null && (
-        <p className="absolute inset-x-0 bottom-4 px-4 text-center">
+        <p
+          aria-live="polite"
+          className="absolute inset-x-0 bottom-4 px-4 text-center"
+        >
           <span className="rounded-md bg-black/60 px-3 py-1.5 text-sm text-white">
             {overlay}
           </span>

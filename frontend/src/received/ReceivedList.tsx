@@ -156,7 +156,10 @@ function TextPreview({ text }: TextPreviewProps)
 {
   const shown = (text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}…` : text);
   return (
-    <pre className="max-h-40 overflow-hidden rounded-md bg-panel p-2 text-xs leading-relaxed whitespace-pre-wrap break-all text-sub">
+    <pre
+      className={"max-h-40 overflow-hidden rounded-md bg-panel p-2 text-xs leading-relaxed"
+        + " whitespace-pre-wrap break-all text-sub"}
+    >
       {shown}
     </pre>
   );

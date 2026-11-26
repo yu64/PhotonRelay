@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { IconCheck, IconChevronDown } from "@tabler/icons-react";
 import { CHIP_CLASS, HOVER_CLASS, PRESSABLE_CLASS } from "@/ui/style";
 
 interface Props
 {
+  // 選ぶ欄に付ける id。画面の「カメラ」の小見出しから htmlFor で指し、読み上げの名前にする。
+  readonly id: string;
   readonly devices: readonly MediaDeviceInfo[];
   // 選んでいるカメラ。null なら、ブラウザが選んだもの（背面を頼んでいる）。
   readonly deviceId: string | null;
@@ -12,78 +12,57 @@ interface Props
   readonly onChange: (deviceId: string) => void;
 }
 
+// 選ぶ欄の見た目。札と同じ形にし、押せるものの反応を付ける。
+const SELECT_CLASS = `max-w-56 truncate ${CHIP_CLASS} enabled:hover:text-ink`
+  + ` ${HOVER_CLASS} ${PRESSABLE_CLASS}`;
+
+// どのカメラにも当たらないときに出す、選べない1行目の値。
+const PLACEHOLDER_VALUE = "";
+
 // カメラ名はブラウザが返すものをそのまま出す（言い換えるとレンズの区別が消える）。
+// 選ぶのはブラウザの select にする（キーボードや読み上げ、スマホの選び方をブラウザに任せる）。
 // 1台しかなければ選ぶ必要がないので、名前を出すだけにする。
-export function CameraPicker({ devices, deviceId, activeDeviceId, onChange }: Props)
+export function CameraPicker({ id, devices, deviceId, activeDeviceId, onChange }: Props)
 {
-  const [isOpen, setOpen] = useState(false);
   const currentId = deviceId ?? activeDeviceId;
-  // 1台だけなら、それを映している。
-  const currentIndex = (
-    devices.length === 1
-      ? 0
-      : devices.findIndex((device) => device.deviceId === currentId)
-  );
-  const name = (currentIndex < 0 ? "カメラを選ぶ" : toName(devices[currentIndex], currentIndex));
   if(devices.length === 0)
   {
     return <span className="text-xs text-mute">受信を始めると選べます</span>;
   }
   if(devices.length === 1)
   {
+    // 1台だけなら、それを映している。
     return (
       <span className={`inline-block max-w-56 truncate ${CHIP_CLASS}`}>
-        {name}
+        {toName(devices[0], 0)}
       </span>
     );
   }
+  const isMatched = devices.some((device) => device.deviceId === currentId);
   return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        title={name}
-        className={`inline-flex max-w-56 items-center gap-1 ${CHIP_CLASS} enabled:hover:text-ink`
-          + ` ${HOVER_CLASS} ${PRESSABLE_CLASS}`}
-        onClick={() => setOpen(!isOpen)}
-      >
-        <span className="truncate">{name}</span>
-        <IconChevronDown
-          size={14}
-          className="shrink-0"
-        />
-      </button>
-      {isOpen && (
-        <ul
-          role="listbox"
-          className="absolute left-0 z-10 mt-1 min-w-full rounded-lg border border-line bg-page py-1 text-sm shadow-lg"
+    <select
+      id={id}
+      value={(isMatched && currentId != null ? currentId : PLACEHOLDER_VALUE)}
+      className={SELECT_CLASS}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {!isMatched && (
+        <option
+          value={PLACEHOLDER_VALUE}
+          disabled
         >
-          {devices.map((device, i) => (
-            <li
-              key={device.deviceId}
-              role="option"
-              aria-selected={device.deviceId === currentId}
-            >
-              <button
-                type="button"
-                className={`flex w-full items-center gap-2 whitespace-nowrap px-3 py-1.5 text-left ${HOVER_CLASS} ${PRESSABLE_CLASS}`}
-                onClick={() => {
-                  onChange(device.deviceId);
-                  setOpen(false);
-                }}
-              >
-                <IconCheck
-                  size={14}
-                  className={(device.deviceId === currentId ? "text-accent" : "invisible")}
-                />
-                {toName(device, i)}
-              </button>
-            </li>
-          ))}
-        </ul>
+          カメラを選ぶ
+        </option>
       )}
-    </div>
+      {devices.map((device, i) => (
+        <option
+          key={device.deviceId}
+          value={device.deviceId}
+        >
+          {toName(device, i)}
+        </option>
+      ))}
+    </select>
   );
 }
 

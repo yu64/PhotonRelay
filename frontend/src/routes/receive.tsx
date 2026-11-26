@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Photon from "photon";
 import { PeerStatus } from "@/p2p/PeerStatus";
@@ -46,6 +46,7 @@ function ReceivePage()
   const [isReceiving, setReceiving] = useState(false);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [resolution, setResolution] = useState<CameraResolution>("HIGH");
+  const cameraPickerId = useId();
   const { items, add } = useReceived().qr;
   const peer = usePeer();
   // 読み取った P2P の接続用のリンクの、相手の ID。つながったら用済み。
@@ -84,8 +85,14 @@ function ReceivePage()
       secondary={(
         <div className="space-y-5">
           <div>
-            <p className={LABEL_CLASS}>カメラ</p>
+            <label
+              htmlFor={cameraPickerId}
+              className={`block ${LABEL_CLASS}`}
+            >
+              カメラ
+            </label>
             <CameraPicker
+              id={cameraPickerId}
               devices={camera.devices}
               deviceId={deviceId}
               activeDeviceId={activeDeviceId}

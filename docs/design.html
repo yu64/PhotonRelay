@@ -203,6 +203,16 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <li>依存は photon-react / photon-qr / photon-p2p → photon-core の一方向。各パッケージは自分の package.json に書いたものだけを import する（ESLint で検査。相対パスの import も禁止）。</li>
 <li>Python 版も同じ封書（§9）と QR への入れ方（base45）を使う。Python 版が送るのはファイル（<code>photon.file</code>）だけで、受け取るのもファイルだけ。送信の block サイズの既定も B=256 にそろえた。</li>
 </ul>
+<h3>Web アプリの組み立て</h3>
+<p>3つの画面（QR の送信・受信、P2P）の見た目と置き場所をそろえる決まり。</p>
+<ul>
+<li>左の欄はいつも <code>ui/Stage</code>（決まりは <code>Stage.tsx</code> のコメント）。点線の枠は <code>DropZone</code> だけで、待ちや失敗は <code>StageMessage</code> で出す。</li>
+<li>右の欄の並び（決まりは <code>ui/TwoPane.tsx</code> のコメント）：設定 → <code>RunControls</code> → ゲージとその下の <code>FieldMessage</code> → 状態の行・カード → 一覧。</li>
+<li>状態の言葉：1画面だけで使うものはその画面（<code>routes/</code>）に、いくつもの画面で使うものは分野のファイル（P2P は <code>p2p/PeerLabel.ts</code>）に置く。待ちは「〜しています…」。</li>
+<li>フォルダは画面ではなく中身で分ける：<code>code/</code>（2次元コードを見せる部品）、<code>received/</code>（アプリ全体の受信の一覧）、<code>p2p/</code>、<code>send/</code>、<code>receive/</code>、<code>ui/</code>（見た目の部品）、<code>util/</code>（React を使わない道具）。いくつものフォルダを組み合わせるのは <code>routes/</code> だけ。例外は <code>p2p</code> → <code>received</code> の一方向。</li>
+<li>Context のファイルは <code>XxxProvider</code> と <code>useXxx()</code> を出し、状態を作る hook は Provider の中だけで使う。</li>
+<li>P2P の仲介サーバーには、P2P を使うとき（P2P の画面を開く、申し込みで接続する）だけつなぐ。</li>
+</ul>
 <hr />
 
 <h2 id="8">8. ブートストラップ（stage-0 → stage-1）</h2>
