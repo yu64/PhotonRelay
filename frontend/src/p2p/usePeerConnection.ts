@@ -3,7 +3,9 @@ import * as Photon from "photon";
 import type { FileContent, PeerChannel, PeerProgress, ReadListener } from "photon";
 import { formatSize } from "@/util/FileUtil";
 
-export type PeerConnectionStatus = "STARTING" | "READY" | "CONNECTING" | "CONNECTED";
+// IDLE は仲介サーバーにまだつないでいない。FAILED は仲介サーバーにつながらなかった。
+export type PeerConnectionStatus
+  = "IDLE" | "STARTING" | "FAILED" | "READY" | "CONNECTING" | "CONNECTED";
 
 // いま出している進み具合。送っているのか受けているのかも持つ。
 export interface PeerTransferProgress
@@ -25,7 +27,9 @@ export interface PeerState
   readonly progress: PeerTransferProgress | null;
   // 最後に起きた失敗。次の接続を始めると消す。
   readonly error: Error | null;
-  // 人が入れた文字（ID かリンク）の相手につなぐ。
+  // 仲介サーバーにつなぎ、名乗る。IDLE か FAILED のときだけ動き、ほかのときは何もしない。
+  readonly start: () => void;
+  // 人が入れた文字（ID かリンク）の相手につなぐ。仲介サーバーにまだつないでいなければ、先につなぐ。
   readonly connect: (input: string) => void;
   readonly disconnect: () => void;
   // 送る。失敗は error に出す。送っているあいだに呼べば、前のものを送り終えてから送る。
@@ -36,18 +40,22 @@ export interface PeerState
 
 // 仲介サーバー（PeerJS）を通して、相手と1本だけつなぐ。
 // アプリ全体で1つだけ使う（PeerProvider）。画面を切り替えても接続を保つため。
-// アプリを開いているあいだは名乗り続け、相手からつないでくるのも受ける。
+// 仲介サーバーには、start か connect が呼ばれるまでつながない。QR だけを使う人を、外につながせないため。
+// 一度名乗ったら、アプリを開いているあいだは名乗り続け、相手からつないでくるのも受ける。
 // つながっているあいだに来た別の相手は断る。
 // 受け取った本体は、封筒に書かれた種類が合う listeners に渡す（useReader と同じ on で作る）。
 export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
 {
   const [myId, setMyId] = useState<string | null>(null);
-  const [status, setStatus] = useState<PeerConnectionStatus>("STARTING");
+  const [status, setStatus] = useState<PeerConnectionStatus>("IDLE");
   const [peerId, setPeerId] = useState<string | null>(null);
   const [peerName, setPeerName] = useState<string | null>(null);
   const [progress, setProgress] = useState<PeerTransferProgress | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const broker = useRef<Photon.PeerJsBroker | null>(null);
+  // 仲介サーバーにつなぎに行っている（つないだ）ところ。connect はこれを待ってから相手につなぐ。
+  // つながらなかったら null に戻し、また start できるようにする。
+  const opening = useRef<Promise<Photon.PeerJsBroker | null> | null>(null);
   const transfer = useRef<Photon.PeerTransfer | null>(null);
   // 描画のたびに作り直される listeners の、最新のものを受け取りで使う。
   const latestListeners = useRef(listeners);
@@ -90,9 +98,16 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
     accept.current = attach;
   });
 
-  useEffect(() => {
-    let isCancelled = false;
-    Photon.PeerJsBroker.open({
+  // 仲介サーバーにつなぐ。つなぎに行っている途中かつないだあとなら、そのときのものを返す。
+  // つながらなかったら FAILED にして null を返す（失敗は error に出す）。
+  const open = (): Promise<Photon.PeerJsBroker | null> => {
+    if(opening.current != null)
+    {
+      return opening.current;
+    }
+    setError(null);
+    setStatus("STARTING");
+    const created: Promise<Photon.PeerJsBroker | null> = Photon.PeerJsBroker.open({
       onConnection: (channel, connectedId) => {
         if(transfer.current != null)
         {
@@ -105,23 +120,37 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
       onError: setError,
     })
       .then((opened) => {
-        if(isCancelled)
+        // 待っているあいだに画面ごと閉じられていれば、捨てる。
+        if(opening.current !== created)
         {
           opened.destroy();
-          return;
+          return null;
         }
         broker.current = opened;
         setMyId(opened.id);
         setStatus("READY");
+        return opened;
       })
       .catch((openError: unknown) => {
-        if(!isCancelled)
+        if(opening.current === created)
         {
+          opening.current = null;
+          setStatus("FAILED");
           setError(toError(openError));
         }
+        return null;
       });
+    opening.current = created;
+    return created;
+  };
+
+  const start = (): void => {
+    void open();
+  };
+
+  useEffect(() => {
     return () => {
-      isCancelled = true;
+      opening.current = null;
       transfer.current?.close();
       transfer.current = null;
       broker.current?.destroy();
@@ -130,8 +159,7 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
   }, []);
 
   const connect = (input: string): void => {
-    const opened = broker.current;
-    if(opened == null || transfer.current != null)
+    if(transfer.current != null || status === "CONNECTING")
     {
       return;
     }
@@ -141,30 +169,41 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
       setError(new Error("相手の ID の形が違います（a8f3-k2q9 のような形です）"));
       return;
     }
-    if(targetId === opened.id)
-    {
-      setError(new Error("自分の ID です。相手の画面に出ている ID を入れてください"));
-      return;
-    }
     setError(null);
-    setStatus("CONNECTING");
-    opened.connect(targetId)
-      .then((channel) => {
-        // つなぎに行っているあいだに、相手からつないできていれば、そちらを使う。
-        if(transfer.current != null)
-        {
-          channel.close();
-          return;
-        }
-        attach(channel, targetId);
-      })
-      .catch((connectError: unknown) => {
-        if(transfer.current == null)
-        {
-          setStatus("READY");
-        }
-        setError(toError(connectError));
-      });
+    const run = async (): Promise<void> => {
+      const opened = await open();
+      // 仲介サーバーにつながらなければ、open が FAILED にして失敗を出している。
+      if(opened == null)
+      {
+        return;
+      }
+      if(targetId === opened.id)
+      {
+        setError(new Error("自分の ID です。相手の画面に出ている ID を入れてください"));
+        return;
+      }
+      // 待っているあいだに、相手からつないできていれば、そちらを使う。
+      if(transfer.current != null)
+      {
+        return;
+      }
+      setStatus("CONNECTING");
+      const channel = await opened.connect(targetId);
+      // つなぎに行っているあいだに、相手からつないできていれば、そちらを使う。
+      if(transfer.current != null)
+      {
+        channel.close();
+        return;
+      }
+      attach(channel, targetId);
+    };
+    run().catch((connectError: unknown) => {
+      if(transfer.current == null)
+      {
+        setStatus("READY");
+      }
+      setError(toError(connectError));
+    });
   };
 
   const disconnect = (): void => {
@@ -212,6 +251,7 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
     peerName,
     progress,
     error,
+    start,
     connect,
     disconnect,
     sendFile,

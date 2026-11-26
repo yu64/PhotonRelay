@@ -51,6 +51,11 @@ function ReceivePage()
   // 読み取った P2P の接続用のリンクの、相手の ID。つながったら用済み。
   const [offeredId, setOfferedId] = useState<string | null>(null);
   const isConnected = (peer.status === "CONNECTED");
+  // 申し込みの相手とつながったら、カードを消す。切れたあとに古い申し込みがまた出ないようにするため。
+  if(offeredId != null && isConnected && Photon.toPeerId(offeredId) === peer.peerId)
+  {
+    setOfferedId(null);
+  }
   const handlers = [
     Photon.on(PEER_LINK_FORMAT, setOfferedId),
     Photon.on(Photon.DataFormat.FILE, (file) => add(file.name, file.data)),
