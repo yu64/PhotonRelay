@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { MergeResult } from "photon-core/EnvelopeFormat";
 import { FrameEnvelopeFormat } from "photon-core/envelope/FrameEnvelopeFormat";
+import type { FrameProgress } from "photon-core/envelope/FrameEnvelopeFormat";
 import * as Letter from "photon-core/envelope/Letter";
 import * as TestUtil from "photon-core/tests/TestUtil";
 
@@ -19,14 +20,14 @@ function shuffle<T>(items: T[], seed: number): T[]
 }
 
 function feed(
-  merge: (part: Uint8Array) => MergeResult<number>,
+  merge: (part: Uint8Array) => MergeResult<FrameProgress>,
   parts: Uint8Array[]
-): MergeResult<number>[]
+): MergeResult<FrameProgress>[]
 {
   return parts.map((part) => merge(part));
 }
 
-function getFinishes(results: MergeResult<number>[])
+function getFinishes(results: MergeResult<FrameProgress>[])
 {
   return results.flatMap((r) => (r.type === "finish" ? [r] : []));
 }
@@ -76,7 +77,7 @@ describe("FrameEnvelopeFormat", () => {
     expect([...done[0].body]).toEqual([...body]);
   });
 
-  it("途中は reading で、割合が増えていく", () => {
+  it("途中は reading で、読めた枚数と、送る側と同じ目安を返す", () => {
     const split = frame.split(TestUtil.fillBytes(2000, 3), "test.a");
     const parts = split.parts.take(split.completeCount).toArray();
 
@@ -85,12 +86,21 @@ describe("FrameEnvelopeFormat", () => {
     const progress = results.flatMap((r) => (
       r.type === "reading" ? [r.progress] : []
     ));
-    const isRising = progress.every((p, i) => (
-      p >= 0 && p < 1 && (i === 0 || p >= progress[i - 1])
-    ));
-    expect(progress.length).toBeGreaterThan(0);
-    expect(isRising).toBe(true);
+    expect(progress.length).toBe(results.length - 1);
+    expect(progress.map((p) => p.readCount)).toEqual(progress.map((_, i) => i + 1));
+    expect(progress.every((p) => p.completeCount === split.completeCount)).toBe(true);
     expect(results.at(-1)?.type).toBe("finish");
+  });
+
+  it("同じ seed の重なりは、読めた枚数に数えない", () => {
+    const split = frame.split(TestUtil.fillBytes(2000, 3), "test.a");
+    const [first, second] = split.parts.take(2).toArray();
+    const merge = frame.createMerger(["test.a"]);
+
+    const results = feed(merge, [first, first, second]);
+
+    expect(results.map((r) => r.type)).toEqual(["reading", "skip", "reading"]);
+    expect(results[2].type === "reading" && results[2].progress.readCount).toBe(2);
   });
 
   it("違う種類・違う送信が混ざっても、それぞれ戻せる", () => {

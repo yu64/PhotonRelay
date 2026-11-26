@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { DataFormat, FrameEnvelopeFormat, TextDataFormat } from "photon-core";
-import type { CodeFormat, Detected } from "photon-core";
+import type { CodeFormat, Detected, FrameProgress } from "photon-core";
 import { on } from "photon-react/on";
 import type { ReadListener } from "photon-react/on";
 import { useReader } from "photon-react/useReader";
@@ -157,10 +157,8 @@ describe("useReader", () => {
 
     await readAll(code, result, parts.slice(0, 1));
 
-    // LT は最初の1枚では1つも戻らないことが多いので、0 もありうる。
     const progress = result.current.getProgress(DataFormat.TEXT);
-    expect(progress).not.toBeNull();
-    expect(progress).toBeLessThan(1);
+    expect(progress?.readCount).toBe(1);
 
     await readAll(code, result, parts.slice(1));
 
@@ -345,7 +343,7 @@ describe("useReader", () => {
   });
 
   const smallFrame = new FrameEnvelopeFormat(100);
-  const orderCases: [string, DataFormat<string, number>][] = [
+  const orderCases: [string, DataFormat<string, FrameProgress>][] = [
     ["同じ封筒", DataFormat.TEXT],
     ["違う封筒", new TextDataFormat("photon.text", smallFrame)],
   ];

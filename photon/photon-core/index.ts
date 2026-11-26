@@ -4,6 +4,7 @@ export { DataFormat } from "photon-core/DataFormat";
 export { EnvelopeFormat } from "photon-core/EnvelopeFormat";
 export type { SplitResult, MergeResult } from "photon-core/EnvelopeFormat";
 export { FrameEnvelopeFormat } from "photon-core/envelope/FrameEnvelopeFormat";
+export type { FrameProgress } from "photon-core/envelope/FrameEnvelopeFormat";
 export { UrlEnvelopeFormat } from "photon-core/envelope/UrlEnvelopeFormat";
 export { TextDataFormat } from "photon-core/data/TextDataFormat";
 export { FileDataFormat } from "photon-core/data/FileDataFormat";

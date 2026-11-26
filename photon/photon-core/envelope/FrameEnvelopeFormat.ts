@@ -14,6 +14,21 @@ interface Session
   readonly sessionId: number;
   readonly decoder: LubyTransform.LtDecoder;
   readonly seeds: Set<number>;
+  // 戻すのに要る枚数の目安（FrameProgress を参照）。
+  readonly completeCount: number;
+}
+
+// FRAME の組み立ての途中。
+// LT は終わり近くで一気に block が戻るので、戻せた block の割合では進み具合が分からない。
+// なので、読めた枚数と、要る枚数の目安を返す。
+export interface FrameProgress
+{
+  // この送信で読めた封書の数。同じ seed の重なりは数えない。
+  readonly readCount: number;
+  // 戻すのに要る枚数の目安。送る側の completeCount と同じく、K だけから数える。
+  // seed 0 から順に読んだときの枚数なので、飛び飛びに読むカメラでは前後する。
+  // 目安を超えても揃わないことも、届く前に揃うこともある。
+  readonly completeCount: number;
 }
 
 // 送れる本体の大きさと block の数（k）の上限。
@@ -40,8 +55,8 @@ const MAX_BLOCK_COUNT = 65536;
 // completeCount は、K（block の数）だけから数える。
 // 数えるのは LubyTransform の countToComplete。
 // 中身の種類は、名前の crc32（4バイト）にして封書ごとのヘッダーに書く。
-// 途中の状態は、戻せた block の割合（0〜1）。
-export class FrameEnvelopeFormat implements EnvelopeFormat<number>
+// 途中の状態は FrameProgress（読めた枚数と、要る枚数の目安）。
+export class FrameEnvelopeFormat implements EnvelopeFormat<FrameProgress>
 {
   // 1通の封書に入れる本体のバイト数。
   // 小さくすると2次元コードが疎になり、読みやすくなる。
@@ -89,7 +104,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
 
   public createMerger(
     dataTypes: readonly string[]
-  ): (part: Uint8Array) => MergeResult<number>
+  ): (part: Uint8Array) => MergeResult<FrameProgress>
   {
     const dataTypeDict = createDataTypeDict(dataTypes);
     // 種類ごとの、いま組み立てている送信。
@@ -130,6 +145,7 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
           sessionId: letter.sessionId,
           decoder: new LubyTransform.LtDecoder(letter.k, letter.totalLen),
           seeds: new Set(),
+          completeCount: LubyTransform.countToComplete(letter.k),
         };
         sessionDict.set(letter.dataType, session);
       }
@@ -155,7 +171,10 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<number>
       return {
         type: "reading",
         dataType,
-        progress: session.decoder.getProgress(),
+        progress: {
+          readCount: session.seeds.size,
+          completeCount: session.completeCount,
+        },
       };
     };
   }

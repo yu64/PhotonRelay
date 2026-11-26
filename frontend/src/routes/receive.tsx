@@ -104,8 +104,9 @@ function ReceivePage()
           </button>
           <div>
             <ProgressBar
-              ratio={progress ?? 0}
+              ratio={toProgressRatio(progress)}
               left={toProgressLabel(isReceiving, progress)}
+              right={toCountLabel(progress)}
             />
             {reader.error != null && (
               <p className="mt-1.5 text-xs text-ng">読み取りに失敗しました：{reader.error.message}</p>
@@ -140,12 +141,34 @@ function toMessage(
   return (isReading ? null : "送信側の画面全体を映してください");
 }
 
-// 進み具合は、戻せた block の割合（FRAME の封筒の値）。
-function toProgressLabel(isReceiving: boolean, progress: number | null): string
+// 揃うまでは 99% で止める。目安の枚数を読んでも、揃わないことがあるため。
+const MAX_READING_RATIO = 0.99;
+
+// ゲージの割合。読めた枚数を、要る枚数の目安で割る（FrameProgress を参照）。
+function toProgressRatio(progress: Photon.FrameProgress | null): number
+{
+  if(progress == null)
+  {
+    return 0;
+  }
+  return Math.min(progress.readCount / progress.completeCount, MAX_READING_RATIO);
+}
+
+function toProgressLabel(isReceiving: boolean, progress: Photon.FrameProgress | null): string
 {
   if(!isReceiving)
   {
     return "開始前";
   }
-  return (progress == null ? "待ち受け中" : `受信中　${Math.round(progress * 100)}%`);
+  return (progress == null ? "待ち受け中" : `受信中　${Math.round(toProgressRatio(progress) * 100)}%`);
+}
+
+// 読めた枚数と目安。目安は前後するので「約」を付ける。
+function toCountLabel(progress: Photon.FrameProgress | null): string | undefined
+{
+  if(progress == null)
+  {
+    return undefined;
+  }
+  return `${progress.readCount} / 約 ${progress.completeCount} 枚`;
 }
