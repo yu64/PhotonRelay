@@ -4,10 +4,11 @@ export const Route = createRootRoute({
   component: RootLayout,
 });
 
-// 上のバーに並べる画面。P2P と Python版は、作ったら足す。
+// 上のバーに並べる画面。Python版は、作ったら足す。
 const TABS = [
   { to: "/send", label: "QRで送信" },
   { to: "/receive", label: "QRで受信" },
+  { to: "/p2p", label: "P2Pで転送" },
 ] as const;
 
 // 上部のバーはどの画面でも同じ。
@@ -19,7 +20,7 @@ function RootLayout()
       <header className="border-b border-line bg-panel">
         <nav className="mx-auto grid max-w-5xl grid-cols-[1fr_auto] items-center gap-x-1 gap-y-2 px-4 py-2.5 sm:flex">
           <span className="text-[15px] font-medium sm:mr-3">PhotonRelay</span>
-          <div className="col-span-2 row-start-2 grid grid-cols-2 gap-1 sm:flex">
+          <div className="col-span-2 row-start-2 grid grid-cols-3 gap-1 sm:flex">
             {TABS.map((tab) => (
               <Link
                 key={tab.to}

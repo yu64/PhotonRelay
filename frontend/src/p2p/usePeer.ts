@@ -1,0 +1,192 @@
+import { useEffect, useRef, useState } from "react";
+import * as Photon from "photon";
+import type { FileContent, PeerChannel, PeerProgress, ReadListener } from "photon";
+
+export type PeerStatus = "STARTING" | "READY" | "CONNECTING" | "CONNECTED";
+
+// いま出している進み具合。送っているのか受けているのかも持つ。
+export interface PeerTransferProgress
+{
+  readonly direction: "SEND" | "RECEIVE";
+  readonly progress: PeerProgress;
+}
+
+export interface PeerState
+{
+  // 仲介サーバーに名乗った自分の ID。名乗るまでは null。
+  readonly myId: string | null;
+  readonly status: PeerStatus;
+  // つながっている相手の ID。つながっていなければ null。
+  readonly peerId: string | null;
+  // 相手が名乗った呼び名。つながっていないか、まだ名乗っていなければ null。
+  readonly peerName: string | null;
+  // 最後に送ったか受けたものの進み具合。切れたら消す。
+  readonly progress: PeerTransferProgress | null;
+  // 最後に起きた失敗。次の接続を始めると消す。
+  readonly error: Error | null;
+  // 人が入れた文字（ID かリンク）の相手につなぐ。
+  readonly connect: (input: string) => void;
+  readonly disconnect: () => void;
+  readonly sendFile: (file: FileContent) => Promise<void>;
+}
+
+// 仲介サーバー（PeerJS）を通して、相手と1本だけつなぐ。
+// 画面を開いているあいだは名乗り続け、相手からつないでくるのも受ける。
+// つながっているあいだに来た別の相手は断る。
+// 受け取った本体は、封筒に書かれた種類が合う listeners に渡す（useReader と同じ on で作る）。
+export function usePeer(listeners: readonly ReadListener[]): PeerState
+{
+  const [myId, setMyId] = useState<string | null>(null);
+  const [status, setStatus] = useState<PeerStatus>("STARTING");
+  const [peerId, setPeerId] = useState<string | null>(null);
+  const [peerName, setPeerName] = useState<string | null>(null);
+  const [progress, setProgress] = useState<PeerTransferProgress | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const broker = useRef<Photon.PeerJsBroker | null>(null);
+  const transfer = useRef<Photon.PeerTransfer | null>(null);
+  // 描画のたびに作り直される listeners の、最新のものを受け取りで使う。
+  const latestListeners = useRef(listeners);
+  useEffect(() => {
+    latestListeners.current = listeners;
+  });
+
+  // 通り道の上で送り受けを始める。切れたら、また名乗っただけの状態に戻る。
+  const attach = (channel: PeerChannel, connectedId: string): void => {
+    const created = new Photon.PeerTransfer(channel, { name: toDeviceName() }, {
+      onHello: (hello) => setPeerName(hello.name),
+      onReceiving: (received) => setProgress({ direction: "RECEIVE", progress: received }),
+      onReceive: (dataType, body) => {
+        const listener = latestListeners.current.find((each) => each.format.type === dataType);
+        listener?.onReceive(body);
+      },
+      onClose: (closeError) => {
+        if(transfer.current !== created)
+        {
+          return;
+        }
+        transfer.current = null;
+        setStatus("READY");
+        setPeerId(null);
+        setPeerName(null);
+        setProgress(null);
+        if(closeError != null)
+        {
+          setError(closeError);
+        }
+      },
+    });
+    transfer.current = created;
+    setPeerId(connectedId);
+    setStatus("CONNECTED");
+  };
+  // 相手からのものは、つながっていなければ受ける。effect の中から使うので ref に置く。
+  const accept = useRef(attach);
+  useEffect(() => {
+    accept.current = attach;
+  });
+
+  useEffect(() => {
+    let isCancelled = false;
+    Photon.PeerJsBroker.open({
+      onConnection: (channel, connectedId) => {
+        if(transfer.current != null)
+        {
+          channel.close();
+          return;
+        }
+        setError(null);
+        accept.current(channel, connectedId);
+      },
+      onError: setError,
+    })
+      .then((opened) => {
+        if(isCancelled)
+        {
+          opened.destroy();
+          return;
+        }
+        broker.current = opened;
+        setMyId(opened.id);
+        setStatus("READY");
+      })
+      .catch((openError: unknown) => {
+        if(!isCancelled)
+        {
+          setError(toError(openError));
+        }
+      });
+    return () => {
+      isCancelled = true;
+      transfer.current?.close();
+      transfer.current = null;
+      broker.current?.destroy();
+      broker.current = null;
+    };
+  }, []);
+
+  const connect = (input: string): void => {
+    const opened = broker.current;
+    if(opened == null || transfer.current != null)
+    {
+      return;
+    }
+    const targetId = Photon.toPeerId(input);
+    if(targetId == null)
+    {
+      setError(new Error("相手の ID の形が違います（a8f3-k2q9 のような形です）"));
+      return;
+    }
+    if(targetId === opened.id)
+    {
+      setError(new Error("自分の ID です。相手の画面に出ている ID を入れてください"));
+      return;
+    }
+    setError(null);
+    setStatus("CONNECTING");
+    opened.connect(targetId)
+      .then((channel) => {
+        // つなぎに行っているあいだに、相手からつないできていれば、そちらを使う。
+        if(transfer.current != null)
+        {
+          channel.close();
+          return;
+        }
+        attach(channel, targetId);
+      })
+      .catch((connectError: unknown) => {
+        if(transfer.current == null)
+        {
+          setStatus("READY");
+        }
+        setError(toError(connectError));
+      });
+  };
+
+  const disconnect = (): void => {
+    transfer.current?.close();
+  };
+
+  const sendFile = (file: FileContent): Promise<void> => {
+    const current = transfer.current;
+    if(current == null)
+    {
+      return Promise.reject(new Error("相手とつながっていません"));
+    }
+    return current.send(Photon.DataFormat.FILE, file, file.name, (sent) => {
+      setProgress({ direction: "SEND", progress: sent });
+    });
+  };
+
+  return { myId, status, peerId, peerName, progress, error, connect, disconnect, sendFile };
+}
+
+// 相手の画面に出す、こちらの呼び名。
+function toDeviceName(): string
+{
+  return (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? "スマホ" : "PC");
+}
+
+function toError(value: unknown): Error
+{
+  return (value instanceof Error ? value : new Error(String(value)));
+}

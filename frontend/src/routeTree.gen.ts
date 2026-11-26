@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as P2pRouteImport } from './routes/p2p'
 import { Route as ReceiveRouteImport } from './routes/receive'
 import { Route as SendRouteImport } from './routes/send'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const P2pRoute = P2pRouteImport.update({
+  id: '/p2p',
+  path: '/p2p',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReceiveRoute = ReceiveRouteImport.update({
@@ -31,30 +37,34 @@ const SendRoute = SendRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/p2p': typeof P2pRoute
   '/receive': typeof ReceiveRoute
   '/send': typeof SendRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/p2p': typeof P2pRoute
   '/receive': typeof ReceiveRoute
   '/send': typeof SendRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/p2p': typeof P2pRoute
   '/receive': typeof ReceiveRoute
   '/send': typeof SendRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/receive' | '/send'
+  fullPaths: '/' | '/p2p' | '/receive' | '/send'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/receive' | '/send'
-  id: '__root__' | '/' | '/receive' | '/send'
+  to: '/' | '/p2p' | '/receive' | '/send'
+  id: '__root__' | '/' | '/p2p' | '/receive' | '/send'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  P2pRoute: typeof P2pRoute
   ReceiveRoute: typeof ReceiveRoute
   SendRoute: typeof SendRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p2p': {
+      id: '/p2p'
+      path: '/p2p'
+      fullPath: '/p2p'
+      preLoaderRoute: typeof P2pRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/receive': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  P2pRoute: P2pRoute,
   ReceiveRoute: ReceiveRoute,
   SendRoute: SendRoute,
 }

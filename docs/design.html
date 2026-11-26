@@ -156,7 +156,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <table>
 <thead><tr><th>層</th><th>言語/実行</th><th>主要ライブラリ</th></tr></thead>
 <tbody>
-<tr><td>静的Webアプリ（端点）</td><td>TypeScript / Vite / React / TanStack Router</td><td>photon, peerjs（P2P）</td></tr>
+<tr><td>静的Webアプリ（端点）</td><td>TypeScript / Vite / React / TanStack Router</td><td>photon（P2P の peerjs は photon-p2p が持つ）</td></tr>
 <tr><td>photon</td><td>TS（BigInt）</td><td>photon-core は標準のみ（封書＋LT 自前）、photon-react は React、photon-qr は qrcode-generator / zxing-wasm</td></tr>
 <tr><td>Python 光学クライアント</td><td>Python / <strong>uv</strong></td><td>opencv-python, pyzbar, qrcode, numpy, <code>photonrelay</code></td></tr>
 <tr><td>隔離PC stage-0/1</td><td>Python（投入済み依存）</td><td>opencv, pyzbar, qrcode, numpy</td></tr>
@@ -199,7 +199,8 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <li><strong>送信の決まり</strong>：送る側は、1つの種類につき1度に1つの送信だけを映す（送信を作り直したら、前の送信は映さない）。FRAME の merger は種類ごとに1つの送信だけを組み立て、違う送信の封書が来たら、今の送信を捨てて乗り換える。直前に揃えたか捨てた送信の封書は読まない（揃ったあとも映り続ける絵や、切り替わりの1コマに混ざった前の絵を、新しい送信と取り違えないため）。この印を直前の1つだけにするのは、session_id（16ビットの乱数）が昔の送信とたまたま同じになった新しい送信を読み落とさないため。決まりを外れたとき（古い送信が映り込む、同じ種類を2台が同時に送る）は揃わないことがあるが、それでよい。既知の制限：直前の送信とたまたま同じ番号になった新しい送信は揃わない（送信1回ごとに 1/65536）。</li>
 <li>受信を止めて動かし直すと merger を作り直すので、まだ映っている送信はもう一度揃い、同じ中身がもう一度ハンドラに届く（送信の決まりを外れたときも、もう一度届くことがある）。受信画面では、同じ名前・同じ中身なら履歴に並べ直さない。受信中の進み具合は、FRAME では読めた枚数（同じ seed の重なりは数えない）と要る枚数の目安（<code>countToComplete(K)</code>。送る側の completeCount と同じ値）の組（<code>FrameProgress</code>）。LT は終わり近くで一気に block が戻るので、戻せた block の割合では進み具合が分からないため。目安は seed 0 から順に読んだときの枚数なので、飛び飛びに読むカメラでは前後する。受信画面のゲージは、読めた枚数 ÷ 目安を、揃うまで 99% で止めて出す。</li>
 <li>カメラと P2P は hook に入れない。画面がカメラの映像からコマを拾って <code>useReader</code> の <code>read</code> に渡し、P2P は別にする（<code>useReader</code> は video を持たないので、ほかの hook と video を分け合える）。<code>read</code> は1コマ分の画像なら何でも受け取り（写真やスクリーンショットも読める）、最後まで読んだかどうかを返す（失敗しても、何も映らなくても true）。受信の区切りは <code>enabled</code> で、false にすると集めかけを捨てる（一時停止ではない）。<code>useReader</code> は読み取りの失敗を <code>error</code> に出し、読み取りは続ける。送信側には進み具合を出さない（噴水符号の絵は終わりなく新しく、何周目という区切りが無い）。</li>
-<li>依存は photon-react / photon-qr → photon-core の一方向。各パッケージは自分の package.json に書いたものだけを import する（ESLint で検査。相対パスの import も禁止）。</li>
+<li>P2P は photon-p2p に置く。<code>PeerChannel</code>（バイト列を順に欠けずに運ぶ通り道。つなぎ方は知らない）の上で、<code>PeerTransfer</code> が DataFormat の値を送り受けする（§11）。仲介サーバーでつなぐのは <code>PeerJsBroker</code>。2次元コードの封筒は使わず、受け取った本体は useReader と同じ <code>on</code> の受け持ちに、種類で渡す。</li>
+<li>依存は photon-react / photon-qr / photon-p2p → photon-core の一方向。各パッケージは自分の package.json に書いたものだけを import する（ESLint で検査。相対パスの import も禁止）。</li>
 <li>Python 版も同じ封書（§9）と QR への入れ方（base45）を使う。Python 版が送るのはファイル（<code>photon.file</code>）だけで、受け取るのもファイルだけ。送信の block サイズの既定も B=256 にそろえた。</li>
 </ul>
 <hr />
@@ -271,7 +272,11 @@ QR には、封書を base45（RFC 9285）にした文字列を英数字モー�
 <p>カメラ持ち同士では、WebRTC の offer/answer（SDP）を<strong>光学で交換</strong>する（既存の光学コーデックを再利用）。
 A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表示 → A が読み取る、の2往復で接続確立。SDP は数KBなので
 1枚に収まらなければ光学の LT ループでそのまま運ぶ。ICE は LAN のホスト候補のみに絞れば（STUN/TURN 不要）SDP も小さい。
-接続後はファイル本体を DataChannel で直接流す。ブローカー不要・完全ローカル。</p>
+接続後はファイル本体を DataChannel で直接流す。ブローカー不要・完全ローカル。（未実装）</p>
+<h3>仲介サーバーでのつなぎ方（実装済み）</h3>
+<p>PeerJS の無料のサーバーを使う。開いた画面ごとに ID（<code>a8f3-k2q9</code> の形。見間違えやすい 0 o 1 l i は使わない）を作って名乗り、相手の ID を入れて［接続］でつなぐ。サーバーには <code>photonrelay-</code> を前に付けて名乗り、ほかのアプリの ID とぶつからないようにする。
+ID は、この画面を開くリンク（<code>…#/p2p?peer=ID</code>）の QR でも渡す。リンクは文字のまま QR に入るので、スマホの標準カメラで読めば ID を入れた状態で画面が開く。つながるのは1本だけで、つながっているあいだに来た別の相手は断る。</p>
+<p>送り方（<code>PeerTransfer</code>）：知らせの1バイト目が種類。つないだ直後に互いに名乗り（HELLO：呼び名）、本体は START（種類・名前・大きさの JSON）に続けて 16KiB ずつの CHUNK で送る。DataChannel は順番どおり欠けずに運ぶので、番号や検査の値は付けない。送りかけが 1MiB を超えたら 256KiB まで減るのを待ち、送った分を進み具合に出す。受け取る本体の上限は 512MiB（全部をメモリに置くため）。決まりに合わない知らせが届いたら切る。</p>
 <hr />
 
 <h2 id="12">12. 適応表示・キャリブレーション</h2>
@@ -323,7 +328,7 @@ A が offer を QR 表示 → B がカメラで読み取り、answer を QR 表�
 
 <h2 id="16">16. 検証状況と未決</h2>
 <p><strong>検証済み（自動）</strong>：P0 コーデック parity（TS↔Python、今は LT の symbol だけバイト一致）、uv クライアントの隔離環境実行、pytest／Vitest 一式、ミューテーション（Stryker／cosmic-ray）。
-P1 光学ループバックは旧Webアプリで確認済み。作り直した Webアプリでも、送信画面の QR を偽のカメラ（canvas の captureStream）で受信画面に流し、テキストとファイルが SHA-256 一致で届くことを手で確かめた（自動の E2E はまだ）。P2P と Python版の画面はまだ。</p>
+P1 光学ループバックは旧Webアプリで確認済み。作り直した Webアプリでも、送信画面の QR を偽のカメラ（canvas の captureStream）で受信画面に流し、テキストとファイルが SHA-256 一致で届くことを手で確かめた（自動の E2E はまだ）。P2P（仲介サーバー）は、同じブラウザの2つのタブを PeerJS の無料のサーバーでつなぎ、3MB のファイルが SHA-256 一致で届くことを確かめた。サーバーを使わない P2P と、Python版の画面はまだ。</p>
 <p><strong>人の検証待ち</strong>：P2 光学実機、P4 P2P 実転送（2端末）。</p>
 <p><strong>未決</strong>：Python 版を新しい封書に合わせる方法（§7）、QR経由のP2Pシグナリング実装、密度ラダーの実測チューニング、LTパラメータ（c, δ, B）の実測、hero シナリオの確定。</p>
 </main>

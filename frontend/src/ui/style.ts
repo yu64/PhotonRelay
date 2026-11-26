@@ -25,3 +25,6 @@ export const LABEL_CLASS = "mb-1.5 text-xs text-mute";
 
 // アイコンだけの小さなボタン。
 export const ICON_BUTTON_CLASS = "shrink-0 rounded-md border border-line bg-panel p-1.5 text-sub";
+
+// 1行の入力欄。
+export const INPUT_CLASS = "min-w-0 flex-1 rounded-lg border border-line bg-page px-3 py-2 text-sm disabled:opacity-40";

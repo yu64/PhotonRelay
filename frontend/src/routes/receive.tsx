@@ -1,19 +1,17 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Photon from "photon";
 import { useCodeFormat } from "@/photon/CodeFormatContext";
 import { CameraPicker } from "@/receive/CameraPicker";
 import { CameraView } from "@/receive/CameraView";
-import { toReceivedKind } from "@/receive/Received";
-import type { Received } from "@/receive/Received";
 import { ReceivedList } from "@/receive/ReceivedList";
 import { useCamera } from "@/receive/useCamera";
 import type { CameraResolution, CameraState } from "@/receive/useCamera";
+import { useReceivedList } from "@/receive/useReceivedList";
 import { ProgressBar } from "@/ui/ProgressBar";
 import { Segmented } from "@/ui/Segmented";
 import { buttonClass, LABEL_CLASS } from "@/ui/style";
 import { TwoPane } from "@/ui/TwoPane";
-import { toSha256Hex } from "@/util/HashUtil";
 
 export const Route = createFileRoute("/receive")({
   component: ReceivePage,
@@ -38,24 +36,7 @@ function ReceivePage()
   const [isReceiving, setReceiving] = useState(false);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [resolution, setResolution] = useState<CameraResolution>("HIGH");
-  const [items, setItems] = useState<readonly Received[]>([]);
-  const nextId = useRef(0);
-  const add = (name: string, data: Uint8Array<ArrayBuffer>): void => {
-    const receivedAt = new Date();
-    void toSha256Hex(data).then((sha256) => {
-      setItems((previous) => {
-        // 受信を動かし直すと、まだ映っている送信がもう一度揃う（useReader を参照）。
-        // 同じ名前・同じ中身なら、並べ直さない。
-        if(previous.some((item) => item.name === name && item.sha256 === sha256))
-        {
-          return previous;
-        }
-        const id = nextId.current++;
-        const kind = toReceivedKind(name, data);
-        return [{ id, kind, name, data, sha256, receivedAt }, ...previous];
-      });
-    });
-  };
+  const { items, add } = useReceivedList();
   const handlers = [
     Photon.on(Photon.DataFormat.FILE, (file) => add(file.name, file.data)),
     Photon.on(Photon.DataFormat.TEXT, (text) => {
