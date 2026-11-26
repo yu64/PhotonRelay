@@ -1,5 +1,5 @@
 import { IconPlugConnected } from "@tabler/icons-react";
-import type { PeerState } from "@/p2p/usePeer";
+import type { PeerState } from "@/p2p/usePeerConnection";
 import { buttonClass } from "@/ui/style";
 
 interface Props

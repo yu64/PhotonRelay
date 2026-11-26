@@ -3,15 +3,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { IconLink } from "@tabler/icons-react";
 import * as Photon from "photon";
 import { FileDrop } from "@/p2p/FileDrop";
-import { PeerConnected } from "@/p2p/PeerConnected";
-import { usePeerContext } from "@/p2p/PeerContext";
+import { PeerStatus } from "@/p2p/PeerStatus";
+import { usePeer } from "@/p2p/PeerContext";
 import { PEER_LINK_FORMAT, toPeerLink } from "@/p2p/PeerLink";
 import { PeerProgressBar } from "@/p2p/PeerProgressBar";
-import type { PeerState } from "@/p2p/usePeer";
-import { useCodeFormat } from "@/photon/CodeFormatContext";
-import { useReceived } from "@/receive/ReceivedContext";
-import { ReceivedList } from "@/receive/ReceivedList";
-import { CodeSheet } from "@/send/CodeSheet";
+import type { PeerState } from "@/p2p/usePeerConnection";
+import { useCodeFormat } from "@/code/CodeFormatContext";
+import { useReceived } from "@/received/ReceivedContext";
+import { ReceivedList } from "@/received/ReceivedList";
+import { CodeSheet } from "@/code/CodeSheet";
 import { CopyButton } from "@/ui/CopyButton";
 import { buttonClass, INPUT_CLASS, LABEL_CLASS } from "@/ui/style";
 import { TwoPane } from "@/ui/TwoPane";
@@ -40,7 +40,7 @@ function P2pPage()
 {
   const { peer: linkedPeer } = Route.useSearch();
   const { items } = useReceived().peer;
-  const peer = usePeerContext();
+  const peer = usePeer();
   const [peerInput, setPeerInput] = useState(linkedPeer ?? "");
   const isConnected = (peer.status === "CONNECTED");
   return (
@@ -91,7 +91,7 @@ function P2pPage()
             peerInput={peerInput}
           />
           <PeerProgressBar peer={peer} />
-          {isConnected && <PeerConnected peerName={peer.peerName} />}
+          {isConnected && <PeerStatus peerName={peer.peerName} />}
           {/* P2P で受け取ったもの。送り返すことはないので「P2Pで送る」は出さない。 */}
           <ReceivedList items={items} />
         </div>

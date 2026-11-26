@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { IconDownload, IconFile, IconFileText, IconPhoto, IconSend } from "@tabler/icons-react";
-import { toText } from "@/receive/Received";
-import type { Received, ReceivedKind } from "@/receive/Received";
+import { toText } from "@/received/Received";
+import type { Received, ReceivedKind } from "@/received/Received";
 import { CopyButton } from "@/ui/CopyButton";
 import { HashText } from "@/ui/HashText";
 import { buttonClass, ICON_BUTTON_CLASS } from "@/ui/style";

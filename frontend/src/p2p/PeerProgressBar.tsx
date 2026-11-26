@@ -1,4 +1,4 @@
-import type { PeerState } from "@/p2p/usePeer";
+import type { PeerState } from "@/p2p/usePeerConnection";
 import { ProgressBar } from "@/ui/ProgressBar";
 import { formatSize } from "@/util/FileUtil";
 

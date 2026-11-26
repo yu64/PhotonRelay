@@ -1,9 +1,9 @@
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import * as Photon from "photon";
-import { usePeer } from "@/p2p/usePeer";
-import type { PeerState } from "@/p2p/usePeer";
-import { useReceived } from "@/receive/ReceivedContext";
+import { usePeerConnection } from "@/p2p/usePeerConnection";
+import type { PeerState } from "@/p2p/usePeerConnection";
+import { useReceived } from "@/received/ReceivedContext";
 
 const PeerContext = createContext<PeerState | null>(null);
 
@@ -20,11 +20,11 @@ export function PeerProvider({ children }: Props)
   const listeners = [
     Photon.on(Photon.DataFormat.FILE, (file) => add(file.name, file.data)),
   ];
-  const state = usePeer(listeners);
+  const state = usePeerConnection(listeners);
   return <PeerContext value={state}>{children}</PeerContext>;
 }
 
-export function usePeerContext(): PeerState
+export function usePeer(): PeerState
 {
   const state = useContext(PeerContext);
   if(state == null)

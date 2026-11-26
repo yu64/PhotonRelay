@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { toReceivedKind } from "@/receive/Received";
-import type { Received } from "@/receive/Received";
+import { toReceivedKind } from "@/received/Received";
+import type { Received } from "@/received/Received";
 import { toSha256Hex } from "@/util/HashUtil";
 
 export interface ReceivedListState

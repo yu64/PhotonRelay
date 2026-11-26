@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { IconMaximize } from "@tabler/icons-react";
 import * as Photon from "photon";
-import { useCodeFormat } from "@/photon/CodeFormatContext";
-import { CodeSheet } from "@/send/CodeSheet";
+import { useCodeFormat } from "@/code/CodeFormatContext";
+import { CodeSheet } from "@/code/CodeSheet";
 import { ContentInfo } from "@/send/ContentInfo";
 import { ContentPicker } from "@/send/ContentPicker";
 import type { SendContent } from "@/send/SendContent";
@@ -12,7 +12,7 @@ import type { SendSpeedKey } from "@/send/SendSpeed";
 import { Segmented } from "@/ui/Segmented";
 import { buttonClass } from "@/ui/style";
 import { TwoPane } from "@/ui/TwoPane";
-import { useSha256 } from "@/util/useSha256";
+import { useSha256 } from "@/send/useSha256";
 
 export const Route = createFileRoute("/send")({
   component: SendPage,

@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Photon from "photon";
-import { PeerConnected } from "@/p2p/PeerConnected";
-import { usePeerContext } from "@/p2p/PeerContext";
+import { PeerStatus } from "@/p2p/PeerStatus";
+import { usePeer } from "@/p2p/PeerContext";
 import { PEER_LINK_FORMAT } from "@/p2p/PeerLink";
 import { PeerOffer } from "@/p2p/PeerOffer";
 import { PeerProgressBar } from "@/p2p/PeerProgressBar";
-import { useCodeFormat } from "@/photon/CodeFormatContext";
+import { useCodeFormat } from "@/code/CodeFormatContext";
 import { CameraPicker } from "@/receive/CameraPicker";
 import { CameraView } from "@/receive/CameraView";
-import { useReceived } from "@/receive/ReceivedContext";
-import { ReceivedList } from "@/receive/ReceivedList";
+import { useReceived } from "@/received/ReceivedContext";
+import { ReceivedList } from "@/received/ReceivedList";
 import { useCamera } from "@/receive/useCamera";
 import type { CameraResolution, CameraState } from "@/receive/useCamera";
 import { ProgressBar } from "@/ui/ProgressBar";
@@ -44,7 +44,7 @@ function ReceivePage()
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [resolution, setResolution] = useState<CameraResolution>("HIGH");
   const { items, add } = useReceived().qr;
-  const peer = usePeerContext();
+  const peer = usePeer();
   // 読み取った P2P の接続用のリンクの、相手の ID。つながったら用済み。
   const [offeredId, setOfferedId] = useState<string | null>(null);
   const isConnected = (peer.status === "CONNECTED");
@@ -113,7 +113,7 @@ function ReceivePage()
           )}
           {isConnected && (
             <div className="space-y-3">
-              <PeerConnected peerName={peer.peerName} />
+              <PeerStatus peerName={peer.peerName} />
               {/* 「接続済み」は上の行で分かるので、送り始めるまでゲージは出さない。 */}
               {/* P2P で受け取ったものは P2P の画面に出すので、ここでは送る側だけを見せる。 */}
               {(peer.progress?.direction === "SEND" || peer.error != null) && (

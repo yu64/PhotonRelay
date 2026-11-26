@@ -1,7 +1,7 @@
 import { Link, Outlet, createRootRoute } from "@tanstack/react-router";
 import { PRESSABLE_CLASS } from "@/ui/style";
 import { PeerProvider } from "@/p2p/PeerContext";
-import { ReceivedProvider } from "@/receive/ReceivedContext";
+import { ReceivedProvider } from "@/received/ReceivedContext";
 
 export const Route = createRootRoute({
   component: RootLayout,

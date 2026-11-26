@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
-import { useReceivedList } from "@/receive/useReceivedList";
-import type { ReceivedListState } from "@/receive/useReceivedList";
+import { useReceivedList } from "@/received/useReceivedList";
+import type { ReceivedListState } from "@/received/useReceivedList";
 
 // 受け取ったものの一覧。QR で受けたものと P2P で受けたものは、別の一覧にする。
 // QR の一覧は受信画面に、P2P の一覧は P2P の画面に出す。

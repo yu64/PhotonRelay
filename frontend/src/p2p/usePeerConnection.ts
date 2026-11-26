@@ -3,7 +3,7 @@ import * as Photon from "photon";
 import type { FileContent, PeerChannel, PeerProgress, ReadListener } from "photon";
 import { formatSize } from "@/util/FileUtil";
 
-export type PeerStatus = "STARTING" | "READY" | "CONNECTING" | "CONNECTED";
+export type PeerConnectionStatus = "STARTING" | "READY" | "CONNECTING" | "CONNECTED";
 
 // いま出している進み具合。送っているのか受けているのかも持つ。
 export interface PeerTransferProgress
@@ -16,7 +16,7 @@ export interface PeerState
 {
   // 仲介サーバーに名乗った自分の ID。名乗るまでは null。
   readonly myId: string | null;
-  readonly status: PeerStatus;
+  readonly status: PeerConnectionStatus;
   // つながっている相手の ID。つながっていなければ null。
   readonly peerId: string | null;
   // 相手が名乗った呼び名。つながっていないか、まだ名乗っていなければ null。
@@ -39,10 +39,10 @@ export interface PeerState
 // アプリを開いているあいだは名乗り続け、相手からつないでくるのも受ける。
 // つながっているあいだに来た別の相手は断る。
 // 受け取った本体は、封筒に書かれた種類が合う listeners に渡す（useReader と同じ on で作る）。
-export function usePeer(listeners: readonly ReadListener[]): PeerState
+export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
 {
   const [myId, setMyId] = useState<string | null>(null);
-  const [status, setStatus] = useState<PeerStatus>("STARTING");
+  const [status, setStatus] = useState<PeerConnectionStatus>("STARTING");
   const [peerId, setPeerId] = useState<string | null>(null);
   const [peerName, setPeerName] = useState<string | null>(null);
   const [progress, setProgress] = useState<PeerTransferProgress | null>(null);

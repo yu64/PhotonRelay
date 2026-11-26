@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider, createHashHistory, createRouter } from "@tanstack/react-router";
 import wasmUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
 import * as Photon from "photon";
-import { CodeFormatContext } from "@/photon/CodeFormatContext";
+import { CodeFormatContext } from "@/code/CodeFormatContext";
 import { routeTree } from "@/routeTree.gen";
 import "@/index.css";
 
