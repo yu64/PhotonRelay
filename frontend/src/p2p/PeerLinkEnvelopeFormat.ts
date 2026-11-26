@@ -1,11 +1,11 @@
-import { TextDataFormat } from "photon-core";
-import type { EnvelopeFormat, MergeResult, SplitResult } from "photon-core";
-import { toPeerId } from "photon-p2p/PeerId";
+import * as Photon from "photon";
+import type { EnvelopeFormat, MergeResult, SplitResult } from "photon";
 
 // 接続用のリンクで運ぶ中身の種類。リンクには種類を書けないので、この封筒はこの種類だけを運ぶ。
 export const PEER_LINK_TYPE = "photon.peer-link";
 
 // P2P の接続用のリンクの封筒。本体は相手の ID の文字で、<linkBase><ID> の URL にする。
+// この画面の URL の形（…#/p2p?peer=ID）で決まるので、photon ではなくアプリに置く。
 // linkBase は、その ID を入れて P2P の画面を開くリンクの前の部分（…#/p2p?peer= など）。
 // スマホの標準カメラで読めば画面が開き、PhotonRelay の受信で読めば申し込みとして受け取れる。
 // 読むときは linkBase では見分けない。相手は別の住所（LAN の IP など）で開いていることがあるため。
@@ -26,7 +26,7 @@ export class PeerLinkEnvelopeFormat implements EnvelopeFormat<null>
     {
       throw new Error(`接続用のリンクの封筒は ${PEER_LINK_TYPE} だけを運ぶ（${dataType} が来た）`);
     }
-    const peerId = toPeerId(new TextDecoder().decode(body));
+    const peerId = Photon.toPeerId(new TextDecoder().decode(body));
     if(peerId == null)
     {
       throw new Error("本体が ID の形になっていない");
@@ -58,9 +58,9 @@ export class PeerLinkEnvelopeFormat implements EnvelopeFormat<null>
 }
 
 // 接続用のリンクの形式。本体は ID の文字。
-export function createPeerLinkFormat(linkBase: string): TextDataFormat<null>
+export function createPeerLinkFormat(linkBase: string): Photon.TextDataFormat<null>
 {
-  return new TextDataFormat(PEER_LINK_TYPE, new PeerLinkEnvelopeFormat(linkBase));
+  return new Photon.TextDataFormat(PEER_LINK_TYPE, new PeerLinkEnvelopeFormat(linkBase));
 }
 
 // http(s) の URL で、peer= に ID の形の値があれば、その ID。
@@ -79,7 +79,7 @@ function tryParse(part: Uint8Array): string | null
   {
     return null;
   }
-  return toPeerId(text);
+  return Photon.toPeerId(text);
 }
 
 // 同じものを終わりなく。

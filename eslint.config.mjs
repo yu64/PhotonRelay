@@ -12,7 +12,13 @@ export default [
     ignores: ["frontend/src/routeTree.gen.ts"],
   },
   {
-    files: ["photon/**/*.ts", "frontend/src/**/*.{ts,tsx}", "frontend/vite.config.ts"],
+    files: [
+      "photon/**/*.ts",
+      "frontend/src/**/*.{ts,tsx}",
+      "frontend/tests/**/*.ts",
+      "frontend/vite.config.ts",
+      "frontend/vitest.config.ts",
+    ],
     languageOptions: { parser: tseslint.parser },
     plugins: { "import-x": importX, "@stylistic": stylistic, local },
     rules: {

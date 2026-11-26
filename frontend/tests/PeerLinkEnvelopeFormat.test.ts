@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { createCodes } from "photon-core";
-import type { CodeFormat } from "photon-core";
-import { createPeerLinkFormat, PEER_LINK_TYPE } from "photon-p2p/PeerLinkEnvelopeFormat";
+import * as Photon from "photon";
+import type { CodeFormat } from "photon";
+import { createPeerLinkFormat, PEER_LINK_TYPE } from "@/p2p/PeerLinkEnvelopeFormat";
 
 const LINK_BASE = "https://example.com/app/#/p2p?peer=";
 
@@ -93,7 +93,7 @@ describe("PeerLinkEnvelopeFormat", () => {
       detect: () => Promise.resolve([]),
     };
 
-    createCodes("a8f3-k2q9", format, codeFormat).codes.next();
+    Photon.createCodes("a8f3-k2q9", format, codeFormat).codes.next();
 
     expect(drawn).toEqual([`${LINK_BASE}a8f3-k2q9`]);
   });

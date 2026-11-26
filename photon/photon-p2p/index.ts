@@ -6,8 +6,3 @@ export type { PeerHello, PeerProgress, PeerTransferListener } from "photon-p2p/P
 export { createPeerId, toPeerId } from "photon-p2p/PeerId";
 export { PeerJsBroker } from "photon-p2p/PeerJsBroker";
 export type { PeerBrokerListener } from "photon-p2p/PeerJsBroker";
-export {
-  PeerLinkEnvelopeFormat,
-  PEER_LINK_TYPE,
-  createPeerLinkFormat,
-} from "photon-p2p/PeerLinkEnvelopeFormat";

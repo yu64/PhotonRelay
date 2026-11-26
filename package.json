@@ -12,7 +12,7 @@
   "scripts": {
     "typecheck": "npm --workspace photon-core --workspace photon-react --workspace photon-qr --workspace photon-p2p --workspace photon --workspace photonrelay-frontend run typecheck",
     "lint": "eslint photon frontend",
-    "test": "npm --workspace photon-core --workspace photon-qr --workspace photon-react --workspace photon-p2p --workspace eslint-rules run test",
+    "test": "npm --workspace photon-core --workspace photon-qr --workspace photon-react --workspace photon-p2p --workspace photonrelay-frontend --workspace eslint-rules run test",
     "mutation": "npm --workspace photon-core run mutation",
     "gen:vectors": "python client/tool/gen_vectors.py",
     "mock": "npm --workspace mock run dev",

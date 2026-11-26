@@ -1,6 +1,7 @@
 import { EnvelopeFormat } from "photon-core/EnvelopeFormat";
 import { TextDataFormat } from "photon-core/data/TextDataFormat";
 import { FileDataFormat } from "photon-core/data/FileDataFormat";
+import { BytesDataFormat } from "photon-core/data/BytesDataFormat";
 
 // 値と、封筒に入れる本体のバイト列とを変換する形式。
 // どの封筒に入れるかも形式が決める。
@@ -22,4 +23,5 @@ export interface DataFormat<TContent, TProgress>
 export const DataFormat = {
   TEXT: new TextDataFormat("photon.text", EnvelopeFormat.FRAME),
   FILE: new FileDataFormat("photon.file", EnvelopeFormat.FRAME),
+  BYTES: new BytesDataFormat("photon.bytes", EnvelopeFormat.FRAME),
 } as const;

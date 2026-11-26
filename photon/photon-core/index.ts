@@ -9,6 +9,7 @@ export { UrlEnvelopeFormat } from "photon-core/envelope/UrlEnvelopeFormat";
 export { TextDataFormat } from "photon-core/data/TextDataFormat";
 export { FileDataFormat } from "photon-core/data/FileDataFormat";
 export type { FileContent } from "photon-core/data/FileDataFormat";
+export { BytesDataFormat } from "photon-core/data/BytesDataFormat";
 export type {
   CodeFormat,
   SvgImage,
