@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { IconCheck, IconChevronDown } from "@tabler/icons-react";
-import { HOVER_CLASS, PRESSABLE_CLASS } from "@/ui/style";
+import { CHIP_CLASS, HOVER_CLASS, PRESSABLE_CLASS } from "@/ui/style";
 
 interface Props
 {
@@ -32,7 +32,7 @@ export function CameraPicker({ devices, deviceId, activeDeviceId, onChange }: Pr
   if(devices.length === 1)
   {
     return (
-      <span className="inline-block max-w-56 truncate rounded-md border border-line px-2 py-1 text-xs text-sub">
+      <span className={`inline-block max-w-56 truncate ${CHIP_CLASS}`}>
         {name}
       </span>
     );
@@ -44,7 +44,8 @@ export function CameraPicker({ devices, deviceId, activeDeviceId, onChange }: Pr
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         title={name}
-        className={`inline-flex max-w-56 items-center gap-1 rounded-md border border-line bg-panel px-2 py-1 text-xs text-sub enabled:hover:text-ink ${HOVER_CLASS} ${PRESSABLE_CLASS}`}
+        className={`inline-flex max-w-56 items-center gap-1 ${CHIP_CLASS} enabled:hover:text-ink`
+          + ` ${HOVER_CLASS} ${PRESSABLE_CLASS}`}
         onClick={() => setOpen(!isOpen)}
       >
         <span className="truncate">{name}</span>

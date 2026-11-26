@@ -1,5 +1,6 @@
 import { IconPlugConnected } from "@tabler/icons-react";
 import type { PeerState } from "@/p2p/usePeerConnection";
+import { FieldMessage } from "@/ui/FieldMessage";
 import { buttonClass } from "@/ui/style";
 
 interface Props
@@ -32,7 +33,7 @@ export function PeerOffer({ peerId, peer }: Props)
         {(isConnecting ? "接続しています…" : "この相手と接続")}
       </button>
       {peer.error != null && (
-        <p className="mt-1.5 text-xs text-ng">{peer.error.message}</p>
+        <FieldMessage tone="ng">{peer.error.message}</FieldMessage>
       )}
     </div>
   );

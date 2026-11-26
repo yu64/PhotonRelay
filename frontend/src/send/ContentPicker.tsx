@@ -1,31 +1,30 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { IconFileText } from "@tabler/icons-react";
 import { fromFile, fromText, MAX_SEND_LENGTH } from "@/send/SendContent";
 import type { SendContent } from "@/send/SendContent";
-import { dropZoneClass } from "@/ui/style";
-import { useFileDrop } from "@/ui/useFileDrop";
+import { DropZone } from "@/ui/DropZone";
 import { formatSize } from "@/util/FileUtil";
 
 interface Props
 {
   readonly content: SendContent | null;
   readonly onPick: (content: SendContent) => void;
+  // 選べなかったわけ。選べたら null。置き場の中ではなく、ボタンの下に出してもらう。
+  readonly onError: (message: string | null) => void;
 }
 
 // 送るものを選ぶ場所。クリックかドラッグでファイルを、貼り付けでテキストかファイルを選ぶ。
 // 2次元コードと同じ場所・同じ大きさに置く。送信中は出さないので、そのあいだは選び直せない。
-export function ContentPicker({ content, onPick }: Props)
+export function ContentPicker({ content, onPick, onError }: Props)
 {
-  const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
   const pick = (next: Promise<SendContent> | SendContent): void => {
     void Promise.resolve(next).then((picked) => {
       if(picked.bytes.length > MAX_SEND_LENGTH)
       {
-        setError(`大きすぎます（上限は ${formatSize(MAX_SEND_LENGTH)}）`);
+        onError(`大きすぎます（上限は ${formatSize(MAX_SEND_LENGTH)}）`);
         return;
       }
-      setError(null);
+      onError(null);
       onPick(picked);
     });
   };
@@ -47,37 +46,18 @@ export function ContentPicker({ content, onPick }: Props)
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
   }, []);
-  const drop = useFileDrop((files) => {
-    const file = files[0];
-    if(file != null)
-    {
-      pick(fromFile(file));
-    }
-  });
   return (
-    <button
-      type="button"
-      className={dropZoneClass(drop.isDragging)}
-      onClick={() => input.current?.click()}
-      {...drop.handlers}
+    <DropZone
+      onFiles={(files) => {
+        const file = files[0];
+        if(file != null)
+        {
+          pick(fromFile(file));
+        }
+      }}
     >
       {(content == null ? <EmptyLabel /> : <PickedLabel content={content} />)}
-      {error != null && <span className="text-xs text-ng">{error}</span>}
-      <input
-        ref={input}
-        type="file"
-        hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if(file != null)
-          {
-            pick(fromFile(file));
-          }
-          // 同じファイルを選び直しても onChange が来るよう、空にしておく。
-          event.target.value = "";
-        }}
-      />
-    </button>
+    </DropZone>
   );
 }
 

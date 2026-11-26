@@ -39,6 +39,9 @@ export const LABEL_CLASS = "mb-1.5 text-xs text-mute";
 export const ICON_BUTTON_CLASS = "shrink-0 rounded-md border border-line bg-panel p-1.5 text-sub"
   + ` enabled:hover:text-ink ${HOVER_CLASS} ${PRESSABLE_CLASS}`;
 
+// 小さな枠付きの札（カメラの名前など）。押せるものに使うときは、反応の class を足す。
+export const CHIP_CLASS = "rounded-md border border-line bg-panel px-2 py-1 text-xs text-sub";
+
 // 1行の入力欄。
 export const INPUT_CLASS = "min-w-0 flex-1 rounded-lg border border-line bg-page px-3 py-2 text-sm"
   + " transition-colors enabled:hover:border-mute focus:border-accent focus:outline-none"

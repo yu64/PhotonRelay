@@ -13,9 +13,12 @@ import { useReceived } from "@/received/ReceivedContext";
 import { ReceivedList } from "@/received/ReceivedList";
 import { useCamera } from "@/receive/useCamera";
 import type { CameraResolution, CameraState } from "@/receive/useCamera";
+import { FieldMessage } from "@/ui/FieldMessage";
 import { ProgressBar } from "@/ui/ProgressBar";
+import { RunControls } from "@/ui/RunControls";
 import { Segmented } from "@/ui/Segmented";
-import { buttonClass, LABEL_CLASS } from "@/ui/style";
+import { Stage } from "@/ui/Stage";
+import { LABEL_CLASS } from "@/ui/style";
 import { TwoPane } from "@/ui/TwoPane";
 
 export const Route = createFileRoute("/receive")({
@@ -31,7 +34,7 @@ const RESOLUTION_OPTIONS: readonly { value: CameraResolution; label: string }[] 
 const TEXT_FILE_NAME = "受信したテキスト.txt";
 
 // 送信画面と同じく、状態が変わっても画面の形は変えない。
-// 右は 設定 → ボタン → ゲージ → 履歴 の順。高さが変わる履歴は最後に置く。
+// 高さが変わる履歴は最後に置く。
 // カメラと解像度は受信中でも切り替えられる。
 // 受信はカメラを動かしている間だけ行うので、ボタンは「受信を開始／停止」と呼ぶ。
 // 1件受け終わると自動で次を待ち受けるので、「続けて受信」ボタンは無い。
@@ -64,12 +67,14 @@ function ReceivePage()
   return (
     <TwoPane
       primary={(
-        <CameraView
-          stream={camera.stream}
-          read={reader.read}
-          boxes={reader.boxes}
-          message={toMessage(isReceiving, camera, reader.boxes.length > 0 || progress != null)}
-        />
+        <Stage aspect="camera">
+          <CameraView
+            stream={camera.stream}
+            read={reader.read}
+            boxes={reader.boxes}
+            overlay={toOverlay(isReceiving, camera, reader.boxes.length > 0 || progress != null)}
+          />
+        </Stage>
       )}
       secondary={(
         <div className="space-y-5">
@@ -88,13 +93,12 @@ function ReceivePage()
             value={resolution}
             onChange={setResolution}
           />
-          <button
-            type="button"
-            className={buttonClass((isReceiving ? "secondary" : "primary"), true)}
-            onClick={() => setReceiving(!isReceiving)}
-          >
-            {(isReceiving ? "受信を停止" : "受信を開始")}
-          </button>
+          <RunControls
+            isRunning={isReceiving}
+            startLabel="受信を開始"
+            stopLabel="受信を停止"
+            onToggle={() => setReceiving(!isReceiving)}
+          />
           <div>
             <ProgressBar
               ratio={toProgressRatio(progress)}
@@ -102,7 +106,7 @@ function ReceivePage()
               right={toCountLabel(progress)}
             />
             {reader.error != null && (
-              <p className="mt-1.5 text-xs text-ng">読み取りに失敗しました：{reader.error.message}</p>
+              <FieldMessage tone="ng">読み取りに失敗しました：{reader.error.message}</FieldMessage>
             )}
           </div>
           {(offeredId != null && !isConnected) && (
@@ -132,7 +136,7 @@ function ReceivePage()
 }
 
 // 映像の上に出す案内。2次元コードが映っているか、組み立ての途中なら出さない。
-function toMessage(
+function toOverlay(
   isReceiving: boolean,
   camera: CameraState,
   isReading: boolean

@@ -9,7 +9,10 @@ import { ContentPicker } from "@/send/ContentPicker";
 import type { SendContent } from "@/send/SendContent";
 import { CUSTOM_INTERVALS, CUSTOM_SHEET_SIZES, SEND_SPEED } from "@/send/SendSpeed";
 import type { SendSpeedKey } from "@/send/SendSpeed";
+import { FieldMessage } from "@/ui/FieldMessage";
+import { RunControls } from "@/ui/RunControls";
 import { Segmented } from "@/ui/Segmented";
+import { Stage } from "@/ui/Stage";
 import { buttonClass } from "@/ui/style";
 import { TwoPane } from "@/ui/TwoPane";
 import { useSha256 } from "@/send/useSha256";
@@ -41,8 +44,7 @@ const INTERVAL_OPTIONS = CUSTOM_INTERVALS.map((interval) => ({
 }));
 
 // 状態（未選択・選択済み・送信中）が変わっても、画面の形は変えない。
-// 左は大きさ固定の表示欄、右は 設定 → ボタン → 送るものの情報 の順。
-// 高さが変わりうる情報は最後に置き、ほかの部品の位置がずれないようにする。
+// 高さが変わりうる送るものの情報は最後に置き、ほかの部品の位置がずれないようにする。
 // 送る側には進み具合を出さない（噴水符号には何周目という区切りが無い。設計書 §7）。
 function SendPage()
 {
@@ -53,6 +55,8 @@ function SendPage()
   const [customSheetSize, setCustomSheetSize] = useState(SEND_SPEED.NORMAL.sheetSize);
   const [customInterval, setCustomInterval] = useState(SEND_SPEED.NORMAL.interval);
   const [isRunning, setRunning] = useState(false);
+  // 送るものを選べなかったわけ。ボタンの下に出す。
+  const [pickError, setPickError] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const isCustom = speedKey === "CUSTOM";
   const options = {
@@ -77,23 +81,22 @@ function SendPage()
   return (
     <TwoPane
       primary={(
-        <div
+        <Stage
+          aspect="square"
           ref={stage}
-          className="aspect-square overflow-hidden rounded-lg [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:justify-center [&:fullscreen]:rounded-none [&:fullscreen]:bg-white"
         >
-          <div className="h-full w-full [:fullscreen>&]:aspect-square [:fullscreen>&]:w-auto [:fullscreen>&]:max-w-full">
-            {(
-              isRunning
-                ? <CodeSheet sheet={sheet} />
-                : (
-                  <ContentPicker
-                    content={content}
-                    onPick={setContent}
-                  />
-                )
-            )}
-          </div>
-        </div>
+          {(
+            isRunning
+              ? <CodeSheet sheet={sheet} />
+              : (
+                <ContentPicker
+                  content={content}
+                  onPick={setContent}
+                  onError={setPickError}
+                />
+              )
+          )}
+        </Stage>
       )}
       secondary={(
         <div className="space-y-5">
@@ -122,26 +125,31 @@ function SendPage()
               />
             </div>
           )}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={!isRunning && content == null}
-              className={`flex-1 ${buttonClass((isRunning ? "secondary" : "primary"), true)}`}
-              onClick={() => setRunning(!isRunning)}
-            >
-              {(isRunning ? "送信を停止" : "送信を開始")}
-            </button>
-            <button
-              type="button"
-              disabled={!isRunning}
-              className={buttonClass("secondary")}
-              onClick={() => {
-                void stage.current?.requestFullscreen();
+          <div>
+            <RunControls
+              isRunning={isRunning}
+              startLabel="送信を開始"
+              stopLabel="送信を停止"
+              canStart={content != null}
+              onToggle={() => {
+                // 選び直す場所は送信中は出さないので、選べなかったわけもそこで消す。
+                setPickError(null);
+                setRunning(!isRunning);
               }}
             >
-              <IconMaximize size={16} />
-              全画面
-            </button>
+              <button
+                type="button"
+                disabled={!isRunning}
+                className={buttonClass("secondary")}
+                onClick={() => {
+                  void stage.current?.requestFullscreen();
+                }}
+              >
+                <IconMaximize size={16} />
+                全画面
+              </button>
+            </RunControls>
+            {pickError != null && <FieldMessage tone="ng">{pickError}</FieldMessage>}
           </div>
           <ContentInfo
             content={content}

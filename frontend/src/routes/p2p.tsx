@@ -2,18 +2,21 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { IconLink } from "@tabler/icons-react";
 import * as Photon from "photon";
-import { FileDrop } from "@/p2p/FileDrop";
 import { PeerStatus } from "@/p2p/PeerStatus";
 import { usePeer } from "@/p2p/PeerContext";
 import { PEER_LINK_FORMAT, toPeerLink } from "@/p2p/PeerLink";
 import { PeerProgressBar } from "@/p2p/PeerProgressBar";
-import type { PeerState } from "@/p2p/usePeerConnection";
 import { useCodeFormat } from "@/code/CodeFormatContext";
 import { useReceived } from "@/received/ReceivedContext";
 import { ReceivedList } from "@/received/ReceivedList";
 import { CodeSheet } from "@/code/CodeSheet";
 import { CopyButton } from "@/ui/CopyButton";
-import { buttonClass, INPUT_CLASS, LABEL_CLASS } from "@/ui/style";
+import { DropZone } from "@/ui/DropZone";
+import { FieldMessage } from "@/ui/FieldMessage";
+import { RunControls } from "@/ui/RunControls";
+import { Stage } from "@/ui/Stage";
+import { StageMessage } from "@/ui/StageMessage";
+import { INPUT_CLASS, LABEL_CLASS } from "@/ui/style";
 import { TwoPane } from "@/ui/TwoPane";
 
 interface Search
@@ -29,7 +32,7 @@ export const Route = createFileRoute("/p2p")({
   component: P2pPage,
 });
 
-// 送信・受信画面と同じ組み立て。左は大きさ固定の表示欄、右は 設定 → ボタン → ゲージ → 履歴。
+// 送信・受信画面と同じ組み立て。
 // 左は、つながるまでは自分の ID を入れたリンクの QR、つながったら送るファイルの置き場になる。
 // QR をスマホの標準カメラで読めば、相手の ID を入れた状態でこの画面が開く。
 // PhotonRelay の「QRで受信」で読めば、受信画面から申し込める。
@@ -46,13 +49,21 @@ function P2pPage()
   return (
     <TwoPane
       primary={(
-        <div className="aspect-square overflow-hidden rounded-lg">
+        <Stage aspect="square">
           {(
             isConnected
-              ? <FileDrop onFiles={peer.sendFiles} />
+              ? (
+                <DropZone
+                  multiple
+                  onFiles={peer.sendFiles}
+                >
+                  <span>送るファイルをドラッグ、またはクリックして選択</span>
+                  <span className="text-xs text-mute">いくつでも続けて送れます</span>
+                </DropZone>
+              )
               : <LinkQr myId={peer.myId} />
           )}
-        </div>
+        </Stage>
       )}
       secondary={(
         <div className="space-y-5">
@@ -83,12 +94,26 @@ function P2pPage()
               onChange={(event) => setPeerInput(event.target.value)}
             />
             {(linkedPeer != null && peer.status === "READY") && (
-              <p className="mt-1.5 text-xs text-sub">リンクから相手のIDを入れました。［接続］を押すとつながります。</p>
+              <FieldMessage tone="sub">
+                リンクから相手のIDを入れました。［接続］を押すとつながります。
+              </FieldMessage>
             )}
           </form>
-          <ConnectButton
-            peer={peer}
-            peerInput={peerInput}
+          <RunControls
+            isRunning={isConnected}
+            startLabel={(peer.status === "CONNECTING" ? "接続しています…" : "接続")}
+            stopLabel="切断"
+            canStart={peer.status === "READY" && peerInput.trim() !== ""}
+            onToggle={() => {
+              if(isConnected)
+              {
+                peer.disconnect();
+              }
+              else
+              {
+                peer.connect(peerInput);
+              }
+            }}
           />
           <PeerProgressBar peer={peer} />
           {isConnected && <PeerStatus peerName={peer.peerName} />}
@@ -122,9 +147,7 @@ function LinkQr({ myId }: MyIdProps)
   if(image == null)
   {
     return (
-      <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-mute/60 text-sm text-sub">
-        仲介サーバーにつないでいます…
-      </div>
+      <StageMessage>仲介サーバーにつないでいます…</StageMessage>
     );
   }
   return (
@@ -157,38 +180,5 @@ function MyIdField({ myId }: MyIdProps)
         )}
       </p>
     </div>
-  );
-}
-
-interface ConnectButtonProps
-{
-  readonly peer: PeerState;
-  readonly peerInput: string;
-}
-
-// 「接続」と「切断」を同じ位置で入れ替える。
-function ConnectButton({ peer, peerInput }: ConnectButtonProps)
-{
-  if(peer.status === "CONNECTED")
-  {
-    return (
-      <button
-        type="button"
-        className={buttonClass("secondary", true)}
-        onClick={peer.disconnect}
-      >
-        切断
-      </button>
-    );
-  }
-  return (
-    <button
-      type="button"
-      disabled={peer.status !== "READY" || peerInput.trim() === ""}
-      className={buttonClass("primary", true)}
-      onClick={() => peer.connect(peerInput)}
-    >
-      {(peer.status === "CONNECTING" ? "接続しています…" : "接続")}
-    </button>
   );
 }
