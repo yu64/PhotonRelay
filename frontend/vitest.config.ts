@@ -8,7 +8,8 @@ const here = path.dirname(url.fileURLToPath(import.meta.url));
 // photon は PeerJS なども読み込むので、ブラウザに近い DOM（happy-dom）の上で動かす。
 export default defineConfig({
   resolve: {
-    alias: { "@": path.join(here, "src") },
+    // @client は Python 版（client/）。stage-1 の本体を作るのに、そのファイルを読む（boot/BootBundle.ts）。
+    alias: { "@": path.join(here, "src"), "@client": path.join(here, "..", "client") },
   },
   test: {
     environment: "happy-dom",

@@ -7,11 +7,12 @@ export const Route = createRootRoute({
   component: RootLayout,
 });
 
-// 上のバーに並べる画面。Python版は、作ったら足す。
+// 上のバーに並べる画面。Python版の手順の画面（/python/manual）でも、Python版のタブを選んだままにする。
 const TABS = [
   { to: "/send", label: "QRで送信" },
   { to: "/receive", label: "QRで受信" },
   { to: "/p2p", label: "P2Pで転送" },
+  { to: "/python", label: "Python版" },
 ] as const;
 
 // 選んでいないタブ。地の上に置く押せるものと同じ反応にする（Link は disabled を持たないので enabled: を付けない）。
@@ -30,7 +31,7 @@ function RootLayout()
             + " px-4 py-2.5 sm:flex"}
         >
           <span className="text-[15px] font-medium sm:mr-3">PhotonRelay</span>
-          <div className="col-span-2 row-start-2 grid grid-cols-3 gap-1 sm:flex">
+          <div className="col-span-2 row-start-2 grid grid-cols-4 gap-1 sm:flex">
             {TABS.map((tab) => (
               <Link
                 key={tab.to}

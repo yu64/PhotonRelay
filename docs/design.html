@@ -142,9 +142,9 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 ├─ mock/                                 # 画面のモック（React＋Vite）
 ├─ client/                               # Python 光学クライアント＋共有コーデック
 │  ├─ photonrelay/   frame / fountain / qrio / session / optical
-│  ├─ client.py（uv 入口）, iso/（stage-0 / stage-1）, boot/（投下用送信ページ）
+│  ├─ client.py（uv 入口）, iso/（stage-0 / stage-1）
 │  ├─ tests/   pytest, cosmic-ray.toml   # 単体・ゴールデン・ミューテーション
-│  └─ tool/    build_bundle.py / gen_vectors.py
+│  └─ tool/    gen_vectors.py
 ├─ fixtures/   vectors.json              # parity・ゴールデン用（gen_vectors が生成）
 └─ docs/       design.html / bootstrap.md
 </code></pre>
@@ -219,11 +219,11 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <h2 id="8">8. ブートストラップ（stage-0 → stage-1）</h2>
 <p>隔離PCはファイル搬入手段がカメラとキーボードしか無い（鶏と卵）。ゼロから起動できる唯一の経路は手打ち。</p>
 <ul>
-<li><strong>stage-0</strong>（手打ち・約22行・全ASCII）：simple ループQR（<code>index|total|payload</code>。Web アプリでは <code>boot/IndexedEnvelopeFormat</code>／<code>BOOT_FORMAT</code>）をカメラで集め、
+<li><strong>stage-0</strong>（手打ち・28行（コメントと空行を含む）・全ASCII）：simple ループQR（<code>index|total|payload</code>。Web アプリでは <code>boot/IndexedEnvelopeFormat</code>／<code>BOOT_FORMAT</code>）をカメラで集め、
 そのまま <strong>base64 decode → unzip（photonrelay＋relay.py 展開）→ sha256 表示</strong>まで1本で行う。手で打つのはこれだけ。</li>
-<li><strong>投下</strong>：自由PCが <code>tool/build_bundle.py</code> で <code>dist/s1.zip</code> を作り、PoC送信ページ（simpleループ）で光学表示。</li>
-<li><strong>検証</strong>：stage-0 が出す sha256 を <code>build_bundle.py</code> の値と目視照合。<strong>一致するまで stage-1 を起動しない</strong>（未検証コードを実行しない安全弁）。</li>
-<li><strong>以降</strong>：<code>python relay.py receive/send</code> で LT＋光学が有効。手打ちは二度と不要。詳細は <code>docs/bootstrap.md</code>。</li>
+<li><strong>投下</strong>：Web アプリの「Python版」→「手順を表示」（<code>/python/manual</code>）が、stage-1 の zip を <code>BOOT_FORMAT</code> の QR で番号の順に繰り返し出す。zip は <code>boot/BootBundle</code> が <code>client/photonrelay/*.py</code> と <code>client/iso/relay.py</code> から作る（Vite の <code>import.meta.glob</code> で読む）。日時を固定し、改行を LF にそろえ、名前の順に入れるので、同じファイルならどの PC でビルドしても同じ SHA-256 になる。ファイルを持ち込める端末には、同じ zip を <code>/python</code> からダウンロードさせる。stage-0 のコードも <code>client/iso/stage0.py</code> をそのまま出す。</li>
+<li><strong>検証</strong>：stage-0 が出す sha256 を、手順の画面に出る値と目視照合。<strong>一致するまで stage-1 を起動しない</strong>（未検証コードを実行しない安全弁）。</li>
+<li><strong>以降</strong>：<code>uv run relay.py receive/send</code> で LT＋光学が有効。手打ちは二度と不要。詳細は <code>docs/bootstrap.md</code>。</li>
 </ul>
 <hr />
 
@@ -341,7 +341,7 @@ ID は、この画面を開くリンク（<code>…#/p2p?peer=ID</code>）の QR
 
 <h2 id="16">16. 検証状況と未決</h2>
 <p><strong>検証済み（自動）</strong>：P0 コーデック parity（TS↔Python、今は LT の symbol だけバイト一致）、uv クライアントの隔離環境実行、pytest／Vitest 一式、ミューテーション（Stryker／cosmic-ray）。
-P1 光学ループバックは旧Webアプリで確認済み。作り直した Webアプリでも、送信画面の QR を偽のカメラ（canvas の captureStream）で受信画面に流し、テキストとファイルが SHA-256 一致で届くことを手で確かめた（自動の E2E はまだ）。P2P（仲介サーバー）は、同じブラウザの2つのタブを PeerJS の無料のサーバーでつなぎ、3MB のファイルが SHA-256 一致で届くことを確かめた。サーバーを使わない P2P と、Python版の画面はまだ。</p>
+P1 光学ループバックは旧Webアプリで確認済み。作り直した Webアプリでも、送信画面の QR を偽のカメラ（canvas の captureStream）で受信画面に流し、テキストとファイルが SHA-256 一致で届くことを手で確かめた（自動の E2E はまだ）。P2P（仲介サーバー）は、同じブラウザの2つのタブを PeerJS の無料のサーバーでつなぎ、3MB のファイルが SHA-256 一致で届くことを確かめた。Python版の手順の画面が流す QR は、作った QR の絵を pyzbar で読み、stage-0 と同じ読み方で戻すと、zip と SHA-256 が一致することを確かめた（本物のカメラでの確認はまだ）。サーバーを使わない P2P は、要らないと判断して作らない。</p>
 <p><strong>人の検証待ち</strong>：P2 光学実機、P4 P2P 実転送（2端末）。</p>
 <p><strong>未決</strong>：Python 版を新しい封書に合わせる方法（§7）、QR経由のP2Pシグナリング実装、密度ラダーの実測チューニング、LTパラメータ（c, δ, B）の実測、hero シナリオの確定。</p>
 </main>

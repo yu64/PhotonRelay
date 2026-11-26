@@ -1,0 +1,151 @@
+import { useRef, useState } from "react";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { IconMaximize } from "@tabler/icons-react";
+import { BOOT_BUNDLE, RELAY_COMMANDS, STAGE0_COMMAND, STAGE0_LINES } from "@/boot/BootBundle";
+import { useBootSender } from "@/boot/useBootSender";
+import { CodeSheet } from "@/code/CodeSheet";
+import { useSha256 } from "@/send/useSha256";
+import { CodeBlock } from "@/ui/CodeBlock";
+import { HashText } from "@/ui/HashText";
+import { ProgressBar } from "@/ui/ProgressBar";
+import { RunControls } from "@/ui/RunControls";
+import { Stage } from "@/ui/Stage";
+import { StageMessage } from "@/ui/StageMessage";
+import { Step } from "@/ui/Step";
+import { buttonClass } from "@/ui/style";
+import { TwoPane } from "@/ui/TwoPane";
+
+export const Route = createFileRoute("/python/manual")({
+  component: ManualPage,
+});
+
+// ファイルを持ち込めない端末に、短いコード（stage-0）を手入力して、本体（stage-1）を QR で入れる手順。
+// 手順2の QR は「QRで送信」画面と同じ組み立て（左に QR、右に操作とゲージ）。
+function ManualPage()
+{
+  const [isLarge, setLarge] = useState(false);
+  const [isRunning, setRunning] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const sender = useBootSender(BOOT_BUNDLE, isRunning);
+  const sha256 = useSha256(BOOT_BUNDLE);
+  return (
+    <div className="mx-auto max-w-3xl space-y-8">
+      <Link
+        to="/python"
+        className="inline-block text-sm text-accent hover:underline"
+      >
+        ← Python版
+      </Link>
+      <section className="rounded-lg bg-panel p-4 text-sm">
+        <p className="font-medium">必要なもの</p>
+        <p className="mt-1 text-sub">
+          Python の実行には uv を使います。
+          ライブラリは初回の実行時に uv が自動で入れます（このときだけネット接続が必要です）。
+        </p>
+        <p className="mt-1 text-sub">
+          Linux と macOS では、別に zbar も必要です（apt install libzbar0 / brew install zbar）。
+        </p>
+      </section>
+      <Step
+        n={1}
+        title="下のコードを入力し、boot.py として保存する"
+      >
+        <CodeBlock
+          lines={STAGE0_LINES}
+          isNumbered
+          isLarge={isLarge}
+          copyLabel="コードをコピー"
+        />
+        <div className="mt-2">
+          <button
+            type="button"
+            aria-pressed={isLarge}
+            className={buttonClass("secondary")}
+            onClick={() => setLarge(!isLarge)}
+          >
+            {(isLarge ? "文字を小さく" : "文字を大きく")}
+          </button>
+        </div>
+      </Step>
+      <Step
+        n={2}
+        title="boot.py を実行し、カメラをこの画面に向けてから送信を開始する"
+      >
+        <div className="mb-4">
+          <CodeBlock lines={[STAGE0_COMMAND]} />
+        </div>
+        <TwoPane
+          primary={(
+            <Stage
+              aspect="square"
+              ref={stage}
+            >
+              {(
+                isRunning
+                  ? <CodeSheet sheet={sender.sheet} />
+                  : <StageMessage>送信を開始すると、ここに QR を出します</StageMessage>
+              )}
+            </Stage>
+          )}
+          secondary={(
+            <div className="space-y-5">
+              <RunControls
+                isRunning={isRunning}
+                startLabel="送信を開始"
+                stopLabel="送信を停止"
+                onToggle={() => setRunning(!isRunning)}
+              >
+                <button
+                  type="button"
+                  disabled={!isRunning}
+                  className={buttonClass("secondary")}
+                  onClick={() => {
+                    void stage.current?.requestFullscreen();
+                  }}
+                >
+                  <IconMaximize size={16} />
+                  全画面
+                </button>
+              </RunControls>
+              <ProgressBar
+                ratio={sender.ratio}
+                left={toLapLabel(sender.lap, isRunning)}
+              />
+              <p className="text-sm text-sub">受信側で全部そろうまで繰り返し表示します。</p>
+            </div>
+          )}
+        />
+      </Step>
+      <Step
+        n={3}
+        title="表示された SHA-256 がこの値と一致するか確かめる"
+      >
+        <div className="rounded-lg bg-panel p-4">
+          <HashText
+            hex={sha256}
+            isFull
+            isLarge
+            hasLabel={false}
+          />
+        </div>
+        <p className="mt-2 text-xs text-mute">一致しない場合は実行せず、手順2からやり直してください。</p>
+      </Step>
+      <Step
+        n={4}
+        title="一致したら準備完了"
+      >
+        <CodeBlock lines={RELAY_COMMANDS} />
+      </Step>
+    </div>
+  );
+}
+
+// ゲージの下の文字。何周目かを出す。
+function toLapLabel(lap: number, isRunning: boolean): string
+{
+  if(lap === 0)
+  {
+    return "まだ送っていません";
+  }
+  return `${(isRunning ? "送信中" : "停止中")}　${lap}周目`;
+}

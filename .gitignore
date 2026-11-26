@@ -3,7 +3,6 @@ __pycache__/
 *.pyc
 *.egg-info/
 .pytest_cache/
-client/dist/
 client/cr.sqlite
 client/.cosmic-ray/
 

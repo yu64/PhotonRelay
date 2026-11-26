@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as P2pRouteImport } from './routes/p2p'
 import { Route as ReceiveRouteImport } from './routes/receive'
 import { Route as SendRouteImport } from './routes/send'
+import { Route as PythonIndexRouteImport } from './routes/python/index'
+import { Route as PythonManualRouteImport } from './routes/python/manual'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +36,32 @@ const SendRoute = SendRouteImport.update({
   path: '/send',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PythonIndexRoute = PythonIndexRouteImport.update({
+  id: '/python/',
+  path: '/python/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PythonManualRoute = PythonManualRouteImport.update({
+  id: '/python/manual',
+  path: '/python/manual',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/p2p': typeof P2pRoute
   '/receive': typeof ReceiveRoute
   '/send': typeof SendRoute
+  '/python/manual': typeof PythonManualRoute
+  '/python/': typeof PythonIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/p2p': typeof P2pRoute
   '/receive': typeof ReceiveRoute
   '/send': typeof SendRoute
+  '/python/manual': typeof PythonManualRoute
+  '/python': typeof PythonIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +69,22 @@ export interface FileRoutesById {
   '/p2p': typeof P2pRoute
   '/receive': typeof ReceiveRoute
   '/send': typeof SendRoute
+  '/python/manual': typeof PythonManualRoute
+  '/python/': typeof PythonIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/p2p' | '/receive' | '/send'
+  fullPaths: '/' | '/p2p' | '/receive' | '/send' | '/python/manual' | '/python/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/p2p' | '/receive' | '/send'
-  id: '__root__' | '/' | '/p2p' | '/receive' | '/send'
+  to: '/' | '/p2p' | '/receive' | '/send' | '/python/manual' | '/python'
+  id:
+    | '__root__'
+    | '/'
+    | '/p2p'
+    | '/receive'
+    | '/send'
+    | '/python/manual'
+    | '/python/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +92,8 @@ export interface RootRouteChildren {
   P2pRoute: typeof P2pRoute
   ReceiveRoute: typeof ReceiveRoute
   SendRoute: typeof SendRoute
+  PythonManualRoute: typeof PythonManualRoute
+  PythonIndexRoute: typeof PythonIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +126,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SendRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/python/': {
+      id: '/python/'
+      path: '/python'
+      fullPath: '/python/'
+      preLoaderRoute: typeof PythonIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/python/manual': {
+      id: '/python/manual'
+      path: '/python/manual'
+      fullPath: '/python/manual'
+      preLoaderRoute: typeof PythonManualRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +148,8 @@ const rootRouteChildren: RootRouteChildren = {
   P2pRoute: P2pRoute,
   ReceiveRoute: ReceiveRoute,
   SendRoute: SendRoute,
+  PythonManualRoute: PythonManualRoute,
+  PythonIndexRoute: PythonIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

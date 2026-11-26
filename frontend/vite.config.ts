@@ -19,7 +19,8 @@ export default defineConfig(({ mode }) => ({
     tailwindcss(),
   ],
   resolve: {
-    alias: { "@": path.join(here, "src") },
+    // @client は Python 版（client/）。stage-1 の本体を作るのに、そのファイルを読む（boot/BootBundle.ts）。
+    alias: { "@": path.join(here, "src"), "@client": path.join(here, "..", "client") },
   },
   // 同じ LAN のスマホからも開けるようにする。
   // カメラは https か localhost でしか使えないので、スマホからは https で開く（設計書 §13）。

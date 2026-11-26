@@ -6,18 +6,30 @@ interface Props
   // SHA-256 の16進。まだ計算中なら null。
   readonly hex: string | null;
   readonly isFull?: boolean;
+  // 見比べるのが主な目的の場所（手順の画面など）では大きくする。
+  readonly isLarge?: boolean;
+  // 見出しで名前を出しているなら、横の「SHA-256」を消す。
+  readonly hasLabel?: boolean;
 }
 
 // SHA-256 を4文字ずつ区切って見比べやすくする。isFull でなければ先頭と末尾だけ出す。
 // 区切りは空白ではなく余白で付け、折り返しは wbr で許すので、
 // 選択してコピーしても空白は入らない。コピーボタンは常に全体を写す。
-export function HashText({ hex, isFull = false }: Props)
+export function HashText({ hex, isFull = false, isLarge = false, hasLabel = true }: Props)
 {
+  const rowClass = (
+    isLarge
+      ? "flex items-start gap-2 font-mono text-base leading-relaxed"
+      : "flex items-center gap-2 font-mono text-xs"
+  );
+  const label = (
+    hasLabel && <span className="shrink-0 select-none text-xs text-mute">SHA-256</span>
+  );
   if(hex == null)
   {
     return (
-      <div className="flex items-center gap-2 font-mono text-xs">
-        <span className="shrink-0 select-none text-xs text-mute">SHA-256</span>
+      <div className={rowClass}>
+        {label}
         <span className="text-mute">計算中…</span>
       </div>
     );
@@ -25,8 +37,8 @@ export function HashText({ hex, isFull = false }: Props)
   const groups = hex.match(/.{1,4}/g) ?? [];
   const shown = (isFull ? groups : [...groups.slice(0, 3), "…", ...groups.slice(-2)]);
   return (
-    <div className="flex items-center gap-2 font-mono text-xs">
-      <span className="shrink-0 select-none text-xs text-mute">SHA-256</span>
+    <div className={rowClass}>
+      {label}
       <span className={(isFull ? "min-w-0" : "min-w-0 select-none")}>
         {shown.map((group, i) => (
           <Fragment key={i}>
@@ -39,7 +51,7 @@ export function HashText({ hex, isFull = false }: Props)
         <CopyButton
           text={hex}
           label="ハッシュ値をコピー"
-          isSmall
+          isSmall={!isLarge}
         />
       </span>
     </div>

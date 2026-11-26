@@ -25,4 +25,4 @@ while True:
 raw = base64.b64decode("".join(chunks[k] for k in range(total)))
 zipfile.ZipFile(io.BytesIO(raw)).extractall(".")
 print("sha256:", hashlib.sha256(raw).hexdigest())
-print("verify sha, then: python relay.py receive --out result.bin")
+print("verify sha, then: uv run relay.py receive")
