@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import * as Base45 from "photon-qr/Base45";
+import * as Base45 from "photon-core/util/Base45";
 
 const text = new TextEncoder();
 

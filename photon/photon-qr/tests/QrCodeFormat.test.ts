@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import * as fs from "node:fs";
 import * as module from "node:module";
 import qrcode from "qrcode-generator";
+import { EnvelopeFormat } from "photon-core";
 import { QrCodeFormat } from "photon-qr/QrCodeFormat";
 import { encodeModules } from "photon-qr/QrModules";
 import type { QrEcc } from "photon-qr/QrModules";
@@ -167,10 +168,29 @@ describe("QrCodeFormat", () => {
     expect(sorted).toEqual([[...a], [...b]]);
   });
 
-  it("base45 で戻せない QR は読まない", async () => {
-    // 小文字は base45 に無い。
+  it("FRAME の断片を描いて読めば、英数字モードの QR から戻せる", async () => {
+    const body = fillBytes(1000, 7);
+    const { parts, completeCount } = EnvelopeFormat.FRAME.split(body, "test.a");
+    const merge = EnvelopeFormat.FRAME.createMerger(["test.a"]);
+    const images = parts.take(completeCount).toArray()
+      .map((part) => rasterize(encodeModules(part, "M"), MARGIN, 3));
+
+    const results = [];
+    for(const image of images)
+    {
+      const [found] = await format.detect(image);
+      results.push(merge(found.data));
+    }
+
+    // completeCount 枚より前に揃うこともあるので、揃ったものを探す。
+    const finished = results.flatMap((r) => (r.type === "finish" ? [[...r.body]] : []));
+    expect(finished).toEqual([[...body]]);
+  });
+
+  it("文字の QR は、入れた文字のバイト列のまま読む", async () => {
+    // FRAME の封書でない、ほかの用途の QR（小文字を含むのでバイトモードになる）。
     const qr = qrcode(0, "M");
-    qr.addData("hello", "Byte");
+    qr.addData("https://example.com/#/p2p?peer=a8f3", "Byte");
     qr.make();
     const n = qr.getModuleCount();
     const modules = Array.from(
@@ -181,7 +201,18 @@ describe("QrCodeFormat", () => {
 
     const found = await format.detect(image);
 
-    expect(found).toEqual([]);
+    expect(found).toHaveLength(1);
+    expect(new TextDecoder().decode(found[0].data)).toBe("https://example.com/#/p2p?peer=a8f3");
+  });
+
+  it("英数字モードの文字だけなら、英数字モードで入れる（バイトモードより小さい）", () => {
+    const alphanumeric = new TextEncoder().encode("A".repeat(100));
+    const other = new TextEncoder().encode("a".repeat(100));
+
+    const alphanumericSize = encodeModules(alphanumeric, "M").length;
+    const otherSize = encodeModules(other, "M").length;
+
+    expect(alphanumericSize).toBeLessThan(otherSize);
   });
 
   it("何も映っていなければ空", async () => {

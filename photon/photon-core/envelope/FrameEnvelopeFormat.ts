@@ -6,6 +6,7 @@ import type {
 import type { Letter as LetterData } from "photon-core/envelope/Letter";
 import * as LubyTransform from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
+import * as Base45 from "photon-core/util/Base45";
 import { crc32 } from "photon-core/util/crc32";
 
 // 届いた封書を、同じ種類・同じ送信ごとにまとめて組み立てる。
@@ -56,6 +57,8 @@ const MAX_BLOCK_COUNT = 65536;
 // 数えるのは LubyTransform の countToComplete。
 // 中身の種類は、名前の crc32（4バイト）にして封書ごとのヘッダーに書く。
 // 途中の状態は FrameProgress（読めた枚数と、要る枚数の目安）。
+// 封書はバイナリなので、base45 の文字（ASCII のバイト列）にして断片にする（理由は Base45.ts）。
+// 2次元コードの側は、受け取った文字をそのまま入れればよい。
 export class FrameEnvelopeFormat implements EnvelopeFormat<FrameProgress>
 {
   // 1通の封書に入れる本体のバイト数。
@@ -88,16 +91,16 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<FrameProgress>
     }
     const dataTypeHash = hashDataType(dataType);
     const sessionId = randomSessionId();
-    const toLetter = (seed: number): Uint8Array => Letter.encode({
+    const toPart = (seed: number): Uint8Array => toText(Letter.encode({
       dataType: dataTypeHash,
       sessionId,
       seed,
       k: encoder.k,
       totalLen: encoder.totalLen,
       payload: encoder.createSymbol(seed),
-    });
+    }));
     return {
-      parts: seeds().map(toLetter),
+      parts: seeds().map(toPart),
       completeCount: LubyTransform.countToComplete(encoder.k),
     };
   }
@@ -233,11 +236,24 @@ function* seeds(): Generator<number, never, undefined>
   }
 }
 
+// 封書を base45 の文字にし、ASCII のバイト列で返す。
+function toText(letter: Uint8Array): Uint8Array
+{
+  return new TextEncoder().encode(Base45.encode(letter));
+}
+
+// 断片を base45 から戻し、封書として読む。
+// base45 で戻せないもの（ほかの用途の2次元コード）や、封書として壊れているものは null。
 function tryDecode(part: Uint8Array): LetterData | null
 {
+  const letter = Base45.decode(new TextDecoder().decode(part));
+  if(letter == null)
+  {
+    return null;
+  }
   try
   {
-    return Letter.decode(part);
+    return Letter.decode(letter);
   }
   catch
   {

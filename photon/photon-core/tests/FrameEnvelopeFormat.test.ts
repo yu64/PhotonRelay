@@ -3,7 +3,26 @@ import type { MergeResult } from "photon-core/EnvelopeFormat";
 import { FrameEnvelopeFormat } from "photon-core/envelope/FrameEnvelopeFormat";
 import type { FrameProgress } from "photon-core/envelope/FrameEnvelopeFormat";
 import * as Letter from "photon-core/envelope/Letter";
+import type { Letter as LetterData } from "photon-core/envelope/Letter";
 import * as TestUtil from "photon-core/tests/TestUtil";
+import * as Base45 from "photon-core/util/Base45";
+
+// 断片（base45 の文字）を封書に戻す。
+function readLetter(part: Uint8Array): LetterData
+{
+  const letter = Base45.decode(new TextDecoder().decode(part));
+  if(letter == null)
+  {
+    throw new Error("base45 で戻せない断片");
+  }
+  return Letter.decode(letter);
+}
+
+// 封書を断片（base45 の文字）にする。
+function writeLetter(letter: LetterData): Uint8Array
+{
+  return new TextEncoder().encode(Base45.encode(Letter.encode(letter)));
+}
 
 // 決まった順に並べ替える（毎回同じ結果になるように）。
 function shuffle<T>(items: T[], seed: number): T[]
@@ -42,7 +61,7 @@ function splitOtherSession(
   for(;;)
   {
     const parts = createParts();
-    if(Letter.decode(parts[0]).sessionId !== other)
+    if(readLetter(parts[0]).sessionId !== other)
     {
       return parts;
     }
@@ -127,7 +146,7 @@ describe("FrameEnvelopeFormat", () => {
     const merge = frame.createMerger(["test.a"]);
     const oldSplit = frame.split(TestUtil.fillBytes(3000, 14), "test.a");
     const old = oldSplit.parts.take(30).toArray();
-    const oldSessionId = Letter.decode(old[0]).sessionId;
+    const oldSessionId = readLetter(old[0]).sessionId;
     // take は元の iterator を閉じるので、1回で配列にする。
     const next = splitOtherSession(
       () => frame.split(TestUtil.fillBytes(3000, 15), "test.a").parts.take(1).toArray(),
@@ -147,7 +166,7 @@ describe("FrameEnvelopeFormat", () => {
     const merge = frame.createMerger(["test.a"]);
     const oldSplit = frame.split(TestUtil.fillBytes(3000, 16), "test.a");
     const old = oldSplit.parts.take(20).toArray();
-    const oldSessionId = Letter.decode(old[0]).sessionId;
+    const oldSessionId = readLetter(old[0]).sessionId;
     const body = TestUtil.fillBytes(3000, 17);
     const nextParts = splitOtherSession(
       () => {
@@ -178,12 +197,12 @@ describe("FrameEnvelopeFormat", () => {
       return split.parts.take(1).toArray();
     };
     const first = splitOne(1);
-    const firstSessionId = Letter.decode(first[0]).sessionId;
+    const firstSessionId = readLetter(first[0]).sessionId;
     const second = splitOtherSession(() => splitOne(2), firstSessionId);
     // 3つ目の送信の sessionId を、1つ目と同じにする。
     // 16ビットの乱数なので、たまたま起きる。
-    const third = Letter.decode(splitOne(3)[0]);
-    const collided = Letter.encode({ ...third, sessionId: firstSessionId });
+    const third = readLetter(splitOne(3)[0]);
+    const collided = writeLetter({ ...third, sessionId: firstSessionId });
 
     const firstResults = feed(merge, first);
     const secondResults = feed(merge, second);
@@ -222,11 +241,11 @@ describe("FrameEnvelopeFormat", () => {
     const merge = frame.createMerger(["test.a"]);
     const tinyMerge = new FrameEnvelopeFormat(1).createMerger(["test.a"]);
     const split = frame.split(new Uint8Array([1]), "test.a");
-    const letter = Letter.decode(split.parts.take(1).toArray()[0]);
+    const letter = readLetter(split.parts.take(1).toArray()[0]);
     const totalLen = 16 * 1024 * 1024 + 1;
-    const hugeBody = Letter.encode({ ...letter, totalLen, k: 65537 });
+    const hugeBody = writeLetter({ ...letter, totalLen, k: 65537 });
     const tinyLetter = { ...letter, payload: new Uint8Array(1) };
-    const manyBlocks = Letter.encode({
+    const manyBlocks = writeLetter({
       ...tinyLetter,
       totalLen: 65537,
       k: 65537,
@@ -258,6 +277,27 @@ describe("FrameEnvelopeFormat", () => {
     expect(noiseResult.type).toBe("skip");
   });
 
+  it("断片は、QR の英数字モードで使える文字だけの base45 になる", () => {
+    const split = frame.split(TestUtil.fillBytes(1000, 17), "test.a");
+
+    const texts = split.parts.take(5).toArray()
+      .map((part) => new TextDecoder().decode(part));
+
+    expect(texts.every((text) => /^[0-9A-Z $%*+\-./:]+$/.test(text))).toBe(true);
+  });
+
+  it("base45 にしていない封書や、base45 で戻せない文字は skip", () => {
+    const merge = frame.createMerger(["test.a"]);
+    const split = frame.split(new Uint8Array([1]), "test.a");
+    const letter = readLetter(split.parts.take(1).toArray()[0]);
+
+    const rawResult = merge(Letter.encode(letter));
+    const textResult = merge(new TextEncoder().encode("https://example.com/"));
+
+    expect(rawResult).toEqual({ type: "skip" });
+    expect(textResult).toEqual({ type: "skip" });
+  });
+
   it("揃った後に届いたものは skip", () => {
     const split = frame.split(TestUtil.fillBytes(500, 9), "test.a");
     const merge = frame.createMerger(["test.a"]);
@@ -273,8 +313,8 @@ describe("FrameEnvelopeFormat", () => {
   it("k が 0 の封書は skip", () => {
     const merge = frame.createMerger(["test.a"]);
     const split = frame.split(new Uint8Array([1]), "test.a");
-    const letter = Letter.decode(split.parts.take(1).toArray()[0]);
-    const zeroK = Letter.encode({ ...letter, k: 0 });
+    const letter = readLetter(split.parts.take(1).toArray()[0]);
+    const zeroK = writeLetter({ ...letter, k: 0 });
 
     const result = merge(zeroK);
 
@@ -286,8 +326,8 @@ describe("FrameEnvelopeFormat", () => {
     const split = frame.split(TestUtil.fillBytes(1000, 11), "test.a");
     const [part, next] = split.parts.take(2).toArray();
     // k は同じ（4）まま totalLen だけ違う、形は正しい封書。
-    const letter = Letter.decode(next);
-    const otherLength = Letter.encode({ ...letter, totalLen: 999 });
+    const letter = readLetter(next);
+    const otherLength = writeLetter({ ...letter, totalLen: 999 });
 
     const firstResult = merge(part);
     const duplicateResult = merge(part);
@@ -335,11 +375,11 @@ describe("FrameEnvelopeFormat", () => {
   it("payload の長さや k が送信の決まりに合わない封書は skip", () => {
     const merge = frame.createMerger(["test.a"]);
     const split = frame.split(TestUtil.fillBytes(1000, 10), "test.a");
-    const letter = Letter.decode(split.parts.take(1).toArray()[0]);
+    const letter = readLetter(split.parts.take(1).toArray()[0]);
     const payload = letter.payload.subarray(0, 100);
-    const shortPayload = Letter.encode({ ...letter, payload });
-    const hugeK = Letter.encode({ ...letter, k: 0xffffffff });
-    const nextK = Letter.encode({ ...letter, k: letter.k + 1 });
+    const shortPayload = writeLetter({ ...letter, payload });
+    const hugeK = writeLetter({ ...letter, k: 0xffffffff });
+    const nextK = writeLetter({ ...letter, k: letter.k + 1 });
 
     const shortPayloadResult = merge(shortPayload);
     const hugeKResult = merge(hugeK);

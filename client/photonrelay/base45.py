@@ -1,4 +1,4 @@
-"""base45（RFC 9285）⇄ bytes（Web 側の photon-qr/Base45.ts と同じ）。
+"""base45（RFC 9285）⇄ bytes（Web 側の photon-core/util/Base45.ts と同じ）。
 
 QR の英数字モードで使える 45 文字だけで書く。2 バイトを 3 文字にし、英数字モードは
 1 文字 5.5 ビットで入るので、バイトモードにそのまま入れるより 3% ほどしか増えない。

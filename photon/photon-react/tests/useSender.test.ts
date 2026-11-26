@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { DataFormat, EnvelopeFormat, TextDataFormat } from "photon-core";
 import type { CodeFormat, SvgImage } from "photon-core";
+import * as Base45 from "photon-core/util/Base45";
 import { useSender } from "photon-react/useSender";
 
 interface Props
@@ -23,11 +24,17 @@ function hexOf(bytes: Uint8Array): string
     .join("");
 }
 
-// 封書のバイト列をそのまま16進にして絵の代わりにする。読み取りはしない。
+// 封書のバイト列を16進にして絵の代わりにする。読み取りはしない。
+// FRAME の断片は封書を base45 の文字にしたものなので、封書に戻してから16進にする。
 const codeFormat: CodeFormat = {
   draw(data)
   {
-    return { markup: hexOf(data) };
+    const letter = Base45.decode(new TextDecoder().decode(data));
+    if(letter == null)
+    {
+      throw new Error("FRAME の断片でない");
+    }
+    return { markup: hexOf(letter) };
   },
   async detect()
   {
