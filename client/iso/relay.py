@@ -8,7 +8,7 @@
 
   uv run relay.py receive                 # 送信側のファイル名で保存
   uv run relay.py receive --out x.bin     # 保存名を指定
-  uv run relay.py send --in <file>        # 既定: QR 1枚・10fps・ブロック128
+  uv run relay.py send --in <file>        # 既定: QR 1枚・10fps。送信中に 1/2/3・+/-・f/s で変更
   uv run relay.py send --in <file> --grid 4 --full
 """
 

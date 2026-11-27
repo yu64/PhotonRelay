@@ -20,6 +20,25 @@ from . import envelope, fountain, frame, qrio, receiver, session
 # Web 側の EnvelopeFormat.FRAME と同じ。B が違うと Web 側は別の封筒とみなして読まない
 DEFAULT_SEND_BLOCK = 256
 STATUS_INTERVAL = 0.5     # 進捗表示の間隔（秒）
+STOP_KEYS = (ord("q"), 27)  # q と Esc
+STOP_HELP = "q か Esc を押すか、窓を閉じると止まる。"
+
+# 送信の速さ。Web の送信画面（frontend/src/send/SendSpeed.ts）と同じ選択肢にする。
+# キー: (名前, 並べる数, 切り替えの間隔（ミリ秒）)
+SEND_SPEEDS = {
+    "1": ("低速", 1, 250),
+    "2": ("標準", 4, 200),
+    "3": ("高速", 9, 100),
+}
+GRID_SIZES = [1, 4, 9, 16]                   # 縦横同じ数ずつ並べるので平方数
+SEND_INTERVALS = [500, 250, 200, 150, 100, 50]
+MORE_KEYS = ("+", ";", "=")  # 日本語キーボードでは + が Shift+; なので ; でも増やす
+LESS_KEYS = ("-",)
+FASTER_KEY = "f"
+SLOWER_KEY = "s"
+SEND_KEY_HELP = (
+    "送信の窓で: 1 低速 / 2 標準 / 3 高速、+ と - で QR の数、f と s で速く・遅く。"
+)
 
 
 # =============================================================================
@@ -33,6 +52,7 @@ def receive(out_path, cam_index, width, height):
     recv = receiver.Receiver()
     fail = 0
     last_status = 0.0
+    print(STOP_HELP)
     try:
         while not recv.is_done():
             ok, raw_frame = cap.read()
@@ -51,7 +71,7 @@ def receive(out_path, cam_index, width, height):
                 if recv.feed(raw):
                     break
             _show_preview(window, raw_frame, recv, len(found))
-            if cv2.waitKey(1) & 0xFF == ord("q"):
+            if _is_stopped(window, cv2.waitKey(1) & 0xFF):
                 print()
                 print("中断した。")
                 return
@@ -99,7 +119,9 @@ def _save(recv, out_path):
 # MARK: 送信（上り）
 
 def send(in_path, fps, block_size, grid, ecc, box_size, full, name):
-    # ファイルを封筒に入れて LT 符号化し、画面に QR をループ表示する（q で停止）
+    # ファイルを封筒に入れて LT 符号化し、画面に QR をループ表示する。
+    # 送っているあいだも、キーで並べる数と切り替えの間隔を変えられる。
+    # 噴水符号なので、途中で変えても受信側はそのまま集め続けられる
     with open(in_path, "rb") as f:
         data = f.read()
     send_name = os.path.basename(in_path) if name is None else name
@@ -107,43 +129,89 @@ def send(in_path, fps, block_size, grid, ecc, box_size, full, name):
     encoder = fountain.Encoder(envelope.wrap(send_name, data), block_size)
     need = fountain.estimate_need(encoder.k)
     print(f"送信 {len(data)} B（{send_name}）/ K={encoder.k} / 目安 {need}枚")
-    print(f"QR {grid}枚 × {fps}fps で約 {need / (grid * fps):.1f}s が復元の目安")
     print(f"sha256 {session.to_sha256(data)}")
-    print("この sha256 を受信側と目視照合する。q で停止。")
+    print("この sha256 を受信側と目視照合する。")
+    print(SEND_KEY_HELP)
+    print(STOP_HELP)
     window = "PhotonRelay send"
     cv2.namedWindow(window, cv2.WINDOW_NORMAL)
     if full:
         cv2.setWindowProperty(window, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
-    interval = 1.0 / fps
+    interval = 1000.0 / fps
+    _print_send_setting(grid, interval, need)
     seed = 0
     next_t = time.monotonic()
-    while True:
-        wires = []
-        for _ in range(grid):
-            packet = frame.Packet(
-                frame.FILE_DATA_TYPE,
-                session_id,
-                seed,
-                encoder.k,
-                encoder.total_len,
-                encoder.symbol(seed),
-            )
-            wires.append(frame.encode(packet))
-            seed += 1
-        sheet = qrio.encode_grid(wires, ecc=ecc, box_size=box_size)
-        cv2.imshow(window, np.array(sheet))
-        # 描画にかかった時間を差し引いて、設定 fps に近づける
-        next_t += interval
-        wait_ms = max(1, int((next_t - time.monotonic()) * 1000))
-        if wait_ms <= 1:
-            next_t = time.monotonic()
-        if cv2.waitKey(wait_ms) & 0xFF == ord("q"):
-            break
-    cv2.destroyAllWindows()
+    try:
+        while True:
+            wires = []
+            for _ in range(grid):
+                packet = frame.Packet(
+                    frame.FILE_DATA_TYPE,
+                    session_id,
+                    seed,
+                    encoder.k,
+                    encoder.total_len,
+                    encoder.symbol(seed),
+                )
+                wires.append(frame.encode(packet))
+                seed += 1
+            sheet = qrio.encode_grid(wires, ecc=ecc, box_size=box_size)
+            cv2.imshow(window, np.array(sheet))
+            # 描画にかかった時間を差し引いて、設定の間隔に近づける
+            next_t += interval / 1000
+            wait_ms = max(1, int((next_t - time.monotonic()) * 1000))
+            if wait_ms <= 1:
+                next_t = time.monotonic()
+            key = cv2.waitKey(wait_ms) & 0xFF
+            if _is_stopped(window, key):
+                break
+            changed = to_send_setting(grid, interval, chr(key))
+            if changed != (grid, interval):
+                grid, interval = changed
+                _print_send_setting(grid, interval, need)
+    finally:
+        cv2.destroyAllWindows()
+
+
+def to_send_setting(grid, interval, key):
+    # 押したキーで、並べる数と切り替えの間隔（ミリ秒）を変える。関係ないキーならそのまま
+    if key in SEND_SPEEDS:
+        _, speed_grid, speed_interval = SEND_SPEEDS[key]
+        return speed_grid, speed_interval
+    if key in MORE_KEYS:
+        return _to_next_grid(grid, 1), interval
+    if key in LESS_KEYS:
+        return _to_next_grid(grid, -1), interval
+    if key == FASTER_KEY:
+        shorter = [v for v in SEND_INTERVALS if v < interval]
+        return grid, max(shorter, default=interval)
+    if key == SLOWER_KEY:
+        longer = [v for v in SEND_INTERVALS if v > interval]
+        return grid, min(longer, default=interval)
+    return grid, interval
+
+
+def _to_next_grid(grid, step):
+    # GRID_SIZES の中で、grid の隣の数。端ならそのまま
+    i = GRID_SIZES.index(grid) + step
+    return GRID_SIZES[min(max(i, 0), len(GRID_SIZES) - 1)]
+
+
+def _print_send_setting(grid, interval, need):
+    side = int(grid ** 0.5)
+    seconds = need / grid * interval / 1000
+    print(f"QR {side}×{side}・{interval:.0f}ms ごと（復元の目安 約 {seconds:.1f}s）")
 
 
 # =============================================================================
 # MARK: 補助
+
+def _is_stopped(window, key):
+    # q か Esc を押したか、窓を × で閉じたら止める
+    if key in STOP_KEYS:
+        return True
+    return cv2.getWindowProperty(window, cv2.WND_PROP_VISIBLE) < 1
+
 
 def _open_camera(cam_index, width, height):
     # 既定(MSMF)。解像度と連続オートフォーカスを要求（best-effort）
@@ -180,10 +248,11 @@ def main():
 
     p_send = sub.add_parser("send", help="画面 QR で送る")
     p_send.add_argument("--in", dest="in_path", required=True)
-    p_send.add_argument("--fps", type=float, default=10.0)
+    p_send.add_argument("--fps", type=float, default=10.0,
+                        help="1秒に切り替える回数（送っているあいだに f / s でも変えられる）")
     p_send.add_argument("--block", type=int, default=DEFAULT_SEND_BLOCK)
     p_send.add_argument("--grid", type=int, choices=[1, 4, 9, 16], default=1,
-                        help="1画面に並べる QR の数")
+                        help="1画面に並べる QR の数（送っているあいだに + / - でも変えられる）")
     p_send.add_argument("--ecc", choices=[e.name for e in qrio.Ecc], default="M",
                         help="誤り訂正（L疎〜H頑健）")
     p_send.add_argument("--px", type=int, default=6, help="QR 1モジュールの画素数")
@@ -192,6 +261,15 @@ def main():
                         help="受信側に伝えるファイル名（省略時は入力のファイル名）")
 
     args = parser.parse_args()
+    # Ctrl+C でも、Python のエラー表示を出さずに止める
+    try:
+        _run(args)
+    except KeyboardInterrupt:
+        print()
+        print("中断した。")
+
+
+def _run(args):
     if args.mode == "receive":
         receive(args.out, args.cam, *args.res)
     else:
