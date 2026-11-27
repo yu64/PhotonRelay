@@ -17,17 +17,17 @@ base64 decode・unzip・sha256 表示までを一括で行い、照合して sta
 ## 隔離PC：手打ち → 受信・展開 → 照合 → 起動
 
 2. **stage-0 を手打ち**して `boot.py` として保存する（手順の画面の手順1。中身は
-   [iso/stage0.py](../client/iso/stage0.py)。全ASCII・28行。**手で打つのはこれ1本だけ**）。
+   [iso/stage0.py](../client/iso/stage0.py)。全ASCII・21行。**手で打つのはこれ1本だけ**）。
 
 3. stage-0 を実行し、カメラを手順の画面に向けてから「送信を開始」を押す。
    全チャンクがそろうと stage-0 自身が base64 decode → unzip（`photonrelay/` と `relay.py` を展開）→
-   `sha256: …` を表示して終了する。
+   sha256 を表示して終了する。
 
    ```bash
    uv run --with opencv-python --with pyzbar boot.py
    ```
 
-4. **sha256 照合**。stage-0 が表示した `sha256:` が、手順の画面の手順3の値と一致するか目視する。
+4. **sha256 照合**。stage-0 が最後に表示した sha256 が、手順の画面の手順3の値と一致するか目視する。
    一致しなければ手打ちか受信の誤りなので、stage-0 を見直すか投下をやり直す。
    **一致するまで stage-1 を起動しない**（未検証コードを実行しないための安全弁）。
 
