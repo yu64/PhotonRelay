@@ -18,6 +18,8 @@ export default [
       "frontend/tests/**/*.ts",
       "frontend/vite.config.ts",
       "frontend/vitest.config.ts",
+      "frontend/e2e/**/*.ts",
+      "frontend/playwright.config.ts",
     ],
     languageOptions: { parser: tseslint.parser },
     plugins: { "import-x": importX, "@stylistic": stylistic, local },

@@ -17,7 +17,8 @@
     "gen:vectors": "python client/tool/gen_vectors.py",
     "mock": "npm --workspace mock run dev",
     "mock:shots": "npm --workspace mock run shots",
-    "frontend": "npm --workspace photonrelay-frontend run dev"
+    "frontend": "npm --workspace photonrelay-frontend run dev",
+    "e2e": "npm --workspace photonrelay-frontend run e2e"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.0.1",

@@ -179,7 +179,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <ul>
 <li>PRNG は <strong>splitmix64</strong>（JSは BigInt で 64bit を厳密再現）。</li>
 <li>次数サンプリングは <strong>2^32 スケールの整数CDF</strong>（浮動小数比較を避け、エンジン差に強くする）。</li>
-<li>CRC32 も共通。封書の並びは Web 側で変えたので、Python 版との合わせ方は未決（下の「photon の部品の分け方」）。</li>
+<li>CRC32 も共通。封書の並びは Web 側で変えたあと、Python 版も同じ並びにそろえた。</li>
 </ul></li>
 <li><strong>検証</strong>：Python が出したテストベクタ（LT の symbol）を JS が再現し、<strong>完全バイト一致</strong>を自動テスト。封書の並びと、種類の名前から作る data_type も同じく照らし合わせる（<code>photon/photon-core/tests/parity.test.ts</code>）。</li>
 </ul>
@@ -331,7 +331,7 @@ ID は、この画面を開くリンク（<code>…#/p2p?peer=ID</code>）の QR
 <li><strong>単体（TS, Vitest）</strong>：photon-core の振る舞い（LT のデコーダ・K=1・境界、封書、FileDataFormat）、photon-qr の読み戻し（QR に描いたマス目を zxing-wasm で読む）、photon-react の useSender・useReader（偽の2次元コードで、切り替え・組み立て・振り分けを見る）。<code>npm test</code>。</li>
 <li><strong>parity / ゴールデン</strong>：<code>gen_vectors.py</code> → <code>fixtures/vectors.json</code>（固定）。TS(Vitest) と Python(pytest)
 が同じ固定ベクタに対し symbol/frame のバイト一致・全フィールド・相互復号を検証（複数Kを含む）。</li>
-<li><strong>E2E（Playwright）</strong>：送信QRを <code>captureStream</code> で仮想カメラに流し、受信で復元する光学ループバック。実機不要・決定的。旧Webアプリと一緒に撤去したので、作り直し後に用意する。</li>
+<li><strong>E2E（Playwright）</strong>：送信画面の QR を撮った絵を、受信画面の偽のカメラ（canvas の <code>captureStream</code>）に流し、受信で復元する光学ループバック。テキストは中身、ファイルは名前とバイト列が一致するかを見る（<code>frontend/e2e/optical.spec.ts</code>）。実機不要。<code>npm run e2e</code>。</li>
 <li><strong>ミューテーション</strong>：Stryker（photon-core の LT・封書・Base64）・cosmic-ray（Python codec）。<strong>公開APIの振る舞いだけを見るゴールデンテスト</strong>で
 内部に密結合させず変異を殺す。残 survivor の多くは等価変異（crc と magic/長さの冗長、整数CDFの摂動耐性）。
 数字を100%へ追わず <strong>退行ガード</strong>として使う（Stryker <code>thresholds.break</code>）。</li>
@@ -341,9 +341,9 @@ ID は、この画面を開くリンク（<code>…#/p2p?peer=ID</code>）の QR
 
 <h2 id="16">16. 検証状況と未決</h2>
 <p><strong>検証済み（自動）</strong>：P0 コーデック parity（TS↔Python、今は LT の symbol だけバイト一致）、uv クライアントの隔離環境実行、pytest／Vitest 一式、ミューテーション（Stryker／cosmic-ray）。
-P1 光学ループバックは旧Webアプリで確認済み。作り直した Webアプリでも、送信画面の QR を偽のカメラ（canvas の captureStream）で受信画面に流し、テキストとファイルが SHA-256 一致で届くことを手で確かめた（自動の E2E はまだ）。P2P（仲介サーバー）は、同じブラウザの2つのタブを PeerJS の無料のサーバーでつなぎ、3MB のファイルが SHA-256 一致で届くことを確かめた。Python版の手順の画面が流す QR は、作った QR の絵を pyzbar で読み、stage-0 と同じ読み方で戻すと、zip と SHA-256 が一致することを確かめた（本物のカメラでの確認はまだ）。サーバーを使わない P2P は、要らないと判断して作らない。</p>
+P1 光学ループバックは旧Webアプリで確認済み。作り直した Webアプリでも、送信画面の QR を偽のカメラ（canvas の captureStream）で受信画面に流し、テキストとファイルが SHA-256 一致で届くことを確かめた（E2E で自動化した。§15）。P2P（仲介サーバー）は、同じブラウザの2つのタブを PeerJS の無料のサーバーでつなぎ、3MB のファイルが SHA-256 一致で届くことを確かめた。Python版は、カメラだけを偽物（絵をカメラらしく縮め・ぼかし・暗くして渡す）にして、本物の stage-0・relay.py・Web アプリで次を手で確かめた：手順の画面が流す QR から stage-0 が zip を戻して SHA-256 が画面と一致し、relay.py が起動する。Python→Python、Web→Python、Python→Web の送受信が SHA-256 一致で届く（ファイル名も引き継ぐ）。relay.py の送信中に QR の数と間隔を変えても届く。本物のカメラでの確認と、Linux・macOS での確認はまだ。サーバーを使わない P2P は、要らないと判断して作らない。</p>
 <p><strong>人の検証待ち</strong>：P2 光学実機、P4 P2P 実転送（2端末）。</p>
-<p><strong>未決</strong>：Python 版を新しい封書に合わせる方法（§7）、QR経由のP2Pシグナリング実装、密度ラダーの実測チューニング、LTパラメータ（c, δ, B）の実測、hero シナリオの確定。</p>
+<p><strong>未決</strong>：QR経由のP2Pシグナリング実装、密度ラダーの実測チューニング、LTパラメータ（c, δ, B）の実測、hero シナリオの確定。</p>
 </main>
 </body>
 </html>
