@@ -1,75 +1,110 @@
 # PhotonRelay
 
-ディスプレイ（出力）とカメラ（入力）だけの**光学チャネル**でエアギャップを越え、
-ネットのある端末間は **WebRTC の P2P** で速く運ぶ、2系統のファイル転送。詳細は
-[設計書](docs/design.html) を参照。
+画面（出力）とカメラ（入力）だけの**光学チャネル（QR）**でエアギャップを越え、
+ネットにつながる端末どうしは **WebRTC の P2P** で速く運ぶ、2系統のファイル転送。
+詳しくは[設計書](docs/design.html)を参照。
 
-モノレポ構成。ツールは proto（`.prototools` に node / uv を固定）。
+- **Web アプリ**：QR で送る・受ける、P2P で送る・受ける。ブラウザだけで動く。
+- **Python 版**：ブラウザを使えない隔離PC向け。uv とカメラがあれば、Web アプリと同じ形式で送受信できる。
+  ファイルを持ち込めない端末には、21行のコード（stage-0）を手で打ち、本体を QR で入れる（[手順](docs/bootstrap.md)）。
+
+モノレポ構成。ツールの版は proto で固定する（`.prototools` に node と uv）。
 
 ## 構成
 
 ```
-photon-relay/
-├─ package.json / pyproject.toml   ルート（npm workspace / uv workspace）
-├─ photon/     2次元コードで運ぶ部品（"photon" は下の3つをまとめたもの）
-│  ├─ photon-core/    形式の型・封筒・データ形式・LT（Python と同一仕様）・封書, tests/
-│  ├─ photon-react/   useSender / useReader / on, tests/
-│  └─ photon-qr/      QrCodeFormat（qrcode-generator / zxing-wasm）, tests/
-├─ frontend/   Webアプリ（Vite＋React）
-├─ client/     Python 光学クライアント＋共有コーデック
-│  ├─ photonrelay/   frame / fountain / qrio / session / optical
-│  ├─ client.py（uv 入口）, iso/（stage-0 / stage-1）
-│  └─ tests/   pytest
-├─ parity/     TS↔Python のバイト一致のテストと、その基準の値（vectors.json と gen_vectors.py）
-└─ docs/       design.html, bootstrap.md
+PhotonRelay/
+├─ package.json / pyproject.toml   ルート（npm workspaces / uv workspace）
+├─ photon/        QR と P2P で運ぶ部品（"photon" は下の4つをまとめたもの）
+│  ├─ photon-core/    形式の型・封筒・データ形式・LT（Python と同じ仕様）・封書
+│  ├─ photon-react/   useSender / useReader / on
+│  ├─ photon-qr/      QrCodeFormat（qrcode-generator / zxing-wasm）
+│  └─ photon-p2p/     WebRTC（PeerJS）でのつなぎ方と送り方
+├─ frontend/      Web アプリ（Vite＋React＋TanStack Router）
+│  ├─ src/            画面（QRで送信・QRで受信・P2Pで転送・Python版）
+│  ├─ tests/          Vitest
+│  └─ e2e/            Playwright（偽のカメラで QR を流す）
+├─ client/        Python 版（uv workspace のメンバー）
+│  ├─ photonrelay/    封書・LT・QR・光学の送受信
+│  ├─ iso/            隔離PC用：stage0.py（手で打つ）と relay.py（stage-1 の入口）
+│  ├─ client.py       普通の PC で uv から動かす入口
+│  └─ tests/          pytest
+├─ parity/        TS と Python のバイト一致のテスト（npm と uv の両方のワークスペース）
+│  ├─ gen_vectors.py → vectors.json   基準の値（Python が作る）
+│  └─ parity.test.ts / test_parity.py
+├─ eslint-rules/  自作の ESLint ルール（Allman の波括弧）
+├─ docs/          design.html（設計書）、bootstrap.md（stage-0 の手順）
+└─ .github/       GitHub Pages に公開するワークフロー
 ```
 
 ## 使い方
 
-Webアプリは次で開ける（http://localhost:5181）:
+### Web アプリ
 
 ```
 npm install
-npm run frontend
+npm run frontend                 # http://localhost:5181
 ```
 
-光学クライアント（uv で環境を汚さず実行。隔離PCは投入済み依存で `python relay.py …`）:
+同じ LAN のスマホから開くときは https にする（カメラは https か localhost でしか使えない）。
+自分で署名した証明書を作ってから、https で立てる:
 
 ```
-uv run client/client.py receive --out result.bin
-uv run client/client.py send --in file.bin --block 96
+npm --workspace photonrelay-frontend run cert
+npm --workspace photonrelay-frontend run dev:https   # https://<PC の IP>:5181
 ```
+
+公開するときは、GitHub の Actions で「GitHub Pages に公開」を手で動かす
+（先に Settings → Pages の Source を「GitHub Actions」にする）。
+
+### Python 版
+
+普通の PC では uv が一時の環境にライブラリを入れて動かす（グローバルの Python を汚さない）:
+
+```
+uv run client/client.py receive                       # 送信側のファイル名で保存
+uv run client/client.py send --in file.bin            # 送信中に 1/2/3・+/-・f/s で速さと枚数を変える
+```
+
+隔離PCでは、Web アプリの「Python版」から zip を持ち込むか、stage-0 で QR から入れて、
+`uv run relay.py receive` / `uv run relay.py send --in ファイル名` で動かす。
+q か Esc を押すか、窓を閉じると止まる。
+
+Linux と macOS では、別に zbar が要る（`apt install libzbar0` / `brew install zbar`）。
 
 ## 開発・テスト
 
-photon（TypeScript）:
+TypeScript（photon・frontend・parity）:
 
 ```
-npm run typecheck    # photon の全パッケージ
-npm run lint         # ESLint（package.json に無い import・相対パスの import を禁止）
-npm test             # Vitest（photon-core の単体、parity、photon-qr の読み戻し、photon-react の hook）
-npm run mutation     # Stryker（photon-core の実装の全ファイルのミューテーション）
+npm run typecheck    # 型チェック
+npm run lint         # ESLint（書式、package.json に無い import と相対パスの import を禁止）
+npm test             # Vitest（photon の各パッケージ、frontend、parity、eslint-rules）
+npm run e2e          # Playwright（送信→受信、Python版の手順→stage-0。後者は uv が要る）
+npm run mutation     # Stryker（photon-core。parity/ のテストも一緒に動かす）
 ```
 
-parity（TS↔Python のバイト一致）の基準の値は、形式を変えたときだけ Python で作り直す:
-
-```
-npm run gen:vectors                      # parity/vectors.json
-uv run --package photonrelay-parity pytest parity   # Python 側の parity
-```
-
-Python クライアント:
-
-```
-python -m pip install -e "client[optics,dev]"
-cd client && python -m pytest             # 単体
-```
-
-Python ミューテーション（cosmic-ray。mutmut は Windows 非対応のため不採用）:
+Python:
 
 ```
 cd client
-cosmic-ray init cosmic-ray.toml cr.sqlite
-cosmic-ray exec cosmic-ray.toml cr.sqlite
-cr-report cr.sqlite
+uv run --package photonrelay --extra optics --extra dev pytest          # 単体
+cd ..
+uv run --package photonrelay-parity pytest parity                       # パリティ
+```
+
+パリティの基準の値（`parity/vectors.json`）は、LT・封書・封筒の形式を変えたときだけ作り直す。
+変えていないのに作り直すと、壊れていても基準の側が変わってテストが通ってしまう:
+
+```
+npm run gen:vectors
+```
+
+Python のミューテーション（cosmic-ray。mutmut は Windows で動かないので使わない）:
+
+```
+cd client
+uv run --extra dev cosmic-ray init cosmic-ray.toml cr.sqlite
+uv run --extra dev cosmic-ray exec cosmic-ray.toml cr.sqlite
+uv run --extra dev cr-report cr.sqlite
 ```

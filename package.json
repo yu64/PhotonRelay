@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "typecheck": "npm --workspace photon-core --workspace photon-react --workspace photon-qr --workspace photon-p2p --workspace photon --workspace photonrelay-frontend --workspace photonrelay-parity run typecheck",
-    "lint": "eslint photon frontend",
+    "lint": "eslint photon frontend parity",
     "test": "npm --workspace photon-core --workspace photon-qr --workspace photon-react --workspace photon-p2p --workspace photonrelay-frontend --workspace photonrelay-parity --workspace eslint-rules run test",
     "mutation": "npm --workspace photon-core run mutation",
     "gen:vectors": "uv run --package photonrelay-parity python parity/gen_vectors.py",
