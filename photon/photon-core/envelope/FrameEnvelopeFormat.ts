@@ -41,6 +41,12 @@ export interface FrameProgress
 const MAX_BODY_LENGTH = 16 * 1024 * 1024;
 const MAX_BLOCK_COUNT = 65536;
 
+// 送れる大きさの上限（バイト）。送る側が、送るもの（封筒に包む前）をこれで止める。
+// 今の復号は大きいほど急に遅くなり、1MB くらいが実用の上限（設計書 §10 の未決）。
+// Web の送信画面も Python の送信（optical.MAX_SEND_LENGTH）もこの値を使う。
+// Python の値とは parity/ のテストで照らし合わせる。
+export const MAX_SEND_LENGTH = 1024 * 1024;
+
 // フレームの封筒。
 // LT 符号（LubyTransform）で分割し、1枚ずつ Letter のヘッダーと CRC で包む。
 // 1通に入れる本体の量（blockSize）は封筒の設定。

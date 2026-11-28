@@ -106,6 +106,8 @@ def main():
         "envelopes": envelopes,
         "dataTypes": data_types,
         "opticalSend": optical_send,
+        # Python の送信が送れる大きさの上限。TS で photon-core の値（Web の送信）と照らす
+        "maxSendLength": optical.MAX_SEND_LENGTH,
     }
     path = os.path.join(os.path.dirname(__file__), "vectors.json")
     with open(path, "w") as f:

@@ -7,7 +7,7 @@ Python 実装がこの固定バイト列を再現するかを確かめる。ミ�
 import json
 import os
 
-from photonrelay import envelope, frame, fountain
+from photonrelay import envelope, frame, fountain, optical
 
 _PATH = os.path.join(os.path.dirname(__file__), "vectors.json")
 with open(_PATH) as _f:
@@ -71,3 +71,8 @@ def test_data_type_golden():
     # 準備・実行・確認: 種類の名前から作る data_type が固定ベクタと一致する
     for d in V["dataTypes"]:
         assert frame.to_data_type(d["name"]) == d["dataType"]
+
+
+def test_send_limit_golden():
+    # 確認: 送れる大きさの上限が固定ベクタと一致する（TS の側は photon-core の値と照らす）
+    assert optical.MAX_SEND_LENGTH == V["maxSendLength"]

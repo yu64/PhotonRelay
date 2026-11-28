@@ -20,6 +20,10 @@ from . import envelope, fountain, frame, qrio, receiver, session
 # Web 側の EnvelopeFormat.FRAME と同じ。B が違うと Web 側は別の封筒とみなして読まない。
 # Web は 256 しか読まないので、送信の block はこれに固定する（--block では変えられない）
 DEFAULT_SEND_BLOCK = 256
+# 送れる大きさの上限（バイト）。Web の送信と同じ（photon-core の MAX_SEND_LENGTH）。
+# Web の受信は大きいほど急に遅くなり、1MB くらいが実用の上限（設計書 §10 の未決）。
+# 16MiB を超えると Web の受信は全部の封書を黙って読み捨てる。一致は parity/ で見る
+MAX_SEND_LENGTH = 1024 * 1024
 STATUS_INTERVAL = 0.5     # 進捗表示の間隔（秒）
 STOP_KEYS = (ord("q"), 27)  # q と Esc
 STOP_HELP = "q か Esc を押すか、窓を閉じると止まる。"
@@ -125,6 +129,9 @@ def send(in_path, fps, grid, ecc, box_size, full, name):
     # 噴水符号なので、途中で変えても受信側はそのまま集め続けられる
     with open(in_path, "rb") as f:
         data = f.read()
+    # 大きすぎると Web の受信が固まるか読み捨てるので、窓を開く前に止める（終了コード 1）
+    if len(data) > MAX_SEND_LENGTH:
+        sys.exit(f"送れない: ファイルが大きすぎる（{len(data)} B。上限は {MAX_SEND_LENGTH} B）。")
     send_name = os.path.basename(in_path) if name is None else name
     session_id = session.create_session_id()
     encoder = fountain.Encoder(envelope.wrap(send_name, data), DEFAULT_SEND_BLOCK)

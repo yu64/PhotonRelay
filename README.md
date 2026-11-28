@@ -69,6 +69,7 @@ uv run client/client.py send --in file.bin            # 送信中に 1/2/3・+/-
 隔離PCでは、Web アプリの「Python版」から zip を持ち込むか、stage-0 で QR から入れて、
 `uv run relay.py receive` / `uv run relay.py send --in ファイル名` で動かす。
 q か Esc を押すか、窓を閉じると止まる。
+送れる大きさには Web の送信と同じ上限があり、超えると送らずに止まる（設計書 §10）。
 
 Linux と macOS では、別に zbar が要る（`apt install libzbar0` / `brew install zbar`）。
 

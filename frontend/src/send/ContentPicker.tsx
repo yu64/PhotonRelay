@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent } from "react";
 import { IconFileText } from "@tabler/icons-react";
-import { fromFile, fromText, MAX_SEND_LENGTH } from "@/send/SendContent";
+// 送れる大きさの上限は photon-core にある（Python の送信と同じ値にするため。parity/ で照らす）
+import { MAX_SEND_LENGTH } from "photon";
+import { fromFile, fromText } from "@/send/SendContent";
 import type { SendContent } from "@/send/SendContent";
 import { DropZone } from "@/ui/DropZone";
 import { formatSize } from "@/util/FileUtil";

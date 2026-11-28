@@ -201,7 +201,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <li>カメラと P2P は hook に入れない。画面がカメラの映像からコマを拾って <code>useReader</code> の <code>read</code> に渡し、P2P は別にする（<code>useReader</code> は video を持たないので、ほかの hook と video を分け合える）。<code>read</code> は1コマ分の画像なら何でも受け取り（写真やスクリーンショットも読める）、最後まで読んだかどうかを返す（失敗しても、何も映らなくても true）。受信の区切りは <code>enabled</code> で、false にすると集めかけを捨てる（一時停止ではない）。<code>useReader</code> は読み取りの失敗を <code>error</code> に出し、読み取りは続ける。送信側には進み具合を出さない（噴水符号の絵は終わりなく新しく、何周目という区切りが無い）。</li>
 <li>P2P は photon-p2p に置く。<code>PeerChannel</code>（バイト列を順に欠けずに運ぶ通り道。つなぎ方は知らない）の上で、<code>PeerTransfer</code> が DataFormat の値を送り受けする（§11）。仲介サーバーでつなぐのは <code>PeerJsBroker</code>。2次元コードの封筒は使わず、受け取った本体は useReader と同じ <code>on</code> の受け持ちに、種類で渡す。</li>
 <li>依存は photon-react / photon-qr / photon-p2p → photon-core の一方向。各パッケージは自分の package.json に書いたものだけを import する（ESLint で検査。相対パスの import も禁止）。</li>
-<li>Python 版も同じ封書（§9）と QR への入れ方（base45）を使う。Python 版が送るのはファイル（<code>photon.file</code>）だけで、受け取るのもファイルだけ。送信の block サイズも B=256 にそろえて固定した（Web の受信は B=256 の封書しか読まないので、選べないようにしている）。</li>
+<li>Python 版も同じ封書（§9）と QR への入れ方（base45）を使う。Python 版が送るのはファイル（<code>photon.file</code>）だけで、受け取るのもファイルだけ。送信の block サイズも B=256 にそろえて固定した（Web の受信は B=256 の封書しか読まないので、選べないようにしている）。送れる大きさの上限も Web の送信とそろえた（§10）。</li>
 </ul>
 <h3>Web アプリの組み立て</h3>
 <p>3つの画面（QR の送信・受信、P2P）の見た目と置き場所をそろえる決まり。</p>
@@ -257,7 +257,7 @@ QR には、封書を base45（RFC 9285）にした文字列を英数字モー�
 <li><strong>復号</strong>：belief propagation（peeling）。次数1から確定を伝播。</li>
 <li><strong>オーバーヘッド</strong>：K に対し +数%〜十数% の symbol で高確率復元。送信側は方向切替まで symbol を出し続ける。</li>
 <li><strong>戻せる枚数</strong>：どの block を XOR するかは seed と K だけで決まるので、seed 0 から何枚で戻せるかは K だけから数えられる（中身は使わない）。これを送信側の completeCount にする。</li>
-<li><strong>未決</strong>：今の復号は K の2乗に比例して遅く、揃う瞬間にまとめて解くので、そのあいだ画面の処理が止まる（デスクトップの Node で、揃う1通が 1MB で 0.14 秒、2MB で 2.4 秒、4MB で 8.8 秒。スマホではこの3〜5倍）。今の実用の上限は 1MB くらい。大きな本体を送る前に、復号を速くするか Worker に移す。</li>
+<li><strong>未決</strong>：今の復号は K の2乗に比例して遅く、揃う瞬間にまとめて解くので、そのあいだ画面の処理が止まる（デスクトップの Node で、揃う1通が 1MB で 0.14 秒、2MB で 2.4 秒、4MB で 8.8 秒。スマホではこの3〜5倍）。今の実用の上限は 1MB くらい。なので送る側は、送るもの（封筒に包む前）が <strong>1MiB</strong> を超えたら送らない（Web の送信画面も Python 版の送信も。値は photon-core の <code>MAX_SEND_LENGTH</code> に置き、Python 版の <code>optical.MAX_SEND_LENGTH</code> とは parity/ のテストで照らし合わせる。Python 版は窓を開く前に止める）。大きな本体を送る前に、復号を速くするか Worker に移す。</li>
 </ul>
 <hr />
 

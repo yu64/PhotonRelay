@@ -13,6 +13,7 @@ import { DataFormat } from "photon-core/DataFormat";
 import { EnvelopeFormat } from "photon-core/EnvelopeFormat";
 import type { MergeResult } from "photon-core/EnvelopeFormat";
 import type { FrameProgress } from "photon-core/envelope/FrameEnvelopeFormat";
+import { MAX_SEND_LENGTH } from "photon-core/envelope/FrameEnvelopeFormat";
 import { crc32 } from "photon-core/util/crc32";
 import * as HexUtil from "photonrelay-parity/HexUtil";
 
@@ -24,6 +25,8 @@ interface Vectors
   readonly envelopes: readonly EnvelopeVector[];
   readonly dataTypes: readonly DataTypeVector[];
   readonly opticalSend: OpticalSendVector;
+  // Python の送信（optical）が送れる大きさの上限（バイト）。
+  readonly maxSendLength: number;
 }
 
 // fountain の符号化の1件。
@@ -207,5 +210,11 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
     expect(got).not.toBeNull();
     expect(got!.name).toBe(vectors.opticalSend.name);
     expect(HexUtil.bytesToHex(got!.data)).toBe(vectors.opticalSend.dataHex);
+  });
+
+  it("送れる大きさの上限が、Web の送信と Python の送信で同じ", () => {
+    // 片方だけ変えると、Python の送信は Web の受信が固まる（または読み捨てる）大きさを送れてしまう
+    expect(typeof MAX_SEND_LENGTH).toBe("number");
+    expect(vectors.maxSendLength).toBe(MAX_SEND_LENGTH);
   });
 });
