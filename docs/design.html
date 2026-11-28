@@ -108,7 +108,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 持ち出しデータは一度スマホ（カメラ持ち）に入り、そこから P2P で自由PCへ渡す。この非対称が §4 と §11 を決める。</p>
 </blockquote>
 <p>その他：信頼ライブラリ（opencv・pyzbar・qrcode・numpy、JS側は zxing-wasm / qrcode-generator）は、隔離PCでは
-隔離前に投入済み。LT（噴水符号）は自前実装で JS/Python 両方に持つ（§7）。</p>
+隔離する前に一度ネットにつないで uv のキャッシュに入れておく（§6）。LT（噴水符号）は自前実装で JS/Python 両方に持つ（§7）。</p>
 <hr />
 
 <h2 id="4">4. 全体アーキテクチャ</h2>
@@ -158,14 +158,20 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <tbody>
 <tr><td>静的Webアプリ（端点）</td><td>TypeScript / Vite / React / TanStack Router</td><td>photon（P2P の peerjs は photon-p2p が持つ）</td></tr>
 <tr><td>photon</td><td>TS（BigInt）</td><td>photon-core は標準のみ（封書＋LT 自前）、photon-react は React、photon-qr は qrcode-generator / zxing-wasm</td></tr>
-<tr><td>Python 光学クライアント</td><td>Python / <strong>uv</strong></td><td>opencv-python, pyzbar, qrcode, numpy, <code>photonrelay</code></td></tr>
-<tr><td>隔離PC stage-0/1</td><td>Python（投入済み依存）</td><td>opencv, pyzbar, qrcode, numpy</td></tr>
+<tr><td>Python 光学クライアント</td><td>Python / <strong>uv</strong></td><td><code>client.py</code> の宣言（PEP 723）と <code>photonrelay</code></td></tr>
+<tr><td>隔離PC stage-0/1</td><td>Python / <strong>uv</strong>（<code>--offline</code>）</td><td>光学クライアントと同じ（<code>relay.py</code> の宣言）</td></tr>
 <tr><td>テスト・検査</td><td>Vitest / Stryker / ESLint（TS）<br>pytest / cosmic-ray（Python）</td><td>— </td></tr>
 <tr><td>ツール管理</td><td>proto</td><td>node / uv を <code>.prototools</code> で固定</td></tr>
 </tbody>
 </table>
 <p>自由PCや普通のPCで光学クライアントを使うときは <code>uv run client.py …</code>。uv が一時環境に依存を入れるので、
-<strong>グローバルの Python を汚さない</strong>。隔離PCはネットが無いので投入済み依存で <code>python relay.py …</code>。</p>
+<strong>グローバルの Python を汚さない</strong>。隔離PCも同じく uv で動かす。ただし隔離後はネットが無いので、
+隔離する前に一度ネットにつないで依存を uv のキャッシュに入れ、隔離後は <code>--offline</code> でキャッシュだけを使う。</p>
+<ul>
+<li>依存の一覧の正は <code>relay.py</code> の先頭の宣言（PEP 723）。隔離前の準備のコマンドは、Web アプリがこの宣言から作る（<code>boot/BootBundle</code>）。手で書き写すと、足したライブラリが準備から漏れるため。</li>
+<li>stage-0 のコマンドだけは <code>--with</code> でライブラリを並べる（宣言を持たない手打ちのファイルなので）。その分が宣言に含まれることはテストで確かめる。</li>
+<li>利用者が読む手順とコマンドの正は、Web アプリの手順の画面（<code>/python/manual</code>）。ここには書き写さない。</li>
+</ul>
 <hr />
 
 <h2 id="7">7. コーデックの役割分担（重要な設計判断・改訂）</h2>
@@ -223,7 +229,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 そのまま <strong>base64 decode → unzip（photonrelay＋relay.py 展開）→ sha256 表示</strong>まで1本で行う。手で打つのはこれだけ。</li>
 <li><strong>投下</strong>：Web アプリの「Python版」→「手順を表示」（<code>/python/manual</code>）が、stage-1 の zip を <code>BOOT_FORMAT</code> の QR で番号の順に繰り返し出す。zip は <code>boot/BootBundle</code> が <code>client/photonrelay/*.py</code> と <code>client/iso/relay.py</code> から作る（Vite の <code>import.meta.glob</code> で読む）。日時を固定し、改行を LF にそろえ、名前の順に入れるので、同じファイルならどの PC でビルドしても同じ SHA-256 になる。ファイルを持ち込める端末には、同じ zip を <code>/python</code> からダウンロードさせる。stage-0 のコードも <code>client/iso/stage0.py</code> をそのまま出す。</li>
 <li><strong>検証</strong>：stage-0 が出す sha256 を、手順の画面に出る値と目視照合。<strong>一致するまで stage-1 を起動しない</strong>（未検証コードを実行しない安全弁）。</li>
-<li><strong>以降</strong>：<code>uv run relay.py receive/send</code> で LT＋光学が有効。手打ちは二度と不要。詳細は <code>docs/bootstrap.md</code>。</li>
+<li><strong>以降</strong>：<code>relay.py</code> の receive/send で LT＋光学が有効。手打ちは二度と不要。コマンドは手順の画面、詳細は <code>docs/bootstrap.md</code>。</li>
 </ul>
 <hr />
 

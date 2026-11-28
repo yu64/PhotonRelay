@@ -80,11 +80,60 @@ export const STAGE0_LINES: readonly string[] = toLf(Object.values(STAGE0_SOURCES
   .replace(/\n$/, "")
   .split("\n");
 
+// Python のファイルの先頭の宣言（PEP 723）のうち、ここで使う値。
+export interface ScriptMetadata
+{
+  readonly requiresPython: string;
+  readonly dependencies: readonly string[];
+}
+
+// 先頭の宣言（# /// script から # /// まで）から、Python の版とライブラリを読む。
+// 宣言が無い、または読めない形なら止める（コマンドを作れないので）。
+export function readScriptMetadata(source: string): ScriptMetadata
+{
+  const block = /^# \/\/\/ script\n([\s\S]*?)^# \/\/\/$/m.exec(toLf(source));
+  if(block === null)
+  {
+    throw new Error("先頭の宣言（# /// script）が無い");
+  }
+  const toml = block[1]!.replace(/^# ?/gm, "");
+  const requiresPython = /^requires-python\s*=\s*"([^"]*)"/m.exec(toml);
+  // 中身の "qrcode[pil]" にも ] があるので、文字列の並びとして読む。
+  const dependencies = /^dependencies\s*=\s*\[((?:\s*"[^"]*"\s*,?)*)\s*\]/m.exec(toml);
+  if(requiresPython === null || dependencies === null)
+  {
+    throw new Error("先頭の宣言に requires-python か dependencies が無い");
+  }
+  return {
+    requiresPython: requiresPython[1]!,
+    dependencies: [...dependencies[1]!.matchAll(/"([^"]*)"/g)].map((match) => match[1]!),
+  };
+}
+
+// relay.py の先頭の宣言。隔離PC で使うライブラリは、ここに書いたものが正。
+export const RELAY_METADATA = readScriptMetadata(Object.values(RELAY_SOURCES)[0] ?? "");
+
+// 隔離する前に、ネットにつないで一度だけ動かすコマンド。relay.py の宣言のライブラリを uv のキャッシュに入れる。
+// stage-0 のライブラリもこの中にある。Python の版も宣言にそろえる（版が違うと、キャッシュに入る物が変わる）。
+export const PREPARE_COMMAND = [
+  "uv run",
+  `--python "${RELAY_METADATA.requiresPython}"`,
+  ...RELAY_METADATA.dependencies.map((dependency) => `--with ${toShellWord(dependency)}`),
+  "python --version",
+].join(" ");
+
 // 隔離PC で、stage-1 を入れたあとに使うコマンド（relay.py の使い方）。
+// 隔離後はネットが無いので、--offline でキャッシュだけを使う。
 export const RELAY_COMMANDS: readonly string[] = [
-  "uv run relay.py receive",
-  "uv run relay.py send --in ファイル名",
+  "uv run --offline relay.py receive",
+  "uv run --offline relay.py send --in ファイル名",
 ];
 
-// stage-0（boot.py として保存したもの）を動かすコマンド。ライブラリは uv が入れる。
-export const STAGE0_COMMAND = "uv run --with opencv-python --with pyzbar boot.py";
+// stage-0（boot.py として保存したもの）を動かすコマンド。ライブラリは PREPARE_COMMAND で入れたキャッシュから使う。
+export const STAGE0_COMMAND = "uv run --offline --with opencv-python --with pyzbar boot.py";
+
+// シェルに渡す1語。[ や < などを含むなら引用符でくくる（zsh などが [pil] を別の意味に読むので）。
+function toShellWord(word: string): string
+{
+  return (/^[\w.-]+$/.test(word) ? word : `"${word}"`);
+}

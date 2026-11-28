@@ -7,6 +7,17 @@ base64 decode・unzip・sha256 表示までを一括で行い、照合して sta
 下り投下は LT を使わず **simple ループ（`index|total|payload`）**。送信側は Web アプリの
 「Python版」→「手順を表示」（`#/python/manual`）を使う。
 
+コマンドの正はその手順の画面（中身は `frontend/src/boot/BootBundle.ts` の `PREPARE_COMMAND`・
+`STAGE0_COMMAND`・`RELAY_COMMANDS`）。ここには書き写さない。隔離PCで使うライブラリの正は
+`client/iso/relay.py` の先頭の宣言（PEP 723）で、`PREPARE_COMMAND` はそこから作る。
+
+## 隔離する前：ライブラリを uv のキャッシュに入れる
+
+0. 隔離PCがまだネットにつながっているうちに、手順の画面の「隔離する前に」のコマンドを一度動かす。
+   relay.py の宣言のライブラリ（stage-0 が使う分も含む）と、宣言に合う Python が入る。
+   隔離したあとのコマンドはどれも `uv run --offline` で、このキャッシュだけを使う。
+   Linux と macOS では zbar もこのときに入れておく。
+
 ## 自由PC：手順の画面を開く
 
 1. Web アプリの「Python版」→「手順を表示」を、隔離PCのカメラが見られる画面（自由PCのモニタ、
@@ -19,28 +30,21 @@ base64 decode・unzip・sha256 表示までを一括で行い、照合して sta
 2. **stage-0 を手打ち**して `boot.py` として保存する（手順の画面の手順1。中身は
    [iso/stage0.py](../client/iso/stage0.py)。全ASCII・21行。**手で打つのはこれ1本だけ**）。
 
-3. stage-0 を実行し、カメラを手順の画面に向けてから「送信を開始」を押す。
+3. stage-0 を手順の画面の手順2のコマンドで実行し、カメラを手順の画面に向けてから「送信を開始」を押す。
    全チャンクがそろうと stage-0 自身が base64 decode → unzip（`photonrelay/` と `relay.py` を展開）→
    sha256 を表示して終了する。
-
-   ```bash
-   uv run --with opencv-python --with pyzbar boot.py
-   ```
 
 4. **sha256 照合**。stage-0 が最後に表示した sha256 が、手順の画面の手順3の値と一致するか目視する。
    一致しなければ手打ちか受信の誤りなので、stage-0 を見直すか投下をやり直す。
    **一致するまで stage-1 を起動しない**（未検証コードを実行しないための安全弁）。
 
-5. **stage-1 起動**。以降は手打ち不要で、LT＋適応＋画面QR送信が有効になる。
-
-   ```bash
-   uv run relay.py receive
-   ```
-
-   （持ち出しなら `uv run relay.py send --in <file>`）
+5. **stage-1 起動**。手順の画面の手順4のコマンドで relay.py を動かす。
+   以降は手打ち不要で、LT＋適応＋画面QR送信が有効になる。
 
 ## 落とし穴
 
+- **キャッシュに無い**：`--offline` で「No solution found」などと出たら、隔離前の準備が済んでいない。
+  stage-0 のコマンドで入る分だけでは relay.py は動かない（relay.py の宣言のほうが多い）。
 - **カメラが掴まれている**：ブラウザのカメラ利用ページを閉じてから stage-0 を走らせる。
   `can't grab frame` のスパムはこれが原因のことが多い。
 - **狙い**：stage-0 のプレビュー窓に QR 全体が入り、ピントが合う距離・明るさに。

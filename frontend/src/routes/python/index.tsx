@@ -60,6 +60,16 @@ function PythonPage()
         )}
       />
       <CodeBlock lines={RELAY_COMMANDS} />
+      <p className="text-xs text-mute">
+        ライブラリは、隔離する前に uv のキャッシュに入れておきます（
+        <Link
+          to="/python/manual"
+          className="text-accent hover:underline"
+        >
+          手順の画面
+        </Link>
+        の「隔離する前に」）。
+      </p>
     </div>
   );
 }

@@ -9,8 +9,8 @@
 # ///
 """光学クライアント（uv で環境を汚さず実行）。実体は photonrelay.optical。
 
-隔離PCは依存が投入済みなので relay.py を使う。普通のPCでは uv が一時環境に
-依存を入れて実行するので、グローバルの Python を汚さない。
+隔離PCでは relay.py を使う（隔離前に依存を uv のキャッシュに入れ、--offline で動かす）。
+普通のPCでは uv が一時環境に依存を入れて実行するので、グローバルの Python を汚さない。
 
   uv run client.py receive
   uv run client.py send --in file.bin --grid 4 --full

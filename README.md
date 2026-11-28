@@ -66,8 +66,10 @@ uv run client/client.py receive                       # 送信側のファイル
 uv run client/client.py send --in file.bin            # 送信中に 1/2/3・+/-・f/s で速さと枚数を変える
 ```
 
-隔離PCでは、Web アプリの「Python版」から zip を持ち込むか、stage-0 で QR から入れて、
-`uv run relay.py receive` / `uv run relay.py send --in ファイル名` で動かす。
+隔離PCでは、隔離する前に一度ネットにつないで、ライブラリを uv のキャッシュに入れておく。
+隔離したあとは、Web アプリの「Python版」から zip を持ち込むか、stage-0 で QR から入れて、
+`uv run --offline relay.py …` で動かす。
+コマンドは Web アプリの「Python版」→「手順を表示」に出る（手順は docs/bootstrap.md）。
 q か Esc を押すか、窓を閉じると止まる。
 送れる大きさには Web の送信と同じ上限があり、超えると送らずに止まる（設計書 §10）。
 受信の途中でカメラが止まったら、集めかけを残したまま開き直して続きから集める（設計書 §13）。
