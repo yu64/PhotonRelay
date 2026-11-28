@@ -16,6 +16,11 @@ MAX_NAME_BYTES = 0xFFFF
 MAX_FILE_NAME_BYTES = 120
 # これより長い拡張子は拡張子とみなさず、名前の一部として切る
 MAX_EXT_BYTES = 32
+# Windows が装置として扱う名前（大文字小文字を区別しない）。拡張子が付いていても装置になる
+WINDOWS_RESERVED_NAMES = frozenset(
+    ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]
+    + [f"{port}{n}" for port in ("COM", "LPT") for n in "0123456789¹²³"]
+)
 
 
 def wrap(name, data):
@@ -44,7 +49,19 @@ def to_safe_file_name(name, fallback="result.bin"):
     base = base.strip(" .")
     if not base:
         return fallback
-    return _to_short_file_name(base)
+    base = _to_short_file_name(base)
+    # 切ったあとに装置の名前になることもあるので、切ってから見る。
+    # どの OS で受けても同じ保存名になるよう、Windows 以外でも避ける。
+    # 頭に _ を付けて伸びた分は切り直す（頭の _ は残るので、もう装置の名前にはならない）
+    if _is_windows_reserved_name(base):
+        base = _to_short_file_name("_" + base)
+    return base
+
+
+def _is_windows_reserved_name(base):
+    # 拡張子の前の部分（最初の . より前、末尾の空白を落としたもの）が装置の名前かを返す
+    stem = base.split(".", 1)[0].rstrip(" ")
+    return stem.upper() in WINDOWS_RESERVED_NAMES
 
 
 def _to_short_file_name(base):
