@@ -1,5 +1,6 @@
 """LT符号のエンコード・デコードのテスト。"""
 
+import math
 import os
 from photonrelay import fountain
 
@@ -54,3 +55,39 @@ def test_single_block_symbols_identical():
     s0 = encoder.symbol(0)
     assert encoder.symbol(5) == s0
     assert encoder.symbol(99) == s0
+
+
+def _naive_cdf(k, c, delta):
+    # TS の createCdf を写した参照。重みの合計は i=0 から順に足す素朴な加算にする
+    if k == 1:
+        return [0, 1 << 32]
+    rho = [0.0] * (k + 1)
+    rho[1] = 1.0 / k
+    for i in range(2, k + 1):
+        rho[i] = 1.0 / (i * (i - 1))
+    tau = [0.0] * (k + 1)
+    r = c * math.log(k / delta) * math.sqrt(k)
+    pivot = min(k, math.floor(k / r)) if r > 0 else 0
+    for i in range(1, pivot):
+        tau[i] = r / (i * k)
+    if 1 <= pivot <= k:
+        tau[pivot] = r * math.log(r / delta) / k
+    total = 0.0
+    for i in range(k + 1):
+        total += rho[i] + tau[i]
+    cdf = [0] * (k + 1)
+    acc = 0.0
+    for i in range(1, k + 1):
+        acc += (rho[i] + tau[i]) / total
+        cdf[i] = math.floor(acc * (1 << 32))
+    cdf[k] = 1 << 32
+    return cdf
+
+
+def test_cdf_matches_naive_sum():
+    # 準備: Python 3.12 以降の sum() は補償付き加算で、577・1037 などで丸めが変わる
+    ks = [1, 2, 15, 63, 577, 674, 1037, 1061, 1106]
+    # 実行・確認: Python の版に依らず、TS と同じ素朴な加算の CDF になる
+    for k in ks:
+        got = fountain._build_cdf(k, fountain.DEFAULT_C, fountain.DEFAULT_DELTA)
+        assert got == _naive_cdf(k, fountain.DEFAULT_C, fountain.DEFAULT_DELTA), k

@@ -27,6 +27,8 @@ interface Vectors
   readonly opticalSend: OpticalSendVector;
   // Python の送信（optical）が送れる大きさの上限（バイト）。
   readonly maxSendLength: number;
+  // CDF の境界の両側の u32 を引く seed の symbol（合計の丸めの違いを見る）。
+  readonly cdfEdges: readonly FountainCase[];
 }
 
 // fountain の符号化の1件。
@@ -115,6 +117,22 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
 
       expect(decoder.isDone()).toBe(true);
       expect(HexUtil.bytesToHex(decoder.getResult())).toBe(fountainCase.dataHex);
+    });
+  }
+
+  for(const edge of vectors.cdfEdges)
+  {
+    it(`CDF の境界に当たる seed の symbol が Python とバイト一致する（K=${edge.k}）`, () => {
+      const data = HexUtil.hexToBytes(edge.dataHex);
+
+      const encoder = new LtEncoder(data, edge.blockSize);
+
+      expect(encoder.k).toBe(edge.k);
+      for(const row of edge.fountain)
+      {
+        // 合計の丸めが Python と違うと、この seed の次数が変わり別の block の XOR になる
+        expect(HexUtil.bytesToHex(encoder.createSymbol(row.seed))).toBe(row.symbolHex);
+      }
     });
   }
 

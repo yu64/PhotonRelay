@@ -68,7 +68,11 @@ def _build_cdf(k, c, delta):
     if 1 <= pivot <= k:
         tau[pivot] = r * math.log(r / delta) / k
     weights = [rho[i] + tau[i] for i in range(k + 1)]
-    total = sum(weights)
+    # 合計は i=0 から順に足す素朴な加算にする（TS の createCdf と同じ丸め）。
+    # sum() は Python 3.12 から補償付き加算になり、K=577 などで CDF が 1 ずれる
+    total = 0.0
+    for w in weights:
+        total += w
     cdf = [0] * (k + 1)
     acc = 0.0
     for i in range(1, k + 1):

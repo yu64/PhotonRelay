@@ -37,6 +37,17 @@ def test_fountain_decode_golden():
         assert decoder.result().hex() == case["dataHex"]
 
 
+def test_fountain_cdf_edge_golden():
+    # 準備・実行・確認: CDF の境界に当たる seed の symbol が固定ベクタと一致する
+    # （合計の丸めが Python の版で変わると、この seed の次数が変わる）
+    for edge in V["cdfEdges"]:
+        data = bytes.fromhex(edge["dataHex"])
+        encoder = fountain.Encoder(data, edge["blockSize"])
+        assert encoder.k == edge["k"]
+        for row in edge["fountain"]:
+            assert encoder.symbol(row["seed"]).hex() == row["symbolHex"]
+
+
 def test_frame_golden_all_fields():
     # 準備・実行・確認: encode が固定 wire と一致し、decode が全フィールドを復元する
     for f in V["frames"]:

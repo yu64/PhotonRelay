@@ -30,6 +30,65 @@ def _case(seed_src, size, block_size):
     }
 
 
+_MASK64 = (1 << 64) - 1
+_GOLDEN = 0x9E3779B97F4A7C15
+_MIX1 = 0xBF58476D1CE4E5B9
+_MIX2 = 0x94D049BB133111EB
+
+# 合計の丸めが Python 3.12 以降の sum()（補償付き加算）と素朴な加算とで違い、
+# CDF の1要素が 1 ずれる K と、その要素の番号（K<3000 で確かめた中の2つ）
+_CDF_EDGES = [(577, 213), (1037, 725)]
+# そのときの block の大きさ。別の block の XOR がたまたま同じバイトにならない長さにする
+_EDGE_BLOCK = 8
+
+
+def _unshift(z, shift):
+    # z ^ (z >> shift) を戻す
+    x = z
+    for _ in range(64 // shift + 1):
+        x = z ^ (x >> shift)
+    return x & _MASK64
+
+
+def _unmix(out):
+    # splitmix64 の混ぜを戻し、その出力になる state を返す
+    z = _unshift(out, 31)
+    z = (z * pow(_MIX2, -1, 1 << 64)) & _MASK64
+    z = _unshift(z, 27)
+    z = (z * pow(_MIX1, -1, 1 << 64)) & _MASK64
+    return _unshift(z, 30)
+
+
+def _seed_for_u32(u32):
+    # 最初の next_u64 の上位 32bit が u32 になる seed を探す。
+    # JS の number で正確に持てるよう 2^53 未満のものにする
+    for low in range(1 << 32):
+        seed = (_unmix((u32 << 32) | low) - _GOLDEN) & _MASK64
+        if seed < (1 << 53):
+            return seed
+    raise ValueError(u32)
+
+
+def _cdf_edge(k, index):
+    # CDF の境界の両側（すぐ下とちょうど境界）の u32 を引く seed の symbol。
+    # 合計の丸めが違うと、どちらかの seed だけ次数が変わり別の block の XOR になる
+    cdf = fountain._build_cdf(k, fountain.DEFAULT_C, fountain.DEFAULT_DELTA)
+    rng = random.Random(k)
+    data = bytes(rng.getrandbits(8) for _ in range(k * _EDGE_BLOCK))
+    encoder = fountain.Encoder(data, _EDGE_BLOCK)
+    vectors = []
+    for u32 in [cdf[index] - 1, cdf[index]]:
+        seed = _seed_for_u32(u32)
+        vectors.append({"seed": seed, "symbolHex": encoder.symbol(seed).hex()})
+    return {
+        "blockSize": _EDGE_BLOCK,
+        "dataHex": data.hex(),
+        "k": encoder.k,
+        "totalLen": encoder.total_len,
+        "fountain": vectors,
+    }
+
+
 def main():
     cases = [
         _case(1, 100, 256),    # K=1（単一ブロック経路）
@@ -108,6 +167,8 @@ def main():
         "opticalSend": optical_send,
         # Python の送信が送れる大きさの上限。TS で photon-core の値（Web の送信）と照らす
         "maxSendLength": optical.MAX_SEND_LENGTH,
+        # CDF の境界に当たる seed の symbol。合計の丸めの違いを TS と照らす
+        "cdfEdges": [_cdf_edge(k, index) for k, index in _CDF_EDGES],
     }
     path = os.path.join(os.path.dirname(__file__), "vectors.json")
     with open(path, "w") as f:
