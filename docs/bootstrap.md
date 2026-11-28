@@ -26,7 +26,7 @@ base64 decode・sha256 表示・unzip までを一括で行い、stage-1 を起�
 ## 隔離PC：手打ち → 受信・展開 → 照合 → 起動
 
 2. **stage-0 を手打ち**して `boot.py` として保存する（手順の画面の手順1。中身は
-   [iso/stage0.py](../client/iso/stage0.py)。全ASCII・14行。**手で打つのはこれ1本だけ**。打つ量を最優先で詰めてある）。
+   [iso/stage0.py](../client/iso/stage0.py)。全ASCII・21行。**手で打つのはこれ1本だけ**。処理は最小限に絞り、書き方は打ち間違えにくいよう普通の形にしてある）。
 
 3. stage-0 を手順の画面の手順2のコマンドで実行し、カメラを手順の画面に向けてから「送信を開始」を押す。
    全チャンクがそろうと stage-0 自身が base64 decode → sha256 を表示 → unzip（`photonrelay/` と `relay.py` を展開）して終了する。

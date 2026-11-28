@@ -225,7 +225,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <h2 id="8">8. ブートストラップ（stage-0 → stage-1）</h2>
 <p>隔離PCはファイル搬入手段がカメラとキーボードしか無い（鶏と卵）。ゼロから起動できる唯一の経路は手打ち。</p>
 <ul>
-<li><strong>stage-0</strong>（手打ち・14行・全ASCII。打つ量を最優先にし、コメント・空行・空白を省き、守りの処理も QR 以外のコードを読まないことだけに絞る）：simple ループQR（<code>index|total|payload</code>。Web アプリでは <code>boot/IndexedEnvelopeFormat</code>／<code>BOOT_FORMAT</code>）をカメラで集め、
+<li><strong>stage-0</strong>（手打ち・21行・全ASCII。処理は最小限に絞る（守りは QR 以外のコードを読まないことと、読めなかったコマを飛ばすことだけ。コメントも書かない）。ただし詰めすぎると打ち間違えるので、空白・1行1文・読める名前の普通の書き方にする）：simple ループQR（<code>index|total|payload</code>。Web アプリでは <code>boot/IndexedEnvelopeFormat</code>／<code>BOOT_FORMAT</code>）をカメラで集め、
 そのまま <strong>base64 decode → sha256 表示 → unzip（photonrelay＋relay.py 展開）</strong>まで1本で行う。形式に合わない QR が映ると落ちる（読み飛ばす処理は打つ量に見合わないので入れない）。手で打つのはこれだけ。</li>
 <li><strong>投下</strong>：Web アプリの「Python版」→「手順を表示」（<code>/python/manual</code>）が、stage-1 の zip を <code>BOOT_FORMAT</code> の QR で番号の順に繰り返し出す。zip は <code>boot/BootBundle</code> が <code>client/photonrelay/*.py</code> と <code>client/iso/relay.py</code> から作る（Vite の <code>import.meta.glob</code> で読む）。日時を固定し、改行を LF にそろえ、名前の順に入れるので、同じファイルならどの PC でビルドしても同じ SHA-256 になる。ファイルを持ち込める端末には、同じ zip を <code>/python</code> からダウンロードさせる。stage-0 のコードも <code>client/iso/stage0.py</code> をそのまま出す。</li>
 <li><strong>検証</strong>：stage-0 が出す sha256 を、手順の画面に出る値と目視照合。<strong>一致するまで stage-1 を起動しない</strong>（未検証コードを実行しない安全弁）。</li>
