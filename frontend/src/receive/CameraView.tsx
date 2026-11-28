@@ -36,7 +36,12 @@ export function CameraView({ stream, read, boxes, overlay }: Props)
     let handle = 0;
     // 前のコマを読み終えてから、次のコマを待つ。
     const onFrame = (): void => {
-      setSize({ width: element.videoWidth, height: element.videoHeight });
+      const width = element.videoWidth;
+      const height = element.videoHeight;
+      // 大きさが前と同じなら前の値を返し、毎コマ描き直さないようにする。
+      setSize((prev) => (prev?.width === width && prev.height === height
+        ? prev
+        : { width, height }));
       void read(element).finally(() => {
         if(!isStopped)
         {
