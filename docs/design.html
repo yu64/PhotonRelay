@@ -138,8 +138,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 │  ├─ photon-core/   形式の型、封筒（Frame / Url）、データ形式（Text / File）、LT・封書・Base64・CRC-32、tests/
 │  ├─ photon-react/  useSender / useReader / on、tests/
 │  └─ photon-qr/     QrCodeFormat（qrcode-generator / zxing-wasm）、tests/
-├─ frontend/                             # Webアプリ（mock/ の見た目で作り直し中。QR の送信と受信ができた）
-├─ mock/                                 # 画面のモック（React＋Vite）
+├─ frontend/                             # Webアプリ（Vite＋React）、tests/（Vitest）、e2e/（Playwright）
 ├─ client/                               # Python 光学クライアント＋共有コーデック
 │  ├─ photonrelay/   frame / fountain / qrio / session / optical
 │  ├─ client.py（uv 入口）, iso/（stage-0 / stage-1）

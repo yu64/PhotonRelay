@@ -15,8 +15,7 @@ photon-relay/
 │  ├─ photon-core/    形式の型・封筒・データ形式・LT（Python と同一仕様）・封書, tests/
 │  ├─ photon-react/   useSender / useReader / on, tests/
 │  └─ photon-qr/      QrCodeFormat（qrcode-generator / zxing-wasm）, tests/
-├─ frontend/   Webアプリ（mock/ をもとに作り直し中。まだ空）
-├─ mock/       画面のモック（React＋Vite。全画面のスクリーンショットを撮る）
+├─ frontend/   Webアプリ（Vite＋React）
 ├─ client/     Python 光学クライアント＋共有コーデック
 │  ├─ photonrelay/   frame / fountain / qrio / session / optical
 │  ├─ client.py（uv 入口）, iso/（stage-0 / stage-1）
@@ -27,11 +26,11 @@ photon-relay/
 
 ## 使い方
 
-Webアプリは作り直し中。画面のモックは次で開ける（http://localhost:5180）:
+Webアプリは次で開ける（http://localhost:5181）:
 
 ```
 npm install
-npm run mock
+npm run frontend
 ```
 
 光学クライアント（uv で環境を汚さず実行。隔離PCは投入済み依存で `python relay.py …`）:
