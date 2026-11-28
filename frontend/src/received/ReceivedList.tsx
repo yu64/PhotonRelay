@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { IconDownload, IconFile, IconFileText, IconPhoto, IconSend } from "@tabler/icons-react";
-import { toText } from "@/received/Received";
+import { SVG_TYPE, toImageType, toText } from "@/received/Received";
 import type { Received, ReceivedKind } from "@/received/Received";
 import { CopyButton } from "@/ui/CopyButton";
 import { HashText } from "@/ui/HashText";
@@ -18,6 +18,9 @@ interface Props
 
 // 中身を見せる文字数。長いものは先頭だけ。
 const PREVIEW_LENGTH = 300;
+
+// String.fromCharCode に一度に渡す数。多すぎると引数の上限を超える。
+const DATA_URL_CHUNK = 0x8000;
 
 const KIND_ICON = {
   text: IconFileText,
@@ -169,10 +172,20 @@ function ImagePreview({ item }: ItemProps)
 {
   const [href, setHref] = useState<string | null>(null);
   useEffect(() => {
-    const created = URL.createObjectURL(new Blob([item.data]));
+    // 型を付ける。SVG は型が無いと img に映らない。
+    const type = toImageType(item.name) ?? "";
+    // SVG だけは data: URL で見せる。blob URL はアプリと同じオリジンなので、
+    // 「新しいタブで画像を開く」で開くと、相手が作った SVG のスクリプトがアプリのオリジンで動く。
+    // data: URL は新しいタブで開いても、アプリとは別のオリジンになる。
+    if(type === SVG_TYPE)
+    {
+      setHref(toDataUrl(type, item.data));
+      return undefined;
+    }
+    const created = URL.createObjectURL(new Blob([item.data], { type }));
     setHref(created);
     return () => URL.revokeObjectURL(created);
-  }, [item.data]);
+  }, [item.data, item.name]);
   if(href == null)
   {
     return null;
@@ -184,6 +197,17 @@ function ImagePreview({ item }: ItemProps)
       className="max-h-40 rounded-md bg-panel object-contain"
     />
   );
+}
+
+// バイト列を data: URL にする。
+function toDataUrl(type: string, data: Uint8Array): string
+{
+  let binary = "";
+  for(let i = 0; i < data.length; i += DATA_URL_CHUNK)
+  {
+    binary += String.fromCharCode(...data.subarray(i, i + DATA_URL_CHUNK));
+  }
+  return `data:${type};base64,${btoa(binary)}`;
 }
 
 function SaveIconButton({ item }: ItemProps)
