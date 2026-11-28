@@ -44,6 +44,15 @@ export function useCamera(
     }
     let isCurrent = true;
     let stream: MediaStream | null = null;
+    let isEnded = false;
+    // USB カメラを抜いた、ほかのアプリに取られた、許可を外されたなどで、映像が途中で終わったとき。
+    const onEnded = (): void => {
+      if(isCurrent)
+      {
+        isEnded = true;
+        setOpened({ key, stream: null, error: new Error(CAMERA_ENDED_MESSAGE) });
+      }
+    };
     const width = RESOLUTION_WIDTH[resolution];
     const video: MediaTrackConstraints = (
       deviceId == null
@@ -58,6 +67,10 @@ export function useCamera(
           return;
         }
         stream = opened;
+        for(const track of opened.getVideoTracks())
+        {
+          track.addEventListener("ended", onEnded);
+        }
         setOpened({ key, stream: opened, error: null });
         // 許可をもらったあとなら、カメラの名前が取れる。
         void listCameras().then((found) => {
@@ -78,7 +91,16 @@ export function useCamera(
       isCurrent = false;
       if(stream != null)
       {
+        for(const track of stream.getVideoTracks())
+        {
+          track.removeEventListener("ended", onEnded);
+        }
         stopStream(stream);
+      }
+      // 止まった案内は、開き直しているあいだに残さない。
+      if(isEnded)
+      {
+        setOpened(null);
       }
     };
   }, [isActive, deviceId, resolution, key]);
@@ -113,6 +135,9 @@ function stopStream(stream: MediaStream): void
     track.stop();
   }
 }
+
+// 開いたあとに映像が終わったときの案内。開き直す手段は、受信の停止と開始か、カメラの選び直し。
+const CAMERA_ENDED_MESSAGE = "カメラが止まりました。「受信を停止」から開始し直すか、カメラを選び直してください";
 
 // よくある失敗は、何をすればよいかが分かる言葉にする。
 function toCameraError(e: unknown): Error
