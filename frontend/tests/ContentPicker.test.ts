@@ -70,6 +70,38 @@ async function paste(files: readonly File[], text: string): Promise<void>
   await act(async () => window.dispatchEvent(event));
 }
 
+// navigator.clipboard を差し替える。readText が無いときは undefined を渡す。
+function stubClipboard(readText: (() => Promise<string>) | undefined): void
+{
+  const clipboard = (readText == null ? undefined : { readText });
+  vi.stubGlobal("navigator", { clipboard });
+}
+
+// 名前でボタンを探して押す。
+async function clickButton(name: string): Promise<void>
+{
+  const button = [...(container?.querySelectorAll("button") ?? [])]
+    .find((candidate) => candidate.textContent === name);
+  if(button == null)
+  {
+    throw new Error(`「${name}」のボタンが無い`);
+  }
+  await act(async () => button.click());
+}
+
+// テキストを入れる欄に打ち込む。
+async function typeText(text: string): Promise<void>
+{
+  const area = container?.querySelector("textarea");
+  if(area == null)
+  {
+    throw new Error("テキストを入れる欄が無い");
+  }
+  const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+  setValue?.call(area, text);
+  await act(async () => area.dispatchEvent(new Event("input", { bubbles: true })));
+}
+
 describe("ContentPicker", () => {
   beforeEach(() => {
     onPick = vi.fn();
@@ -77,6 +109,7 @@ describe("ContentPicker", () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllGlobals();
     await act(async () => root?.unmount());
     root = null;
     container = null;
@@ -153,5 +186,49 @@ describe("ContentPicker", () => {
     expect(onError).toHaveBeenLastCalledWith(null);
     expect(onPick).toHaveBeenCalledOnce();
     expect(onPick.mock.calls[0][0]).toMatchObject({ kind: "text", text: "こんにちは" });
+  });
+
+  it("「テキストを貼り付け」は、クリップボードのテキストを読んで選ぶ", async () => {
+    stubClipboard(() => Promise.resolve("こんにちは"));
+    await render();
+
+    await clickButton("テキストを貼り付け");
+
+    expect(onError).toHaveBeenLastCalledWith(null);
+    expect(onPick).toHaveBeenCalledOnce();
+    expect(onPick.mock.calls[0][0]).toMatchObject({ kind: "text", text: "こんにちは" });
+    expect(container?.querySelector("textarea")).toBeNull();
+  });
+
+  it("「テキストを貼り付け」で読んだ上限を超えるテキストは、「大きすぎます」を出す", async () => {
+    stubClipboard(() => Promise.resolve("a".repeat(MAX_SEND_LENGTH + 1)));
+    await render();
+
+    await clickButton("テキストを貼り付け");
+
+    expect(onError).toHaveBeenLastCalledWith(TOO_LARGE_MESSAGE);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("クリップボードを読ませてもらえないときは、テキストを入れる欄を出し、入れたものを選ぶ", async () => {
+    stubClipboard(() => Promise.reject(new DOMException("denied", "NotAllowedError")));
+    await render();
+
+    await clickButton("テキストを貼り付け");
+    await typeText("こんにちは");
+
+    expect(onPick).toHaveBeenCalled();
+    expect(onPick.mock.lastCall?.[0]).toMatchObject({ kind: "text", text: "こんにちは" });
+    expect(onError).toHaveBeenLastCalledWith(null);
+  });
+
+  it("readText が無い端末でも、テキストを入れる欄を出す", async () => {
+    stubClipboard(undefined);
+    await render();
+
+    await clickButton("テキストを貼り付け");
+
+    expect(container?.querySelector("textarea")).not.toBeNull();
+    expect(onPick).not.toHaveBeenCalled();
   });
 });
