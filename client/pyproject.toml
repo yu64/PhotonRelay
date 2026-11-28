@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 [project.optional-dependencies]
 optics = ["opencv-python", "pyzbar", "qrcode[pil]", "numpy"]
 # ミューテーションは cosmic-ray（mutmut は Windows ネイティブ非対応のため）。設定は cosmic-ray.toml。
-dev = ["pytest", "cosmic-ray"]
+dev = ["pytest", "pytest-timeout", "cosmic-ray"]
 
 [tool.setuptools.packages.find]
 include = ["photonrelay*"]
