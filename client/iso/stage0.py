@@ -12,10 +12,12 @@ while not n or len(chunks) < n:
     cv2.imshow("boot", frame)
     cv2.waitKey(1)
     for qr in decode(frame, [ZBarSymbol.QRCODE]):
-        i, n, data = qr.data.decode().split("|", 2)
-        n = int(n)
-        chunks[int(i)] = data
+        try:
+            i, m, data = qr.data.decode().split("|", 2)
+            if int(m) != n: chunks, n = {}, int(m)
+            chunks[int(i)] = data
+        except ValueError: pass
 
 raw = base64.b64decode("".join(chunks[i] for i in range(n)))
-zipfile.ZipFile(io.BytesIO(raw)).extractall()
 print(hashlib.sha256(raw).hexdigest())
+if input("match? y/n ") == "y": zipfile.ZipFile(io.BytesIO(raw)).extractall()

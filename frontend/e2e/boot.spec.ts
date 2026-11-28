@@ -7,7 +7,8 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 // Python版の手順の画面（/python/manual）が流す QR を撮り、本物の stage-0（client/iso/stage0.py）に
-// 偽のカメラ（e2e/fake_camera.py）で読ませる。zip を戻して SHA-256 が画面と一致し、relay.py が起動するかを見る。
+// 偽のカメラ（e2e/fake_camera.py）で読ませる。SHA-256 が画面と一致し、照合に y と答えると zip を展開して、
+// relay.py が起動するかを見る。
 // uv を使うので、uv が無ければ飛ばす。初回は uv がライブラリを入れるのでネットにつなぐ。
 
 const run = promisify(execFile);
@@ -40,15 +41,17 @@ test("手順の画面の QR から、stage-0 が本体を戻して relay.py が�
   }
   const env = { ...process.env, PYTHONIOENCODING: "utf-8" };
   const camera = path.join(root, "e2e", "fake_camera.py");
-  const stage0 = await run(
+  const stage0Run = run(
     "uv",
     ["run", "--with", "opencv-python", "--with", "pyzbar", "python", camera, frames, "boot.py"],
     { cwd: pc, env }
   );
+  stage0Run.child.stdin?.end("y\n");
+  const stage0 = await stage0Run;
   const relay = await run("uv", ["run", "relay.py", "--help"], { cwd: pc, env });
 
   // 確認。
-  expect(stage0.stdout.trim().split(/\r?\n/).at(-1)).toBe(expected);
+  expect(stage0.stdout.split(/\r?\n/)).toContain(expected);
   await expect(fs.access(path.join(pc, "photonrelay", "optical.py"))).resolves.toBeUndefined();
   expect(relay.stdout).toContain("receive");
   await fs.rm(work, { recursive: true, force: true });
