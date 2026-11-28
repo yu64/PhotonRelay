@@ -1,0 +1,46 @@
+# Web アプリ（frontend/）を GitHub Pages に公開する。手で動かすときだけ動く（Actions の画面の「Run workflow」）。
+# 先にリポジトリの Settings → Pages の Source を「GitHub Actions」にしておく。
+# vite.config.ts の base が "./"（相対パス）で、画面の切り替えはハッシュ（#/send など）なので、
+# https://<ユーザー>.github.io/<リポジトリ>/ のような下の階層にそのまま置ける。
+name: GitHub Pages に公開
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 公開を2つ同時に走らせない。走っている公開は止めずに最後まで終わらせる。
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # .prototools の node と同じ。
+          node-version: "26.10.0"
+          cache: npm
+      - run: npm ci
+      # stage-1 の zip は client/ のファイルから作るので、チェックアウトしたものがそのまま入る。
+      - run: npm --workspace photonrelay-frontend run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
