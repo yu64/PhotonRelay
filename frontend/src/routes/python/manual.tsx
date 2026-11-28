@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { IconMaximize } from "@tabler/icons-react";
 import {
   BOOT_BUNDLE,
   PREPARE_COMMAND,
@@ -12,6 +11,8 @@ import { useBootSender } from "@/boot/useBootSender";
 import { CodeSheet } from "@/code/CodeSheet";
 import { useSha256 } from "@/send/useSha256";
 import { CodeBlock } from "@/ui/CodeBlock";
+import { FieldMessage } from "@/ui/FieldMessage";
+import { FullscreenButton } from "@/ui/FullscreenButton";
 import { HashText } from "@/ui/HashText";
 import { ProgressBar } from "@/ui/ProgressBar";
 import { RunControls } from "@/ui/RunControls";
@@ -31,6 +32,8 @@ function ManualPage()
 {
   const [isLarge, setLarge] = useState(false);
   const [isRunning, setRunning] = useState(false);
+  // 全画面にできなかったわけ。ボタンの下に出す。
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const sender = useBootSender(BOOT_BUNDLE, isRunning);
   const sha256 = useSha256(BOOT_BUNDLE);
@@ -101,24 +104,26 @@ function ManualPage()
           )}
           secondary={(
             <div className="space-y-5">
-              <RunControls
-                isRunning={isRunning}
-                startLabel="送信を開始"
-                stopLabel="送信を停止"
-                onToggle={() => setRunning(!isRunning)}
-              >
-                <button
-                  type="button"
-                  disabled={!isRunning}
-                  className={buttonClass("secondary")}
-                  onClick={() => {
-                    void stage.current?.requestFullscreen();
+              <div>
+                <RunControls
+                  isRunning={isRunning}
+                  startLabel="送信を開始"
+                  stopLabel="送信を停止"
+                  onToggle={() => {
+                    setFullscreenError(null);
+                    setRunning(!isRunning);
                   }}
                 >
-                  <IconMaximize size={16} />
-                  全画面
-                </button>
-              </RunControls>
+                  <FullscreenButton
+                    target={stage}
+                    disabled={!isRunning}
+                    onError={setFullscreenError}
+                  />
+                </RunControls>
+                {fullscreenError != null && (
+                  <FieldMessage tone="ng">{fullscreenError}</FieldMessage>
+                )}
+              </div>
               <ProgressBar
                 ratio={sender.ratio}
                 left={toLapLabel(sender.lap, isRunning)}

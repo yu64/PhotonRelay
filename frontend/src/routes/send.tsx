@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { IconMaximize } from "@tabler/icons-react";
 import * as Photon from "photon";
 import { useCodeFormat } from "@/code/CodeFormatContext";
 import { CodeSheet } from "@/code/CodeSheet";
@@ -10,10 +9,10 @@ import type { SendContent } from "@/send/SendContent";
 import { CUSTOM_INTERVALS, CUSTOM_SHEET_SIZES, SEND_SPEED } from "@/send/SendSpeed";
 import type { SendSpeedKey } from "@/send/SendSpeed";
 import { FieldMessage } from "@/ui/FieldMessage";
+import { FullscreenButton } from "@/ui/FullscreenButton";
 import { RunControls } from "@/ui/RunControls";
 import { Segmented } from "@/ui/Segmented";
 import { Stage } from "@/ui/Stage";
-import { buttonClass } from "@/ui/style";
 import { TwoPane } from "@/ui/TwoPane";
 import { useSha256 } from "@/send/useSha256";
 
@@ -57,6 +56,8 @@ function SendPage()
   const [isRunning, setRunning] = useState(false);
   // 送るものを選べなかったわけ。ボタンの下に出す。
   const [pickError, setPickError] = useState<string | null>(null);
+  // 全画面にできなかったわけ。ボタンの下に出す。
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const isCustom = speedKey === "CUSTOM";
   const options = {
@@ -134,22 +135,18 @@ function SendPage()
               onToggle={() => {
                 // 選び直す場所は送信中は出さないので、選べなかったわけもそこで消す。
                 setPickError(null);
+                setFullscreenError(null);
                 setRunning(!isRunning);
               }}
             >
-              <button
-                type="button"
+              <FullscreenButton
+                target={stage}
                 disabled={!isRunning}
-                className={buttonClass("secondary")}
-                onClick={() => {
-                  void stage.current?.requestFullscreen();
-                }}
-              >
-                <IconMaximize size={16} />
-                全画面
-              </button>
+                onError={setFullscreenError}
+              />
             </RunControls>
             {pickError != null && <FieldMessage tone="ng">{pickError}</FieldMessage>}
+            {fullscreenError != null && <FieldMessage tone="ng">{fullscreenError}</FieldMessage>}
           </div>
           <ContentInfo
             content={content}
