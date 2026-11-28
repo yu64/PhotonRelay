@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import type { MergeResult } from "photon-core/EnvelopeFormat";
 import { FrameEnvelopeFormat } from "photon-core/envelope/FrameEnvelopeFormat";
 import type { FrameProgress } from "photon-core/envelope/FrameEnvelopeFormat";
 import * as Letter from "photon-core/envelope/Letter";
+import * as LubyTransform from "photon-core/envelope/LubyTransform";
 import type { Letter as LetterData } from "photon-core/envelope/Letter";
 import * as TestUtil from "photon-core/tests/TestUtil";
 import * as Base45 from "photon-core/util/Base45";
@@ -407,5 +408,71 @@ describe("FrameEnvelopeFormat", () => {
 
     expect(done).toHaveLength(1);
     expect(done[0].body.length).toBe(0);
+  });
+});
+
+// countToComplete は K が大きいと重い（1MB で約 90ms）ので、要るときに初めて、K ごとに1回だけ数える。
+describe("FrameEnvelopeFormat の completeCount を数える時", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("split しただけでは数えない", () => {
+    const format = new FrameEnvelopeFormat(256);
+    const count = vi.spyOn(LubyTransform, "countToComplete");
+
+    const split = format.split(TestUtil.fillBytes(3000, 20), "test.a");
+    split.parts.take(3).toArray();
+
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  it("completeCount を読むと数え、同じ K の2回目からは数えない", () => {
+    const format = new FrameEnvelopeFormat(256);
+    // 3000 バイトを 256 バイトずつに分けると、K は 12。
+    const expected = LubyTransform.countToComplete(12);
+    const count = vi.spyOn(LubyTransform, "countToComplete");
+    const split = format.split(TestUtil.fillBytes(3000, 21), "test.a");
+    const other = format.split(TestUtil.fillBytes(3000, 22), "test.a");
+
+    const first = split.completeCount;
+    const again = split.completeCount;
+    const otherCount = other.completeCount;
+
+    expect(count).toHaveBeenCalledTimes(1);
+    expect(first).toBe(expected);
+    expect(again).toBe(first);
+    expect(otherCount).toBe(first);
+  });
+
+  it("新しい送信の最初の封書を読んでも数えず、進み具合の completeCount を読むと同じ K で1回だけ数える", () => {
+    const format = new FrameEnvelopeFormat(256);
+    const parts = format.split(TestUtil.fillBytes(3000, 23), "test.a").parts.take(3).toArray();
+    const merge = format.createMerger(["test.a"]);
+    const count = vi.spyOn(LubyTransform, "countToComplete");
+
+    const results = feed(merge, parts);
+    const before = count.mock.calls.length;
+    const completeCounts = results.map((r) => (
+      r.type === "reading" ? r.progress.completeCount : null
+    ));
+
+    expect(before).toBe(0);
+    expect(count).toHaveBeenCalledTimes(1);
+    expect(completeCounts.every((c) => c === completeCounts[0])).toBe(true);
+  });
+
+  it("送る側で数えた K は、読む側でもう一度数えない", () => {
+    const format = new FrameEnvelopeFormat(256);
+    const split = format.split(TestUtil.fillBytes(3000, 24), "test.a");
+    const count = vi.spyOn(LubyTransform, "countToComplete");
+    const sent = split.completeCount;
+    const merge = format.createMerger(["test.a"]);
+
+    const result = merge(split.parts.take(1).toArray()[0]);
+    const read = result.type === "reading" ? result.progress.completeCount : null;
+
+    expect(read).toBe(sent);
+    expect(count).toHaveBeenCalledTimes(1);
   });
 });

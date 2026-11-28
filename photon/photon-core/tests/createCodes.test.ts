@@ -1,7 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import type { CodeFormat } from "photon-core/CodeFormat";
 import { DataFormat } from "photon-core/DataFormat";
 import { createCodes } from "photon-core/createCodes";
+import * as LubyTransform from "photon-core/envelope/LubyTransform";
 import * as HexUtil from "photon-core/tests/HexUtil";
 
 // 中身をそのまま文字にして持つだけの、試し用の2次元コード。
@@ -20,6 +21,10 @@ const hexCodeFormat: CodeFormat = {
 };
 
 describe("createCodes", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("作った絵の中身を集めると元の値に戻る", () => {
     const text = "光で運ぶ".repeat(200);
     const merge = DataFormat.TEXT.envelope.createMerger([DataFormat.TEXT.type]);
@@ -35,5 +40,14 @@ describe("createCodes", () => {
       expect(finished.dataType).toBe("photon.text");
       expect(DataFormat.TEXT.decode(finished.body)).toBe(text);
     }
+  });
+
+  it("絵だけを使うなら、要る枚数は数えない", () => {
+    const count = vi.spyOn(LubyTransform, "countToComplete");
+
+    const { codes } = createCodes("光で運ぶ".repeat(200), DataFormat.TEXT, hexCodeFormat);
+    codes.take(2).toArray();
+
+    expect(count).not.toHaveBeenCalled();
   });
 });

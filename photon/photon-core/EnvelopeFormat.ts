@@ -18,6 +18,7 @@ export interface SplitResult
   // 封筒に入れた断片。終わりなく出てくる。
   readonly parts: IteratorObject<Uint8Array>;
   // 先頭からこの枚数が全部届けば、必ず戻せる。
+  // 封筒によっては（FRAME など）、読んだときに初めて数える。
   readonly completeCount: number;
 }
 

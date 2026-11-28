@@ -20,12 +20,13 @@ export function createCodes<TContent, TProgress>(
 ): CodeResult
 {
   const body = dataFormat.encode(content);
-  const { parts, completeCount } = dataFormat.envelope.split(
-    body,
-    dataFormat.type
-  );
+  const split = dataFormat.envelope.split(body, dataFormat.type);
+  // completeCount は、封筒によっては数えるのが重いので、読んだときに初めて封筒に聞く。
   return {
-    codes: parts.map((part) => codeFormat.draw(part)),
-    completeCount,
+    codes: split.parts.map((part) => codeFormat.draw(part)),
+    get completeCount()
+    {
+      return split.completeCount;
+    },
   };
 }

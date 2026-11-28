@@ -15,8 +15,6 @@ interface Session
   readonly sessionId: number;
   readonly decoder: LubyTransform.LtDecoder;
   readonly seeds: Set<number>;
-  // 戻すのに要る枚数の目安（FrameProgress を参照）。
-  readonly completeCount: number;
 }
 
 // FRAME の組み立ての途中。
@@ -63,6 +61,8 @@ export const MAX_SEND_LENGTH = 1024 * 1024;
 // 揃わないことがあるが、それでよい。
 // completeCount は、K（block の数）だけから数える。
 // 数えるのは LubyTransform の countToComplete。
+// K が大きいと重い（1MB で 100ms 近い）ので、completeCount を読んだときに初めて数え、K ごとに覚えておく。
+// 絵だけを使う送る側では数えず、読む側でも封書を読むコマの中では数えない。
 // 中身の種類は、名前の crc32（4バイト）にして封書ごとのヘッダーに書く。
 // 途中の状態は FrameProgress（読めた枚数と、要る枚数の目安）。
 // 封書はバイナリなので、base45 の文字（ASCII のバイト列）にして断片にする（理由は Base45.ts）。
@@ -72,6 +72,8 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<FrameProgress>
   // 1通の封書に入れる本体のバイト数。
   // 小さくすると2次元コードが疎になり、読みやすくなる。
   public readonly blockSize: number;
+  // K ごとの、数えた completeCount。送る側と読む側で使い回す。
+  private readonly completeCountDict = new Map<number, number>();
 
   public constructor(blockSize: number)
   {
@@ -107,9 +109,14 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<FrameProgress>
       totalLen: encoder.totalLen,
       payload: encoder.createSymbol(seed),
     }));
+    const k = encoder.k;
+    const countToComplete = (): number => this.countToComplete(k);
     return {
       parts: seeds().map(toPart),
-      completeCount: LubyTransform.countToComplete(encoder.k),
+      get completeCount()
+      {
+        return countToComplete();
+      },
     };
   }
 
@@ -156,7 +163,6 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<FrameProgress>
           sessionId: letter.sessionId,
           decoder: new LubyTransform.LtDecoder(letter.k, letter.totalLen),
           seeds: new Set(),
-          completeCount: LubyTransform.countToComplete(letter.k),
         };
         sessionDict.set(letter.dataType, session);
       }
@@ -179,15 +185,33 @@ export class FrameEnvelopeFormat implements EnvelopeFormat<FrameProgress>
           body: session.decoder.getResult(),
         };
       }
+      const k = letter.k;
+      const countToComplete = (): number => this.countToComplete(k);
       return {
         type: "reading",
         dataType,
         progress: {
           readCount: session.seeds.size,
-          completeCount: session.completeCount,
+          get completeCount()
+          {
+            return countToComplete();
+          },
         },
       };
     };
+  }
+
+  // seed 0 から順に何枚あれば戻せるか。同じ K は1回だけ数える。
+  private countToComplete(k: number): number
+  {
+    const known = this.completeCountDict.get(k);
+    if(known != null)
+    {
+      return known;
+    }
+    const count = LubyTransform.countToComplete(k);
+    this.completeCountDict.set(k, count);
+    return count;
   }
 }
 
