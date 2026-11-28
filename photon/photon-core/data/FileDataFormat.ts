@@ -63,11 +63,20 @@ export class FileDataFormat<TProgress> implements DataFormat<FileContent, TProgr
     {
       const nameBytes = body.subarray(NAME_LENGTH_SIZE, end);
       const name = new TextDecoder("utf-8", { fatal: true }).decode(nameBytes);
-      return { name, data: body.slice(end) };
+      // 大きなファイルで本体の写しを作らないよう、data は本体の上をそのまま指す。
+      // 返した data は本体と同じバイトなので、呼んだ側は書き換えないこと。
+      // ただし SharedArrayBuffer の上の本体は、new Blob([data]) に渡せるよう写す。
+      const data = (isOnArrayBuffer(body) ? body.subarray(end) : body.slice(end));
+      return { name, data };
     }
     catch
     {
       return null;
     }
   }
+}
+
+function isOnArrayBuffer(bytes: Uint8Array): bytes is Uint8Array<ArrayBuffer>
+{
+  return bytes.buffer instanceof ArrayBuffer;
 }

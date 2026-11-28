@@ -214,13 +214,9 @@ export class PeerTransfer
       return;
     }
     this.receiving = null;
-    const body = new Uint8Array(receiving.start.size);
-    let offset = 0;
-    for(const chunk of receiving.chunks)
-    {
-      body.set(chunk, offset);
-      offset += chunk.length;
-    }
+    // 断片は本体に写し終えたら手放す。
+    // 持ったまま onReceive を呼ぶと、受け取る側が使う間ずっと、本体と断片の両方がメモリに残る。
+    const body = takeBody(receiving);
     this.listener.onReceive(receiving.start.dataType, body);
   }
 
@@ -235,6 +231,19 @@ export class PeerTransfer
     this.receiving = null;
     this.listener.onClose(error);
   }
+}
+
+// 断片をつないだ本体を作り、断片は receiving から外す。
+function takeBody(receiving: Receiving): Uint8Array<ArrayBuffer>
+{
+  const body = new Uint8Array(receiving.start.size);
+  let offset = 0;
+  for(const chunk of receiving.chunks.splice(0))
+  {
+    body.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return body;
 }
 
 function toMessage(kind: number, rest: Uint8Array): Uint8Array

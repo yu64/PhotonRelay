@@ -81,6 +81,28 @@ describe("FileDataFormat", () => {
     expect([...body]).toEqual([7]);
   });
 
+  it("データは写さず、受け取った本体の上をそのまま指す", () => {
+    const body = DataFormat.FILE.encode({ name: "a.bin", data: new Uint8Array([1, 2, 3]) });
+
+    const r = decodeOrThrow(body);
+
+    // 大きなファイルで、本体の写しを作ってメモリを倍にしないため。
+    expect(r.data.buffer).toBe(body.buffer);
+    expect(r.data.byteOffset).toBe(2 + "a.bin".length);
+    expect([...r.data]).toEqual([1, 2, 3]);
+  });
+
+  it("本体が SharedArrayBuffer の上なら、データは ArrayBuffer の上に写して返す", () => {
+    const plain = DataFormat.FILE.encode({ name: "a", data: new Uint8Array([4, 5]) });
+    const body = new Uint8Array(new SharedArrayBuffer(plain.length));
+    body.set(plain);
+
+    const r = decodeOrThrow(body);
+
+    expect(r.data.buffer).toBeInstanceOf(ArrayBuffer);
+    expect([...r.data]).toEqual([4, 5]);
+  });
+
   it("空の本体は、名前なしの空のデータを返す", () => {
     const body = new Uint8Array(0);
 

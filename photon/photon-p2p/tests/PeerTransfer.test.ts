@@ -266,6 +266,48 @@ describe("PeerTransfer", () => {
     expect(record.hellos).toEqual([{ name: "先" }]);
   });
 
+  it("揃って onReceive を呼ぶときには、集めた断片を手放している", async () => {
+    // 断片を持ったまま onReceive を呼ぶと、本体と断片の両方がメモリに残る。
+    // 手放したかは外から見えないので、断片の写しを WeakRef で追い、GC で消えるかを見る。
+    const gc = (globalThis as { gc?: () => void }).gc;
+    expect(gc).toBeTypeOf("function");
+    const [a] = createPair();
+    const chunkRefs: WeakRef<Uint8Array>[] = [];
+    let isFirstChunkReleased: boolean | null = null;
+    new PeerTransfer(a, { name: "A" }, {
+      ...createRecorder().listener,
+      onReceive: () => {
+        gc?.();
+        isFirstChunkReleased = chunkRefs.every((ref) => ref.deref() == null);
+      },
+    });
+    a.receive(message(0x02, `{"dataType":"t","label":"l","size":${CHUNK_SIZE * 2}}`));
+    // 1つ目の断片を受け取るときの写しだけを追う。
+    const originalSlice = Uint8Array.prototype.slice;
+    Uint8Array.prototype.slice = function(this: Uint8Array, ...args: [number?, number?])
+    {
+      const copy = originalSlice.apply(this, args);
+      chunkRefs.push(new WeakRef(copy));
+      return copy;
+    } as typeof originalSlice;
+    try
+    {
+      a.receive(message(0x03, filled(CHUNK_SIZE)));
+    }
+    finally
+    {
+      // 自分で足した slice を消し、元の（継いだ）slice に戻す。
+      Reflect.deleteProperty(Uint8Array.prototype, "slice");
+    }
+    // WeakRef を作った仕事の間は消えないので、次の仕事まで待つ。
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    a.receive(message(0x03, filled(CHUNK_SIZE)));
+
+    expect(chunkRefs).toHaveLength(1);
+    expect(isFirstChunkReleased).toBe(true);
+  });
+
   it("上限を超える本体は送らない", async () => {
     const [a] = createPair();
     const sender = new PeerTransfer(a, { name: "A" }, createRecorder().listener);
