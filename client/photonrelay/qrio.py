@@ -26,7 +26,7 @@ def _fix_zero_block():
     # 1つ落としきれずに残し、割り算で glog(0) の ValueError になる。
     # base45 では、LT の最後のブロック（0 で埋めた部分）を含む封書で起きる。
     # 先頭が 0 になるのは全部 0 のときだけで、その余り（誤り訂正）は全部 0 が正しい。
-    # 隔離PCのライブラリは入れ替えられないので、ここで直す。
+    # 使う端末のライブラリを入れ替えられるとは限らないので、ここで直す。
     polynomial = qrcode.base.Polynomial
     if getattr(polynomial, "_photonrelay_fixed", False):
         return

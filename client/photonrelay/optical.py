@@ -4,7 +4,7 @@
   receive : カメラで QR を読み（1フレームに複数あれば全部）、LT 復号してファイルへ。
             保存名は送信側が封筒に入れたファイル名（--out で上書き指定）。
   send    : ファイル名を封筒に入れて LT 符号化し、画面に QR（格子で複数枚）をループ表示。
-隔離PCの stage-1 も、uv で動かす client も、ここを共通で使う。
+stage-0 で入れた stage-1 も、uv で動かす client も、ここを共通で使う。
 """
 
 import argparse
@@ -305,7 +305,7 @@ def _to_resolution(text):
 # MARK: 起動
 
 def main():
-    # 隔離PCのコンソールは cp932 のことが多い。出せない文字で落ちず「?」に置き換える
+    # Windows のコンソールは cp932 のことが多い。出せない文字で落ちず「?」に置き換える
     sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description="PhotonRelay 光学クライアント")
     sub = parser.add_subparsers(dest="mode", required=True)

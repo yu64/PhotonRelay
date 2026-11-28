@@ -2,7 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import type { Zippable } from "fflate";
 
 // stage-1 の本体（photonrelay と relay.py）の zip を、client/ のファイルから作る。
-// 隔離PC では stage-0 がこの zip を受け取って展開し、SHA-256 を出す。
+// 受ける側では stage-0 がこの zip を受け取って展開し、SHA-256 を出す。
 // 画面に出す値と見比べるので、同じファイルからはいつも同じ zip（同じ SHA-256）を作る。
 // - zip に入れる日時は固定する。
 // - 改行は LF にそろえる（チェックアウトの設定で CRLF になっても値が変わらないように）。
@@ -66,7 +66,7 @@ const STAGE0_SOURCES = import.meta.glob<string>("@client/iso/stage0.py", {
   eager: true,
 });
 
-// 隔離PC に入れる stage-1 の本体の zip。
+// stage-0 で入れる stage-1 の本体の zip。
 export const BOOT_BUNDLE = createBootBundle({
   ...toBootFiles("photonrelay", PACKAGE_SOURCES),
   ...toBootFiles("", RELAY_SOURCES),
@@ -75,7 +75,7 @@ export const BOOT_BUNDLE = createBootBundle({
 // ダウンロードするときの名前。展開すると relay.py と photonrelay/ が出てくる。
 export const BOOT_BUNDLE_NAME = "photonrelay.zip";
 
-// 隔離PC で手で打つ stage-0 のコード（client/iso/stage0.py）。行ごとに分けておく。
+// 受ける側で手で打つ stage-0 のコード（client/iso/stage0.py）。行ごとに分けておく。
 export const STAGE0_LINES: readonly string[] = toLf(Object.values(STAGE0_SOURCES)[0] ?? "")
   .replace(/\n$/, "")
   .split("\n");

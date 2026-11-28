@@ -410,7 +410,7 @@ def run_all(python, parts, jobs):
 
 
 def main():
-    # 隔離PCと同じく cp932 のコンソールでも落ちないよう、出せない文字は「?」にする
+    # Windows の cp932 のコンソールでも落ちないよう、出せない文字は「?」にする
     sys.stdout.reconfigure(errors="replace")
     sys.stderr.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description="photonrelay のミューテーション（cosmic-ray）を部品ごとに流す")

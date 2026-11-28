@@ -1,6 +1,6 @@
 """PhotonRelay 共有コーデック。
 
-隔離PC(stage-1)と自由PCサーバが同じ実装を共有するため、LT符号・フレーミング・
+stage-1（relay.py）と client.py が同じ実装を共有するため、LT符号・フレーミング・
 セッションは Python に一本化する（設計書 §7）。
 """
 

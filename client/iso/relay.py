@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["opencv-python", "pyzbar", "qrcode[pil]", "numpy"]
 # ///
-"""隔離PC側 stage-1 の入口（設計書 §8）。実体は photonrelay.optical。
+"""stage-1 の入口（設計書 §8）。実体は photonrelay.optical。
 
 必要なライブラリは先頭の宣言（PEP 723）に書いてある。Python 版で使うライブラリの正はこの宣言。
 

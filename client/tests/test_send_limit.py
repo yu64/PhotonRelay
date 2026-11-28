@@ -60,7 +60,7 @@ def test_send_tells_the_size_and_the_limit(tmp_path, monkeypatch, opened):
     with pytest.raises(SystemExit) as stopped:
         optical.main()
 
-    # 確認: 大きさと上限が分かり、隔離PCの cp932 コンソールでも出せる
+    # 確認: 大きさと上限が分かり、Windows の cp932 コンソールでも出せる
     message = stopped.value.code
     assert isinstance(message, str)
     assert "1048577" in message

@@ -9,7 +9,7 @@ export interface IndexedProgress
   readonly totalCount: number;
 }
 
-// 1つの断片に入れる base64 の文字数の既定。隔離PC の低い解像度のカメラでも読める密度にする。
+// 1つの断片に入れる base64 の文字数の既定。低い解像度のカメラでも読める密度にする。
 export const DEFAULT_INDEXED_CHUNK_LENGTH = 250;
 
 // 断片の数の上限。細工した1枚の断片で、巨大な入れ物を作らされないよう決めておく。
