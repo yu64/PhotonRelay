@@ -117,13 +117,13 @@ uv run --package photonrelay-parity pytest parity                       # パリ
 npm run gen:vectors
 ```
 
-Python のミューテーション（cosmic-ray。mutmut は Windows で動かないので使わない）:
+Python のミューテーション（cosmic-ray。mutmut は Windows で動かないので使わない）。
+対象の部品・当てるテスト・時間切れの秒数は `client/tool/mutation.py` にある。
+作業ツリーは書き換えず、一時フォルダの写しの中で部品ごとに同時に流す:
 
 ```
-cd client
-uv run --extra dev cosmic-ray init cosmic-ray.toml cr.sqlite
-uv run --extra dev cosmic-ray exec cosmic-ray.toml cr.sqlite
-uv run --extra dev cr-report cr.sqlite
+npm run mutation:py                            # 全部の部品
+npm run mutation:py -- --only base45,session   # 一部の部品だけ
 ```
 
 ## ライセンス

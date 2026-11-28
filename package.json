@@ -15,6 +15,7 @@
     "lint": "eslint photon frontend parity",
     "test": "npm --workspace photon-core --workspace photon-qr --workspace photon-react --workspace photon-p2p --workspace photonrelay-frontend --workspace photonrelay-parity --workspace eslint-rules run test",
     "mutation": "npm --workspace photon-core run mutation",
+    "mutation:py": "uv run --package photonrelay --extra optics --extra dev python client/tool/mutation.py",
     "gen:vectors": "uv run --package photonrelay-parity python parity/gen_vectors.py",
     "frontend": "npm --workspace photonrelay-frontend run dev",
     "e2e": "npm --workspace photonrelay-frontend run e2e"
