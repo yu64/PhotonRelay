@@ -1,11 +1,10 @@
 import { useId, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Photon from "photon";
-import { PeerStatus } from "@/p2p/PeerStatus";
 import { usePeer } from "@/p2p/PeerContext";
 import { PEER_LINK_FORMAT } from "@/p2p/PeerLink";
 import { PeerOffer } from "@/p2p/PeerOffer";
-import { PeerProgressBar } from "@/p2p/PeerProgressBar";
+import { PeerSendStatus } from "@/p2p/PeerSendStatus";
 import { useCodeFormat } from "@/code/CodeFormatContext";
 import { CameraPicker } from "@/receive/CameraPicker";
 import { CameraView } from "@/receive/CameraView";
@@ -121,21 +120,16 @@ function ReceivePage()
               <FieldMessage tone="ng">読み取りに失敗しました：{reader.error.message}</FieldMessage>
             )}
           </div>
-          {(offeredId != null && !isConnected) && (
-            <PeerOffer
-              peerId={offeredId}
-              peer={peer}
-            />
-          )}
-          {isConnected && (
-            <div className="space-y-3">
-              <PeerStatus peerName={peer.peerName} />
-              {/* 「接続済み」は上の行で分かるので、送り始めるまでゲージは出さない。 */}
-              {/* P2P で受け取ったものは P2P の画面に出すので、ここでは送る側だけを見せる。 */}
-              {(peer.progress?.direction === "SEND" || peer.error != null) && (
-                <PeerProgressBar peer={peer} />
-              )}
-            </div>
+          {/* 申し込みのカードは、自分で失敗のわけを出すので、そのあいだは下の状態を出さない。 */}
+          {(
+            (offeredId != null && !isConnected)
+              ? (
+                <PeerOffer
+                  peerId={offeredId}
+                  peer={peer}
+                />
+              )
+              : <PeerSendStatus peer={peer} />
           )}
           <ReceivedList
             items={items}

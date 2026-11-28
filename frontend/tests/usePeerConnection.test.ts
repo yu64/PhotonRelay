@@ -2,7 +2,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PeerBrokerListener } from "photon";
+import type { FileContent, PeerBrokerListener, PeerChannel, PeerChannelListener } from "photon";
 import { usePeerConnection } from "@/p2p/usePeerConnection";
 import type { PeerState } from "@/p2p/usePeerConnection";
 
@@ -112,6 +112,66 @@ describe("usePeerConnection の仲介サーバーとの線", () => {
     expect(failing.status).toBe("READY");
     expect(failing.error).not.toBeNull();
     expect(current().status).toBe("READY");
+    expect(current().error).toBeNull();
+  });
+});
+
+const SEND_ERROR_MESSAGE = "通り道が閉じている";
+const FILE: FileContent = { name: "memo.txt", data: new Uint8Array([1, 2, 3]) };
+
+// 相手との通り道の偽物。close したあとの send は失敗する（切れた通り道と同じ）。
+class FakeChannel implements PeerChannel
+{
+  private listener: PeerChannelListener | null = null;
+  private isClosed = false;
+
+  public send(): Promise<void>
+  {
+    return (this.isClosed ? Promise.reject(new Error(SEND_ERROR_MESSAGE)) : Promise.resolve());
+  }
+
+  public listen(listener: PeerChannelListener): void
+  {
+    this.listener = listener;
+  }
+
+  public close(): void
+  {
+    if(this.isClosed)
+    {
+      return;
+    }
+    this.isClosed = true;
+    this.listener?.onClose();
+  }
+}
+
+describe("usePeerConnection の相手との線", () => {
+  beforeEach(() => {
+    brokers.length = 0;
+    state = null;
+  });
+
+  afterEach(async () => {
+    await act(async () => root?.unmount());
+    root = null;
+  });
+
+  it("送っている途中で切れたら、READY に戻って失敗を残し、次につながったら消す", async () => {
+    const broker = await renderReady();
+    const channel = new FakeChannel();
+    await act(async () => broker.listener.onConnection(channel, "x7m2-p8d4"));
+
+    await act(async () => {
+      current().sendFile(FILE);
+      channel.close();
+    });
+    const closed = current();
+    await act(async () => broker.listener.onConnection(new FakeChannel(), "x7m2-p8d4"));
+
+    expect(closed.status).toBe("READY");
+    expect(closed.error?.message).toBe(SEND_ERROR_MESSAGE);
+    expect(current().status).toBe("CONNECTED");
     expect(current().error).toBeNull();
   });
 });
