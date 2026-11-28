@@ -108,3 +108,7 @@ uv run --extra dev cosmic-ray init cosmic-ray.toml cr.sqlite
 uv run --extra dev cosmic-ray exec cosmic-ray.toml cr.sqlite
 uv run --extra dev cr-report cr.sqlite
 ```
+
+## ライセンス
+
+[MIT](LICENSE)
