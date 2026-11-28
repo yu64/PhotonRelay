@@ -13,6 +13,8 @@ const { FakeBroker, brokers } = vi.hoisted(() => {
     public readonly id: string;
     public readonly listener: PeerBrokerListener;
     public isDestroyed = false;
+    // connect で相手につなぎに行ったもの。resolve で、その通り道が開いたことにする。
+    public readonly dials: { peerId: string; resolve: (channel: PeerChannel) => void }[] = [];
 
     public constructor(id: string, listener: PeerBrokerListener)
     {
@@ -25,6 +27,11 @@ const { FakeBroker, brokers } = vi.hoisted(() => {
       const broker = new FakeBroker(`a8f3-k2q${brokers.length + 2}`, listener);
       brokers.push(broker);
       return Promise.resolve(broker);
+    }
+
+    public connect(peerId: string): Promise<PeerChannel>
+    {
+      return new Promise((resolve) => this.dials.push({ peerId, resolve }));
     }
 
     public destroy(): void
@@ -122,8 +129,8 @@ const FILE: FileContent = { name: "memo.txt", data: new Uint8Array([1, 2, 3]) };
 // 相手との通り道の偽物。close したあとの send は失敗する（切れた通り道と同じ）。
 class FakeChannel implements PeerChannel
 {
+  public isClosed = false;
   private listener: PeerChannelListener | null = null;
-  private isClosed = false;
 
   public send(): Promise<void>
   {
@@ -143,6 +150,29 @@ class FakeChannel implements PeerChannel
     }
     this.isClosed = true;
     this.listener?.onClose();
+  }
+}
+
+// 1本の通り道の、つなぎに行った側の端と、つながれた側の端。
+interface FakeLink
+{
+  readonly dialer: FakeChannel;
+  readonly accepter: FakeChannel;
+}
+
+function link(): FakeLink
+{
+  return { dialer: new FakeChannel(), accepter: new FakeChannel() };
+}
+
+// 片方の端で閉じたことを、向こうの端に届ける。
+// 本物では届くまでに間があるので、両側がそれぞれ決め終えてから呼ぶ。
+function deliverClose(target: FakeLink): void
+{
+  if(target.dialer.isClosed || target.accepter.isClosed)
+  {
+    target.dialer.close();
+    target.accepter.close();
   }
 }
 
@@ -174,4 +204,100 @@ describe("usePeerConnection の相手との線", () => {
     expect(current().status).toBe("CONNECTED");
     expect(current().error).toBeNull();
   });
+});
+
+// 両側を同じテストで動かすため、描いた側ごとに状態を持つ。
+const pairStates: (PeerState | null)[] = [null, null];
+const pairRoots: Root[] = [];
+
+function PairProbe(props: { readonly side: number }): null
+{
+  pairStates[props.side] = usePeerConnection([]);
+  return null;
+}
+
+function pairState(side: number): PeerState
+{
+  const found = pairStates[side];
+  if(found == null)
+  {
+    throw new Error("まだ描いていない");
+  }
+  return found;
+}
+
+describe("usePeerConnection で両側が同時につなぐとき", () => {
+  beforeEach(() => {
+    brokers.length = 0;
+    pairStates.fill(null);
+  });
+
+  afterEach(async () => {
+    for(const each of pairRoots)
+    {
+      await act(async () => each.unmount());
+    }
+    pairRoots.length = 0;
+  });
+
+  // 0 番が先に名乗るので、ID が小さい（a8f3-k2q2 < a8f3-k2q3）。
+  it.each([
+    { aIncomingFirst: true, bIncomingFirst: true },
+    { aIncomingFirst: false, bIncomingFirst: false },
+    { aIncomingFirst: true, bIncomingFirst: false },
+    { aIncomingFirst: false, bIncomingFirst: true },
+  ])(
+    "相手からのものが先に開くのが A: $aIncomingFirst B: $bIncomingFirst でも、ID の小さい A から張った1本が両側に残る",
+    async ({ aIncomingFirst, bIncomingFirst }) => {
+      for(const side of [0, 1])
+      {
+        const created = createRoot(document.createElement("div"));
+        pairRoots.push(created);
+        await act(async () => created.render(createElement(PairProbe, { side })));
+        await act(async () => pairState(side).start());
+      }
+      const [a, b] = brokers;
+      await act(async () => {
+        pairState(0).connect(b.id);
+        pairState(1).connect(a.id);
+      });
+      const aToB = link();
+      const bToA = link();
+      const incomingToA = (): void => a.listener.onConnection(bToA.accepter, b.id);
+      const incomingToB = (): void => b.listener.onConnection(aToB.accepter, a.id);
+
+      if(aIncomingFirst)
+      {
+        await act(async () => incomingToA());
+      }
+      if(bIncomingFirst)
+      {
+        await act(async () => incomingToB());
+      }
+      await act(async () => {
+        a.dials[0].resolve(aToB.dialer);
+        b.dials[0].resolve(bToA.dialer);
+      });
+      if(!aIncomingFirst)
+      {
+        await act(async () => incomingToA());
+      }
+      if(!bIncomingFirst)
+      {
+        await act(async () => incomingToB());
+      }
+      await act(async () => {
+        deliverClose(aToB);
+        deliverClose(bToA);
+      });
+
+      expect(a.id < b.id).toBe(true);
+      expect(aToB.dialer.isClosed).toBe(false);
+      expect(bToA.dialer.isClosed).toBe(true);
+      expect(pairState(0).status).toBe("CONNECTED");
+      expect(pairState(0).peerId).toBe(b.id);
+      expect(pairState(1).status).toBe("CONNECTED");
+      expect(pairState(1).peerId).toBe(a.id);
+    }
+  );
 });

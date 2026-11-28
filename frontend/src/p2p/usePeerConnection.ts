@@ -43,6 +43,7 @@ export interface PeerState
 // 仲介サーバーには、start か connect が呼ばれるまでつながない。QR だけを使う人を、外につながせないため。
 // 一度名乗ったら、アプリを開いているあいだは名乗り続け、相手からつないでくるのも受ける。
 // つながっているあいだに来た別の相手は断る。
+// 両側が同時に互いへつなぎ、同じ相手と2本できたときは、ID の小さい側から張った1本を両側で残す。
 // 受け取った本体は、封筒に書かれた種類が合う listeners に渡す（useReader と同じ on で作る）。
 export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
 {
@@ -57,6 +58,10 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
   // つながらなかったら null に戻し、また start できるようにする。
   const opening = useRef<Promise<Photon.PeerJsBroker | null> | null>(null);
   const transfer = useRef<Photon.PeerTransfer | null>(null);
+  // 自分から線を張りに行っている（張った線でつながっている）相手の ID。そうでなければ null。
+  // これと transfer がどちらもあれば、transfer は自分から張った線のもの。
+  // 同じ相手から来た線と、どちらを残すかを決めるのに使う。
+  const ownLine = useRef<string | null>(null);
   // 描画のたびに作り直される listeners の、最新のものを受け取りで使う。
   const latestListeners = useRef(listeners);
   useEffect(() => {
@@ -64,7 +69,7 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
   });
 
   // 通り道の上で送り受けを始める。切れたら、また名乗っただけの状態に戻る。
-  const attach = (channel: PeerChannel, connectedId: string): void => {
+  const attach = (channel: PeerChannel, connectedId: string, isOwn: boolean): void => {
     const created = new Photon.PeerTransfer(channel, { name: toDeviceName() }, {
       onHello: (hello) => setPeerName(hello.name),
       onReceiving: (received) => setProgress({ direction: "RECEIVE", progress: received }),
@@ -78,6 +83,10 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
           return;
         }
         transfer.current = null;
+        if(isOwn)
+        {
+          ownLine.current = null;
+        }
         setStatus("READY");
         setPeerId(null);
         setPeerName(null);
@@ -109,13 +118,30 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
     setStatus("STARTING");
     const created: Promise<Photon.PeerJsBroker | null> = Photon.PeerJsBroker.open({
       onConnection: (channel, connectedId) => {
+        // 同じ相手へ自分からも線を張っていれば、ID の小さい側から張った方を残す（両側で同じ1本になる）。
+        if(ownLine.current === connectedId)
+        {
+          const myOwnId = broker.current?.id;
+          if(myOwnId == null || myOwnId < connectedId)
+          {
+            channel.close();
+            return;
+          }
+          // 相手から来た方を残す。自分から張った線は、つながっていれば閉じ、張っている途中なら開いたときに閉じる。
+          ownLine.current = null;
+          const own = transfer.current;
+          transfer.current = null;
+          own?.close();
+        }
         if(transfer.current != null)
         {
           channel.close();
           return;
         }
+        // 別の相手へ張りに行っている途中なら、その線は開いたときに閉じる。
+        ownLine.current = null;
         setError(null);
-        accept.current(channel, connectedId);
+        accept.current(channel, connectedId, false);
       },
       onError: (brokerError) => {
         setError(brokerError);
@@ -164,6 +190,7 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
     opening.current = null;
     const closing = transfer.current;
     transfer.current = null;
+    ownLine.current = null;
     closing?.close();
     setMyId(null);
     setPeerId(null);
@@ -215,17 +242,27 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
       {
         return;
       }
+      ownLine.current = targetId;
       setStatus("CONNECTING");
       const channel = await opened.connect(targetId);
       // つなぎに行っているあいだに、相手からつないできていれば、そちらを使う。
-      if(transfer.current != null)
+      // 同じ相手から来た方を残すと決めたときも（ownLine が消えている）。
+      if(transfer.current != null || ownLine.current !== targetId)
       {
+        if(ownLine.current === targetId)
+        {
+          ownLine.current = null;
+        }
         channel.close();
         return;
       }
-      attach(channel, targetId);
+      attach(channel, targetId, true);
     };
     run().catch((connectError: unknown) => {
+      if(ownLine.current === targetId)
+      {
+        ownLine.current = null;
+      }
       if(transfer.current == null)
       {
         setStatus("READY");
