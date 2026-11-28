@@ -2,8 +2,6 @@ import { unzipSync, strFromU8 } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
   BOOT_BUNDLE,
-  PREPARE_COMMAND,
-  RELAY_COMMANDS,
   RELAY_METADATA,
   STAGE0_COMMAND,
   STAGE0_LINES,
@@ -91,32 +89,19 @@ describe("readScriptMetadata", () => {
   });
 });
 
-// 隔離PC のコマンド。ライブラリは隔離する前に PREPARE_COMMAND で uv のキャッシュに入れ、隔離後は --offline で動かす。
-describe("隔離PC のコマンド", () => {
+// Python 版のコマンド。使うライブラリの正は relay.py の宣言。
+describe("Python 版のコマンド", () => {
   it("relay.py の宣言を読めている", () => {
     expect(RELAY_METADATA.requiresPython).not.toBe("");
     expect(RELAY_METADATA.dependencies.length).toBeGreaterThan(0);
   });
 
-  it("隔離前の準備で、relay.py の宣言のライブラリを全部入れる", () => {
-    expect(toWithValues(PREPARE_COMMAND)).toEqual(RELAY_METADATA.dependencies);
-    expect(PREPARE_COMMAND).toContain(`--python "${RELAY_METADATA.requiresPython}"`);
-    expect(PREPARE_COMMAND).not.toContain("--offline");
-  });
-
-  it("stage-0 のライブラリは、隔離前の準備で入るものだけを使う", () => {
+  it("stage-0 のライブラリは、relay.py の宣言に含まれるものだけを使う", () => {
     const stage0 = toWithValues(STAGE0_COMMAND);
     expect(stage0.length).toBeGreaterThan(0);
     for(const dependency of stage0)
     {
       expect(RELAY_METADATA.dependencies).toContain(dependency);
-    }
-  });
-
-  it("隔離後のコマンドは、ネットに問い合わせない", () => {
-    for(const command of [STAGE0_COMMAND, ...RELAY_COMMANDS])
-    {
-      expect(command).toMatch(/^uv run --offline /);
     }
   });
 });

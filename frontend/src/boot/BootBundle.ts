@@ -110,30 +110,15 @@ export function readScriptMetadata(source: string): ScriptMetadata
   };
 }
 
-// relay.py の先頭の宣言。隔離PC で使うライブラリは、ここに書いたものが正。
+// relay.py の先頭の宣言。Python 版で使うライブラリは、ここに書いたものが正。
+// 画面には、前提として要るライブラリとして、この一覧を出す。
 export const RELAY_METADATA = readScriptMetadata(Object.values(RELAY_SOURCES)[0] ?? "");
 
-// 隔離する前に、ネットにつないで一度だけ動かすコマンド。relay.py の宣言のライブラリを uv のキャッシュに入れる。
-// stage-0 のライブラリもこの中にある。Python の版も宣言にそろえる（版が違うと、キャッシュに入る物が変わる）。
-export const PREPARE_COMMAND = [
-  "uv run",
-  `--python "${RELAY_METADATA.requiresPython}"`,
-  ...RELAY_METADATA.dependencies.map((dependency) => `--with ${toShellWord(dependency)}`),
-  "python --version",
-].join(" ");
-
-// 隔離PC で、stage-1 を入れたあとに使うコマンド（relay.py の使い方）。
-// 隔離後はネットが無いので、--offline でキャッシュだけを使う。
+// stage-1 を入れたあとに使うコマンド（relay.py の使い方）。
 export const RELAY_COMMANDS: readonly string[] = [
-  "uv run --offline relay.py receive",
-  "uv run --offline relay.py send --in ファイル名",
+  "uv run relay.py receive",
+  "uv run relay.py send --in ファイル名",
 ];
 
-// stage-0（boot.py として保存したもの）を動かすコマンド。ライブラリは PREPARE_COMMAND で入れたキャッシュから使う。
-export const STAGE0_COMMAND = "uv run --offline --with opencv-python --with pyzbar boot.py";
-
-// シェルに渡す1語。[ や < などを含むなら引用符でくくる（zsh などが [pil] を別の意味に読むので）。
-function toShellWord(word: string): string
-{
-  return (/^[\w.-]+$/.test(word) ? word : `"${word}"`);
-}
+// stage-0（boot.py として保存したもの）を動かすコマンド。ここで使うライブラリは relay.py の宣言に含まれる。
+export const STAGE0_COMMAND = "uv run --with opencv-python --with pyzbar boot.py";

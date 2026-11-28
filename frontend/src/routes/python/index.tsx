@@ -1,6 +1,12 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { IconDownload } from "@tabler/icons-react";
-import { BOOT_BUNDLE, BOOT_BUNDLE_NAME, RELAY_COMMANDS, STAGE0_LINES } from "@/boot/BootBundle";
+import {
+  BOOT_BUNDLE,
+  BOOT_BUNDLE_NAME,
+  RELAY_COMMANDS,
+  RELAY_METADATA,
+  STAGE0_LINES,
+} from "@/boot/BootBundle";
 import { useSha256 } from "@/send/useSha256";
 import { CodeBlock } from "@/ui/CodeBlock";
 import { HashText } from "@/ui/HashText";
@@ -61,14 +67,8 @@ function PythonPage()
       />
       <CodeBlock lines={RELAY_COMMANDS} />
       <p className="text-xs text-mute">
-        ライブラリは、ネットにつながっているうちに uv のキャッシュに入れておきます（
-        <Link
-          to="/python/manual"
-          className="text-accent hover:underline"
-        >
-          手順の画面
-        </Link>
-        の「ネットにつながっているうちに」）。
+        前提として、次のライブラリが必要です：
+        <span className="font-mono">{RELAY_METADATA.dependencies.join("　")}</span>
       </p>
     </div>
   );

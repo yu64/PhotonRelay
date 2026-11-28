@@ -7,16 +7,14 @@ base64 decode・sha256 表示・unzip までを一括で行い、stage-1 を起�
 下り投下は LT を使わず **simple ループ（`index|total|payload`）**。送信側は Web アプリの
 「Python版」→「手順を表示」（`#/python/manual`）を使う。
 
-コマンドの正はその手順の画面（中身は `frontend/src/boot/BootBundle.ts` の `PREPARE_COMMAND`・
-`STAGE0_COMMAND`・`RELAY_COMMANDS`）。ここには書き写さない。隔離PCで使うライブラリの正は
-`client/iso/relay.py` の先頭の宣言（PEP 723）で、`PREPARE_COMMAND` はそこから作る。
+コマンドの正はその手順の画面（中身は `frontend/src/boot/BootBundle.ts` の `STAGE0_COMMAND`・
+`RELAY_COMMANDS`）。ここには書き写さない。使うライブラリの正は `client/iso/relay.py` の先頭の宣言（PEP 723）で、
+手順の画面の「必要なもの」はそこから出す。
 
-## 隔離する前：ライブラリを uv のキャッシュに入れる
+## 前提
 
-0. 隔離PCがまだネットにつながっているうちに、手順の画面の「ネットにつながっているうちに」のコマンドを一度動かす。
-   relay.py の宣言のライブラリ（stage-0 が使う分も含む）と、宣言に合う Python が入る。
-   隔離したあとのコマンドはどれも `uv run --offline` で、このキャッシュだけを使う。
-   Linux と macOS では zbar もこのときに入れておく。
+0. 隔離PCで、uv と、手順の画面の「必要なもの」に出るライブラリが使えること。どう用意するかは、使う側に任せる。
+   Linux と macOS では zbar も要る。
 
 ## 自由PC：手順の画面を開く
 
@@ -43,8 +41,7 @@ base64 decode・sha256 表示・unzip までを一括で行い、stage-1 を起�
 
 ## 落とし穴
 
-- **キャッシュに無い**：`--offline` で「No solution found」などと出たら、隔離前の準備が済んでいない。
-  stage-0 のコマンドで入る分だけでは relay.py は動かない（relay.py の宣言のほうが多い）。
+- **ライブラリが足りない**：stage-0 のコマンドで使う分だけでは relay.py は動かない（relay.py の宣言のほうが多い）。
 - **カメラが掴まれている**：ブラウザのカメラ利用ページを閉じてから stage-0 を走らせる。
   `can't grab frame` のスパムはこれが原因のことが多い。
 - **狙い**：stage-0 のプレビュー窓に QR 全体が入り、ピントが合う距離・明るさに。

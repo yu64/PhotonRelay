@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   BOOT_BUNDLE,
-  PREPARE_COMMAND,
   RELAY_COMMANDS,
+  RELAY_METADATA,
   STAGE0_COMMAND,
   STAGE0_LINES,
 } from "@/boot/BootBundle";
@@ -45,21 +45,15 @@ function ManualPage()
       >
         ← Python版
       </Link>
-      <section className="space-y-3">
-        <div className="rounded-lg bg-panel p-4 text-sm">
-          <p className="font-medium">ネットにつながっているうちに</p>
-          <p className="mt-1 text-sub">
-            Python の実行には uv を使います。
-            ネットにつながっているうちに、下のコマンドを一度実行してください。使うライブラリを uv のキャッシュに入れます。
-          </p>
-          <p className="mt-1 text-sub">
-            ネットにつながらない状態では、コマンドに --offline を付けて、キャッシュだけで動かします。
-          </p>
-          <p className="mt-1 text-sub">
-            Linux と macOS では、別に zbar も入れておきます（apt install libzbar0 / brew install zbar）。
-          </p>
-        </div>
-        <CodeBlock lines={[PREPARE_COMMAND]} />
+      <section className="rounded-lg bg-panel p-4 text-sm">
+        <p className="font-medium">必要なもの</p>
+        <p className="mt-1 text-sub">
+          Python の実行には uv を使います。前提として、次のライブラリが必要です。
+        </p>
+        <p className="mt-1 font-mono text-sub">{RELAY_METADATA.dependencies.join("　")}</p>
+        <p className="mt-1 text-sub">
+          Linux と macOS では、別に zbar も必要です（apt install libzbar0 / brew install zbar）。
+        </p>
       </section>
       <Step
         n={1}
