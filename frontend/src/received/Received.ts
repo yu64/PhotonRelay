@@ -1,3 +1,5 @@
+import type { Sha256Hex } from "@/util/HashUtil";
+
 // 受け取ったもの1件。ページを閉じると消える（メモリだけに置く）。
 export interface Received
 {
@@ -7,7 +9,8 @@ export interface Received
   // ファイルは送られてきた名前。テキストは保存するときの名前。
   readonly name: string;
   readonly data: Uint8Array<ArrayBuffer>;
-  readonly sha256: string;
+  // 計算できなかったときは SHA256_UNAVAILABLE（それでも受け取ったものは捨てない）。
+  readonly sha256: Sha256Hex;
   readonly receivedAt: Date;
 }
 

@@ -1,11 +1,12 @@
 import type { SendContent } from "@/send/SendContent";
 import { HashText } from "@/ui/HashText";
 import { formatSize } from "@/util/FileUtil";
+import type { Sha256Hex } from "@/util/HashUtil";
 
 interface Props
 {
   readonly content: SendContent | null;
-  readonly sha256: string | null;
+  readonly sha256: Sha256Hex | null;
   readonly isRunning: boolean;
 }
 

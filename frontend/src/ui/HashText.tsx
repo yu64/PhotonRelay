@@ -1,10 +1,15 @@
 import { Fragment } from "react";
 import { CopyButton } from "@/ui/CopyButton";
+import { SHA256_UNAVAILABLE } from "@/util/HashUtil";
+import type { Sha256Hex } from "@/util/HashUtil";
+
+// 計算できなかったときの言葉。crypto.subtle が使えるのは https か localhost で開いたときだけ。
+const UNAVAILABLE_LABEL = "計算できませんでした。https か localhost で開いてください。";
 
 interface Props
 {
-  // SHA-256 の16進。まだ計算中なら null。
-  readonly hex: string | null;
+  // SHA-256 の16進。まだ計算中なら null、計算できなかったら SHA256_UNAVAILABLE。
+  readonly hex: Sha256Hex | null;
   readonly isFull?: boolean;
   // 見比べるのが主な目的の場所（手順の画面など）では大きくする。
   readonly isLarge?: boolean;
@@ -31,6 +36,15 @@ export function HashText({ hex, isFull = false, isLarge = false, hasLabel = true
       <div className={rowClass}>
         {label}
         <span className="text-mute">計算中…</span>
+      </div>
+    );
+  }
+  if(hex === SHA256_UNAVAILABLE)
+  {
+    return (
+      <div className={rowClass}>
+        {label}
+        <span className="font-sans text-ng">{UNAVAILABLE_LABEL}</span>
       </div>
     );
   }
