@@ -18,3 +18,6 @@ reports/
 *.b64
 result.bin
 received.bin
+
+# Claude Code の設定（プレビュー用のサーバーなど）。人ごとのものなので入れない
+.claude/
