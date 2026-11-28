@@ -331,7 +331,7 @@ ID は、この画面を開くリンク（<code>…#/p2p?peer=ID</code>）の QR
 <li><strong>単体（TS, Vitest）</strong>：photon-core の振る舞い（LT のデコーダ・K=1・境界、封書、FileDataFormat）、photon-qr の読み戻し（QR に描いたマス目を zxing-wasm で読む）、photon-react の useSender・useReader（偽の2次元コードで、切り替え・組み立て・振り分けを見る）。<code>npm test</code>。</li>
 <li><strong>parity / ゴールデン</strong>：<code>gen_vectors.py</code> → <code>fixtures/vectors.json</code>（固定）。TS(Vitest) と Python(pytest)
 が同じ固定ベクタに対し symbol/frame のバイト一致・全フィールド・相互復号を検証（複数Kを含む）。</li>
-<li><strong>E2E（Playwright）</strong>：送信画面の QR を撮った絵を、受信画面の偽のカメラ（canvas の <code>captureStream</code>）に流し、受信で復元する光学ループバック。テキストは中身、ファイルは名前とバイト列が一致するかを見る（<code>frontend/e2e/optical.spec.ts</code>）。実機不要。<code>npm run e2e</code>。</li>
+<li><strong>E2E（Playwright）</strong>：送信画面の QR を撮った絵を、受信画面の偽のカメラ（canvas の <code>captureStream</code>）に流し、受信で復元する光学ループバック。テキストは中身、ファイルは名前とバイト列が一致するかを見る（<code>frontend/e2e/optical.spec.ts</code>）。Python版の手順の画面が流す QR も撮り、本物の stage-0 に偽のカメラ（<code>frontend/e2e/fake_camera.py</code>）で読ませて、SHA-256 が画面と一致し relay.py が起動するかを見る（<code>frontend/e2e/boot.spec.ts</code>。uv が無ければ飛ばす）。実機不要。<code>npm run e2e</code>。</li>
 <li><strong>ミューテーション</strong>：Stryker（photon-core の LT・封書・Base64）・cosmic-ray（Python codec）。<strong>公開APIの振る舞いだけを見るゴールデンテスト</strong>で
 内部に密結合させず変異を殺す。残 survivor の多くは等価変異（crc と magic/長さの冗長、整数CDFの摂動耐性）。
 数字を100%へ追わず <strong>退行ガード</strong>として使う（Stryker <code>thresholds.break</code>）。</li>
