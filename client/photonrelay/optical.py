@@ -10,6 +10,7 @@
 import argparse
 import os
 import sys
+import tempfile
 import time
 
 import cv2
@@ -25,6 +26,7 @@ DEFAULT_SEND_BLOCK = 256
 # 16MiB を超えると Web の受信は全部の封書を黙って読み捨てる。一致は parity/ で見る
 MAX_SEND_LENGTH = 1024 * 1024
 STATUS_INTERVAL = 0.5     # 進捗表示の間隔（秒）
+FALLBACK_FILE_NAME = "result.bin"  # 保存できなかったときに保存し直す名前
 STOP_KEYS = (ord("q"), 27)  # q と Esc
 STOP_HELP = "q か Esc を押すか、窓を閉じると止まる。"
 
@@ -103,11 +105,15 @@ def _show_preview(window, raw_frame, recv, found):
 
 
 def _save(recv, out_path):
-    # 復元データを保存する。名前は --out、無ければ封筒の名前（安全化・上書きしない）
+    # 復元データを保存する。名前は --out、無ければ封筒の名前（安全化・上書きしない）。
+    # 受信には数分かかることがあるので、保存できなくても復元したデータを捨てない
     name, data = recv.result()
     path = out_path or envelope.to_unique_path(envelope.to_safe_file_name(name))
-    with open(path, "wb") as out:
-        out.write(data)
+    if not _write(path, data):
+        path = _save_elsewhere(data)
+        if path is None:
+            print("保存できなかった。")
+            return
     elapsed = recv.elapsed()
     print(f"復元完了 {len(data)} B → {path}")
     if name:
@@ -118,6 +124,44 @@ def _save(recv, out_path):
             f"（{recv.unique_count()}枚 = K×{recv.unique_count() / recv.decoder.k:.2f}）"
         )
     print(f"sha256 {session.to_sha256(data)}")
+
+
+def _write(path, data):
+    # path に書き出す。書けなければ理由を短く出して False を返す
+    try:
+        with open(path, "wb") as out:
+            out.write(data)
+        return True
+    except OSError as e:
+        print(f"保存できない（{e.strerror or e}）: {path}")
+        return False
+
+
+def _save_elsewhere(data):
+    # 既定の名前で書けそうな場所に保存し直す。どこも駄目なら保存先を聞き直す。
+    # 保存したパスを返す。入力が閉じていて聞けなければ None
+    for path in _to_fallback_paths():
+        print(f"{path} に保存し直す。")
+        if _write(path, data):
+            return path
+    while True:
+        try:
+            answer = input("保存先を入力する（Ctrl+C で諦める）: ").strip().strip('"')
+        except EOFError:
+            return None
+        if not answer:
+            continue
+        path = answer
+        if os.path.isdir(path):
+            path = envelope.to_unique_path(os.path.join(path, FALLBACK_FILE_NAME))
+        if _write(path, data):
+            return path
+
+
+def _to_fallback_paths():
+    # 保存し直す先の候補。カレント、次に一時フォルダ（上書きしない名前にする）
+    dirs = [os.getcwd(), tempfile.gettempdir()]
+    return [envelope.to_unique_path(os.path.join(d, FALLBACK_FILE_NAME)) for d in dirs]
 
 
 # =============================================================================
