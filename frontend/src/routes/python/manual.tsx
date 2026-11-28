@@ -47,13 +47,13 @@ function ManualPage()
       </Link>
       <section className="space-y-3">
         <div className="rounded-lg bg-panel p-4 text-sm">
-          <p className="font-medium">隔離する前に</p>
+          <p className="font-medium">ネットにつながっているうちに</p>
           <p className="mt-1 text-sub">
             Python の実行には uv を使います。
             ネットにつながっているうちに、下のコマンドを一度実行してください。使うライブラリを uv のキャッシュに入れます。
           </p>
           <p className="mt-1 text-sub">
-            隔離したあとは、コマンドに --offline を付けて、キャッシュだけで動かします。
+            ネットにつながらない状態では、コマンドに --offline を付けて、キャッシュだけで動かします。
           </p>
           <p className="mt-1 text-sub">
             Linux と macOS では、別に zbar も入れておきます（apt install libzbar0 / brew install zbar）。
