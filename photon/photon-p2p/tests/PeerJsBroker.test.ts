@@ -4,7 +4,7 @@ import type { PeerBrokerListener } from "photon-p2p/PeerJsBroker";
 
 // PeerJS の Peer の偽物。本物の仲介サーバーにはつながない。
 // 作られた順に peers に入る。名乗れたこと（open）や線が切れたことは、テストから起こす。
-const { FakePeer, peers } = vi.hoisted(() => {
+const { FakePeer, FakeConnection, peers } = vi.hoisted(() => {
   type Handler = (...args: unknown[]) => void;
 
   class FakePeer
@@ -85,13 +85,43 @@ const { FakePeer, peers } = vi.hoisted(() => {
     }
   }
 
+  // PeerJS の DataConnection の偽物。serialization は相手がつなぐときに決めた形式。
+  class FakeConnection
+  {
+    public readonly peer = "photonrelay-ABCD";
+    public readonly serialization: string;
+    public readonly close = vi.fn();
+
+    private readonly handlers: { event: string; handler: Handler }[] = [];
+
+    public constructor(serialization: string)
+    {
+      this.serialization = serialization;
+    }
+
+    public on(event: string, handler: Handler): this
+    {
+      this.handlers.push({ event, handler });
+      return this;
+    }
+
+    public emit(event: string, ...args: unknown[]): void
+    {
+      for(const each of this.handlers.filter((entry) => entry.event === event))
+      {
+        each.handler(...args);
+      }
+    }
+  }
+
   const peers: FakePeer[] = [];
-  return { FakePeer, peers };
+  return { FakePeer, FakeConnection, peers };
 });
 
 vi.mock("peerjs", () => ({ Peer: FakePeer }));
 
 type FakeListener = PeerBrokerListener & {
+  onConnection: ReturnType<typeof vi.fn>;
   onError: ReturnType<typeof vi.fn>;
   onReconnect: ReturnType<typeof vi.fn>;
 };
@@ -205,5 +235,37 @@ describe("PeerJsBroker のつなぎ直し", () => {
 
     expect(timers).toBe(0);
     expect(peer.reconnect).not.toHaveBeenCalled();
+  });
+});
+
+describe("PeerJsBroker が相手からの接続を受けるとき", () => {
+  beforeEach(() => {
+    peers.length = 0;
+  });
+
+  it("相手が serialization を raw 以外にしてつないできたら、すぐ閉じて、open しても渡さない", async () => {
+    const listener = createListener();
+    const { peer } = await openBroker(listener);
+    const connection = new FakeConnection("binary");
+
+    peer.emit("connection", connection);
+    const isClosedBeforeOpen = connection.close.mock.calls.length > 0;
+    connection.emit("open");
+
+    expect(isClosedBeforeOpen).toBe(true);
+    expect(listener.onConnection).not.toHaveBeenCalled();
+  });
+
+  it("相手が raw でつないできたら、open したときに渡す", async () => {
+    const listener = createListener();
+    const { peer } = await openBroker(listener);
+    const connection = new FakeConnection("raw");
+
+    peer.emit("connection", connection);
+    connection.emit("open");
+
+    expect(connection.close).not.toHaveBeenCalled();
+    expect(listener.onConnection).toHaveBeenCalledTimes(1);
+    expect(listener.onConnection.mock.lastCall?.[1]).toBe("ABCD");
   });
 });

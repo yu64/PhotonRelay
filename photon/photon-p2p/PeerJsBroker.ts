@@ -8,6 +8,10 @@ import { PeerJsChannel } from "photon-p2p/PeerJsChannel";
 // 画面に出す ID には付けない。
 const ID_PREFIX = "photonrelay-";
 
+// 端末どうしで使う PeerJS の形式。バイト列をそのまま運ぶ。相手からの接続もこれだけを受ける。
+// peerjs の SerializationType.None と同じ値。
+const SERIALIZATION = "raw";
+
 // 相手につなぎに行って、これだけ待ってもつながらなければ諦める。
 const CONNECT_TIMEOUT = 20_000;
 
@@ -59,6 +63,13 @@ export class PeerJsBroker
     this.id = id;
     this.peer = peer;
     peer.on("connection", (connection) => {
+      // PeerJS は相手が申し出た形式で接続を作る。raw 以外（binary など）は PeerJS が断片を
+      // 上限なく溜めるので、受け取りの上限の検査に届く前にメモリが尽きる。open を待たずに閉じる。
+      if(connection.serialization !== SERIALIZATION)
+      {
+        connection.close();
+        return;
+      }
       // つながりきる前から届いたものを受けておく。
       const channel = new PeerJsChannel(connection);
       connection.on("open", () => listener.onConnection(channel, fromPeerJsId(connection.peer)));
@@ -143,7 +154,7 @@ export class PeerJsBroker
     return new Promise((resolve, reject) => {
       const connection = this.peer.connect(
         ID_PREFIX + peerId,
-        { serialization: "raw", reliable: true }
+        { serialization: SERIALIZATION, reliable: true }
       );
       const channel = new PeerJsChannel(connection);
       const done = (): void => {
