@@ -17,7 +17,8 @@ import numpy as np
 
 from . import envelope, fountain, frame, qrio, receiver, session
 
-# Web 側の EnvelopeFormat.FRAME と同じ。B が違うと Web 側は別の封筒とみなして読まない
+# Web 側の EnvelopeFormat.FRAME と同じ。B が違うと Web 側は別の封筒とみなして読まない。
+# Web は 256 しか読まないので、送信の block はこれに固定する（--block では変えられない）
 DEFAULT_SEND_BLOCK = 256
 STATUS_INTERVAL = 0.5     # 進捗表示の間隔（秒）
 STOP_KEYS = (ord("q"), 27)  # q と Esc
@@ -118,7 +119,7 @@ def _save(recv, out_path):
 # =============================================================================
 # MARK: 送信（上り）
 
-def send(in_path, fps, block_size, grid, ecc, box_size, full, name):
+def send(in_path, fps, grid, ecc, box_size, full, name):
     # ファイルを封筒に入れて LT 符号化し、画面に QR をループ表示する。
     # 送っているあいだも、キーで並べる数と切り替えの間隔を変えられる。
     # 噴水符号なので、途中で変えても受信側はそのまま集め続けられる
@@ -126,7 +127,7 @@ def send(in_path, fps, block_size, grid, ecc, box_size, full, name):
         data = f.read()
     send_name = os.path.basename(in_path) if name is None else name
     session_id = session.create_session_id()
-    encoder = fountain.Encoder(envelope.wrap(send_name, data), block_size)
+    encoder = fountain.Encoder(envelope.wrap(send_name, data), DEFAULT_SEND_BLOCK)
     need = fountain.estimate_need(encoder.k)
     print(f"送信 {len(data)} B（{send_name}）/ K={encoder.k} / 目安 {need}枚")
     print(f"sha256 {session.to_sha256(data)}")
@@ -250,7 +251,6 @@ def main():
     p_send.add_argument("--in", dest="in_path", required=True)
     p_send.add_argument("--fps", type=float, default=10.0,
                         help="1秒に切り替える回数（送っているあいだに f / s でも変えられる）")
-    p_send.add_argument("--block", type=int, default=DEFAULT_SEND_BLOCK)
     p_send.add_argument("--grid", type=int, choices=[1, 4, 9, 16], default=1,
                         help="1画面に並べる QR の数（送っているあいだに + / - でも変えられる）")
     p_send.add_argument("--ecc", choices=[e.name for e in qrio.Ecc], default="M",
@@ -276,7 +276,6 @@ def _run(args):
         send(
             args.in_path,
             args.fps,
-            args.block,
             args.grid,
             qrio.Ecc[args.ecc],
             args.px,

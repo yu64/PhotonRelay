@@ -10,6 +10,9 @@ import * as path from "node:path";
 import { LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import { DataFormat } from "photon-core/DataFormat";
+import { EnvelopeFormat } from "photon-core/EnvelopeFormat";
+import type { MergeResult } from "photon-core/EnvelopeFormat";
+import type { FrameProgress } from "photon-core/envelope/FrameEnvelopeFormat";
 import { crc32 } from "photon-core/util/crc32";
 import * as HexUtil from "photonrelay-parity/HexUtil";
 
@@ -20,6 +23,7 @@ interface Vectors
   readonly frames: readonly FrameVector[];
   readonly envelopes: readonly EnvelopeVector[];
   readonly dataTypes: readonly DataTypeVector[];
+  readonly opticalSend: OpticalSendVector;
 }
 
 // fountain の符号化の1件。
@@ -64,6 +68,14 @@ interface DataTypeVector
 {
   readonly name: string;
   readonly dataType: number;
+}
+
+// Python の送信（optical）が QR に入れる文字（base45）と、送ったファイル。
+interface OpticalSendVector
+{
+  readonly name: string;
+  readonly dataHex: string;
+  readonly texts: readonly string[];
 }
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
@@ -168,5 +180,32 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
       expect(got!.name).toBe(envelope.name);
       expect(HexUtil.bytesToHex(got!.data)).toBe(envelope.dataHex);
     }
+  });
+
+  it("Python の送信が QR に入れる文字を、Web の受信（FRAME）で読める", () => {
+    const merge = EnvelopeFormat.FRAME.createMerger([DataFormat.FILE.type]);
+    let result: MergeResult<FrameProgress> = { type: "skip" };
+
+    for(const text of vectors.opticalSend.texts)
+    {
+      result = merge(new TextEncoder().encode(text));
+      // block の大きさが食い違うと、全部 skip になり finish に着かない
+      expect(result.type).not.toBe("skip");
+      if(result.type === "finish")
+      {
+        break;
+      }
+    }
+
+    expect(result.type).toBe("finish");
+    if(result.type !== "finish")
+    {
+      return;
+    }
+    expect(result.dataType).toBe(DataFormat.FILE.type);
+    const got = DataFormat.FILE.decode(result.body);
+    expect(got).not.toBeNull();
+    expect(got!.name).toBe(vectors.opticalSend.name);
+    expect(HexUtil.bytesToHex(got!.data)).toBe(vectors.opticalSend.dataHex);
   });
 });

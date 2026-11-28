@@ -201,7 +201,7 @@ P2P は帯域が桁違いなので、大きいファイルや高速転送はこ�
 <li>カメラと P2P は hook に入れない。画面がカメラの映像からコマを拾って <code>useReader</code> の <code>read</code> に渡し、P2P は別にする（<code>useReader</code> は video を持たないので、ほかの hook と video を分け合える）。<code>read</code> は1コマ分の画像なら何でも受け取り（写真やスクリーンショットも読める）、最後まで読んだかどうかを返す（失敗しても、何も映らなくても true）。受信の区切りは <code>enabled</code> で、false にすると集めかけを捨てる（一時停止ではない）。<code>useReader</code> は読み取りの失敗を <code>error</code> に出し、読み取りは続ける。送信側には進み具合を出さない（噴水符号の絵は終わりなく新しく、何周目という区切りが無い）。</li>
 <li>P2P は photon-p2p に置く。<code>PeerChannel</code>（バイト列を順に欠けずに運ぶ通り道。つなぎ方は知らない）の上で、<code>PeerTransfer</code> が DataFormat の値を送り受けする（§11）。仲介サーバーでつなぐのは <code>PeerJsBroker</code>。2次元コードの封筒は使わず、受け取った本体は useReader と同じ <code>on</code> の受け持ちに、種類で渡す。</li>
 <li>依存は photon-react / photon-qr / photon-p2p → photon-core の一方向。各パッケージは自分の package.json に書いたものだけを import する（ESLint で検査。相対パスの import も禁止）。</li>
-<li>Python 版も同じ封書（§9）と QR への入れ方（base45）を使う。Python 版が送るのはファイル（<code>photon.file</code>）だけで、受け取るのもファイルだけ。送信の block サイズの既定も B=256 にそろえた。</li>
+<li>Python 版も同じ封書（§9）と QR への入れ方（base45）を使う。Python 版が送るのはファイル（<code>photon.file</code>）だけで、受け取るのもファイルだけ。送信の block サイズも B=256 にそろえて固定した（Web の受信は B=256 の封書しか読まないので、選べないようにしている）。</li>
 </ul>
 <h3>Web アプリの組み立て</h3>
 <p>3つの画面（QR の送信・受信、P2P）の見た目と置き場所をそろえる決まり。</p>

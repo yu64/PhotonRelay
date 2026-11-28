@@ -831,7 +831,7 @@ name = "photonrelay-parity"
 version = "0.1.0"
 source = { virtual = "parity" }
 dependencies = [
-    { name = "photonrelay" },
+    { name = "photonrelay", extra = ["optics"] },
 ]
 
 [package.dev-dependencies]
@@ -840,7 +840,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "photonrelay", editable = "client" }]
+requires-dist = [{ name = "photonrelay", extras = ["optics"], editable = "client" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest" }]

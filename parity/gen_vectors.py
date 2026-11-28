@@ -2,14 +2,14 @@
 
 複数の K（K=1・小・大）と多様な frame を固定の期待バイトとして出す。TS も Python も
 この固定ファイルに対して厳密一致を確かめるので、コーデックの変異（ミューテーション）を
-高確率で殺せる。純粋な frame/fountain のみ使うので opencv 等は不要。
+高確率で殺せる。送信の既定の block を optical から読むので、opencv 等も要る。
 """
 
 import json
 import os
 import random
 
-from photonrelay import envelope, frame, fountain
+from photonrelay import base45, envelope, frame, fountain, optical
 
 
 def _case(seed_src, size, block_size):
@@ -80,7 +80,33 @@ def main():
         for name in ["photon.file", "photon.text", "種類"]
     ]
 
-    out = {"cases": cases, "frames": frames, "envelopes": envelopes, "dataTypes": data_types}
+    # Python の送信（optical）が QR に入れる文字。既定の block で LT にし、frame にして
+    # base45 にする（qrio.encode が英数字モードで入れる文字）。Web の受信の FRAME の
+    # merger がこのまま読めるかを TS で確かめる。片方の block だけ変えると落ちる
+    send_rng = random.Random(7)
+    send_name = "送信.bin"
+    send_data = bytes(send_rng.getrandbits(8) for _ in range(600))
+    send_encoder = fountain.Encoder(envelope.wrap(send_name, send_data), optical.DEFAULT_SEND_BLOCK)
+    send_texts = []
+    for seed in range(send_encoder.k * 3 + 6):
+        packet = frame.Packet(
+            frame.FILE_DATA_TYPE,
+            0x5A5A,
+            seed,
+            send_encoder.k,
+            send_encoder.total_len,
+            send_encoder.symbol(seed),
+        )
+        send_texts.append(base45.encode(frame.encode(packet)))
+    optical_send = {"name": send_name, "dataHex": send_data.hex(), "texts": send_texts}
+
+    out = {
+        "cases": cases,
+        "frames": frames,
+        "envelopes": envelopes,
+        "dataTypes": data_types,
+        "opticalSend": optical_send,
+    }
     path = os.path.join(os.path.dirname(__file__), "vectors.json")
     with open(path, "w") as f:
         f.write(json.dumps(out))

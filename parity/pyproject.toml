@@ -4,7 +4,7 @@
 name = "photonrelay-parity"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["photonrelay"]
+dependencies = ["photonrelay[optics]"]  # 送信の既定の block を optical から読む（gen_vectors.py）
 
 [dependency-groups]
 dev = ["pytest"]
