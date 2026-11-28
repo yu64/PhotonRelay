@@ -3,7 +3,7 @@
 # dependencies = [
 #   "opencv-python",
 #   "pyzbar",
-#   "qrcode",
+#   "qrcode[pil]",
 #   "numpy",
 # ]
 # ///
