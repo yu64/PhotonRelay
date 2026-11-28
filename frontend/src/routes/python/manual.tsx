@@ -135,7 +135,7 @@ function ManualPage()
       </Step>
       <Step
         n={3}
-        title="表示された SHA-256 がこの値と一致したら、y を入力する"
+        title="表示された SHA-256 がこの値と一致するか確かめる"
       >
         <div className="rounded-lg bg-panel p-4">
           <HashText
@@ -145,7 +145,7 @@ function ManualPage()
             hasLabel={false}
           />
         </div>
-        <p className="mt-2 text-xs text-mute">y を入力すると、本体を展開します。一致しない場合は n を入力し、手順2からやり直してください。</p>
+        <p className="mt-2 text-xs text-mute">一致しない場合は実行せず、手順2からやり直してください。</p>
       </Step>
       <Step
         n={4}
