@@ -48,7 +48,7 @@ PART_TESTS = {
     "envelope": ["tests/test_envelope.py"],
     "base45": ["tests/test_base45.py"],
     "receiver": ["tests/test_receiver.py", "tests/test_console.py"],
-    "session": ["tests/test_t0_loopback.py"],
+    "session": ["tests/test_t0_loopback.py", "tests/test_session.py"],
 }
 
 # pytest-timeout の秒数。無限に回る変異（envelope.to_unique_path の "n += 0" など）を pytest が自分で止める
