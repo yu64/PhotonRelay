@@ -1,28 +1,7 @@
-"""セッション情報・方向・ハッシュ（設計書 §5, §8）。"""
+"""セッション識別子とハッシュ（設計書 §5, §8）。"""
 
-import enum
 import hashlib
 import secrets
-from dataclasses import dataclass
-
-
-class Direction(enum.Enum):
-    """転送方向。"""
-
-    DOWN = "down"  # 自由PC → 隔離PC
-    UP = "up"      # 隔離PC → 自由PC
-
-
-@dataclass(frozen=True)
-class Session:
-    """1転送＝1セッション分の情報。"""
-
-    session_id: int
-    direction: Direction
-    total_len: int
-    sha256: str
-    k: int
-    block_size: int
 
 
 def create_session_id():
