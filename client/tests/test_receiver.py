@@ -2,6 +2,8 @@
 
 import os
 
+import pytest
+
 from photonrelay import envelope, fountain, frame, qrio, receiver
 
 
@@ -134,3 +136,104 @@ def test_other_data_type_is_ignored():
     # 確認: 受け取らず、転送も始めない
     assert not done
     assert recv.decoder is None
+
+
+def _wire(session_id, seed, k, total_len, payload):
+    # CRC は正しいが、中身は好きに決めた封書を作る（細工した QR の代わり）
+    return frame.encode(
+        frame.Packet(frame.FILE_DATA_TYPE, session_id, seed, k, total_len, payload)
+    )
+
+
+@pytest.fixture
+def no_decoder(monkeypatch):
+    # 準備: デコーダを作ろうとしたら止める（巨大な配列を本当に作らせない）
+    calls = []
+
+    def decoder(k, total_len, *args):
+        calls.append((k, total_len))
+        raise AssertionError(f"デコーダを作った（k={k}, total_len={total_len}）")
+
+    monkeypatch.setattr(receiver.fountain, "Decoder", decoder)
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("k", "total_len", "payload_len"),
+    [
+        (0, 0, 128),  # k が 0
+        (0xFFFFFFFF, 0xFFFFFFFF, 1),  # k は total_len と合うが、上限を超える
+        (receiver.MAX_BLOCK_COUNT + 1, (receiver.MAX_BLOCK_COUNT + 1) * 16, 16),  # k だけ上限を超える
+        (
+            fountain.count_blocks(receiver.MAX_BODY_LENGTH + 1, 1024),
+            receiver.MAX_BODY_LENGTH + 1,
+            1024,
+        ),  # total_len だけ上限を超える
+        (5, 100, 128),  # k が total_len と食い違う
+        (1, 0, 0),  # payload が空
+    ],
+)
+def test_malformed_frames_are_counted_as_bad(no_decoder, k, total_len, payload_len):
+    # 準備
+    wire = _wire(3, 0, k, total_len, bytes(payload_len))
+    recv = receiver.Receiver()
+
+    # 実行
+    done = recv.feed(wire)
+
+    # 確認: 落ちず、デコーダも作らず、不正として数える
+    assert done is False
+    assert no_decoder == []
+    assert recv.decoder is None
+    assert recv.reads_bad == 1
+    assert "不正 1" in recv.status_text()
+
+
+def _same_k_block(total_len, block_size):
+    # block の数（k）が同じになる、別の block の大きさを探す
+    k = fountain.count_blocks(total_len, block_size)
+    for other in range(block_size - 1, 0, -1):
+        if fountain.count_blocks(total_len, other) == k:
+            return other
+    raise AssertionError("見つからない")
+
+
+def _intruders(kind, total_len, session_id):
+    # 同じ session_id の、長さの食い違う別の送信の封書
+    if kind == "payload":
+        # k と total_len は同じで、payload の長さだけ違う
+        block = _same_k_block(total_len, 128)
+        encoder = fountain.Encoder(os.urandom(total_len), block)
+    elif kind == "total_len":
+        # block は同じで、total_len（と k）が違う
+        encoder = fountain.Encoder(os.urandom(total_len + 1000), 128)
+    else:
+        # block は同じで、k だけ同じに見え total_len が少し違う
+        encoder = fountain.Encoder(os.urandom(total_len - 1), 128)
+    return [
+        _wire(session_id, seed, encoder.k, encoder.total_len, encoder.symbol(seed))
+        for seed in range(1000, 1060)
+    ]
+
+
+@pytest.mark.parametrize("kind", ["payload", "total_len", "total_len_same_k"])
+def test_mismatched_frames_in_same_session_are_counted_as_bad(kind):
+    # 準備: 受けている転送と同じ session_id の、長さの食い違う封書が混ざる
+    data = os.urandom(3000)
+    wires = _wires(data, "s1.zip", 7, 128, range(400))
+    total_len = len(envelope.wrap("s1.zip", data))
+    intruders = _intruders(kind, total_len, 7)
+    recv = receiver.Receiver()
+
+    # 実行
+    for wire in wires[:5]:
+        recv.feed(wire)
+    for wire in intruders:
+        recv.feed(wire)
+    for wire in wires[5:]:
+        if recv.feed(wire):
+            break
+
+    # 確認: 落ちず、食い違う封書は不正として数えて捨て、元の転送が正しく戻る
+    assert recv.reads_bad == len(intruders)
+    assert recv.result() == ("s1.zip", data)

@@ -2,6 +2,8 @@
 
 - session_id が変わったら新しい転送とみなし、デコーダを作り直す
 - 同じ seed の重複は捨てる（復号に効くのはユニーク枚数だけ）
+- 正しい送信から出てこない形の封書（k・total_len・payload の長さが合わない、上限を超える）と、
+  同じ session_id なのに k・total_len・payload の長さが食い違う封書は、不正として数えて捨てる
 - CRC 不正・重複・速度を数えて、詰まりの原因を見えるようにする
 カメラや画面は optical 側が受け持ち、ここは生バイトを受け取るだけにする。
 """
@@ -9,6 +11,13 @@
 import time
 
 from . import envelope, fountain, frame
+
+# 受け取る本体の大きさと block の数（k）の上限。Web の受信（photon-core の FrameEnvelopeFormat）と同じ。
+# 封書のヘッダの k と total_len からデコーダの入れ物を作るので、上限が無いと、
+# CRC を正しく付けて細工した1枚の QR で巨大な配列を作らされ、固まるか MemoryError になる。
+# Web との一致は parity/ で見る
+MAX_BODY_LENGTH = 16 * 1024 * 1024
+MAX_BLOCK_COUNT = 65536
 
 
 class Receiver:
@@ -41,17 +50,28 @@ class Receiver:
         # ファイル以外の種類（Web 側の文字など）は受け取らない
         if packet.data_type != frame.FILE_DATA_TYPE:
             return False
+        if not is_well_formed(packet):
+            self.reads_bad += 1  # 正しい送信から出てこない形（細工した QR など）
+            return False
         if self.decoder is None or packet.session_id != self.session_id:
             self.reset()
             self.session_id = packet.session_id
             self.decoder = fountain.Decoder(packet.k, packet.total_len)
+            self.symbol_bytes = len(packet.payload)
+        # 同じ session_id でも、長さの食い違う封書は別の送信（番号がたまたま同じ）なので使わない。
+        # k は total_len と payload の長さから決まるので、この2つを見れば足りる
+        if (
+            packet.total_len != self.decoder.total_len
+            or len(packet.payload) != self.symbol_bytes
+        ):
+            self.reads_bad += 1
+            return False
         self.reads_ok += 1
         if packet.seed in self.seen_seeds:
             self.dup_reads += 1
             return False
         if self.start_t is None:
             self.start_t = self._clock()
-            self.symbol_bytes = len(packet.payload)
         self.seen_seeds.add(packet.seed)
         self.decoder.add_symbol(packet.seed, packet.payload)
         return self.is_done()
@@ -106,6 +126,19 @@ class Receiver:
         if not self.is_done():
             raise RuntimeError("まだ復元できていない")
         return envelope.unwrap(self.decoder.result())
+
+
+def is_well_formed(packet):
+    # 正しい送信から出てくる形か（Web の FrameEnvelopeFormat の isWellFormed と同じ考え方）。
+    # Web は封筒の block の大きさを決めて読むが、ここは最初の封書の payload の長さに合わせるので、
+    # payload は空でなければよい。k は total_len と payload の長さから決まり、どちらも上限の中にある
+    block_size = len(packet.payload)
+    return (
+        block_size >= 1
+        and packet.total_len <= MAX_BODY_LENGTH
+        and packet.k <= MAX_BLOCK_COUNT
+        and packet.k == fountain.count_blocks(packet.total_len, block_size)
+    )
 
 
 def to_rate_text(bytes_per_sec):

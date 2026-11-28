@@ -18,6 +18,12 @@ DEFAULT_C = 0.1
 DEFAULT_DELTA = 0.5
 
 
+def count_blocks(total_len, block_size):
+    # 本体を block_size ずつに切ったときの block の数（Web の countBlocks と同じ）。
+    # 空の本体でも block は1つにする
+    return max(1, math.ceil(total_len / block_size))
+
+
 def estimate_need(k):
     # 復元に要るユニーク枚数の目安（Web の estimateNeed と同じ式）。
     # 実測の中央値（K=10:1.50, 142:1.30, 1000:1.16, 3000:1.13）に合わせた近似で、上限ではない
@@ -127,7 +133,7 @@ class Encoder:
                  delta=DEFAULT_DELTA):
         self.total_len = len(data)
         self.block_size = block_size
-        self.k = max(1, math.ceil(self.total_len / block_size))
+        self.k = count_blocks(self.total_len, block_size)
         self._blocks = self._split(data, self.k, block_size)
         self._cdf = _build_cdf(self.k, c, delta)
 

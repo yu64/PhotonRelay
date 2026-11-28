@@ -38,8 +38,10 @@ export interface FrameProgress
 // 上限が無いと、細工した1枚の封書で巨大な配列を作らされ、画面が固まる。
 // 今の復号は k の2乗に比例して遅く、実用の上限は 1MB くらい。
 // なので、上限はそれより十分大きく、作る配列が小さく済む大きさにする。
-const MAX_BODY_LENGTH = 16 * 1024 * 1024;
-const MAX_BLOCK_COUNT = 65536;
+// Python の受信（receiver.MAX_BODY_LENGTH・MAX_BLOCK_COUNT）もこの値を使う。
+// Python の値とは parity/ のテストで照らし合わせる。
+export const MAX_BODY_LENGTH = 16 * 1024 * 1024;
+export const MAX_BLOCK_COUNT = 65536;
 
 // 送れる大きさの上限（バイト）。送る側が、送るもの（封筒に包む前）をこれで止める。
 // 今の復号は大きいほど急に遅くなり、1MB くらいが実用の上限（設計書 §10 の未決）。

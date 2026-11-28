@@ -13,7 +13,11 @@ import { DataFormat } from "photon-core/DataFormat";
 import { EnvelopeFormat } from "photon-core/EnvelopeFormat";
 import type { MergeResult } from "photon-core/EnvelopeFormat";
 import type { FrameProgress } from "photon-core/envelope/FrameEnvelopeFormat";
-import { MAX_SEND_LENGTH } from "photon-core/envelope/FrameEnvelopeFormat";
+import {
+  MAX_BLOCK_COUNT,
+  MAX_BODY_LENGTH,
+  MAX_SEND_LENGTH,
+} from "photon-core/envelope/FrameEnvelopeFormat";
 import { crc32 } from "photon-core/util/crc32";
 import * as HexUtil from "photonrelay-parity/HexUtil";
 
@@ -27,6 +31,9 @@ interface Vectors
   readonly opticalSend: OpticalSendVector;
   // Python の送信（optical）が送れる大きさの上限（バイト）。
   readonly maxSendLength: number;
+  // Python の受信（receiver）が受け取る本体の大きさ（バイト）と block の数（k）の上限。
+  readonly maxBodyLength: number;
+  readonly maxBlockCount: number;
   // CDF の境界の両側の u32 を引く seed の symbol（合計の丸めの違いを見る）。
   readonly cdfEdges: readonly FountainCase[];
 }
@@ -234,5 +241,13 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
     // 片方だけ変えると、Python の送信は Web の受信が固まる（または読み捨てる）大きさを送れてしまう
     expect(typeof MAX_SEND_LENGTH).toBe("number");
     expect(vectors.maxSendLength).toBe(MAX_SEND_LENGTH);
+  });
+
+  it("受け取る大きさと k の上限が、Web の受信と Python の受信で同じ", () => {
+    // 片方だけ変えると、片方だけが受け取る封書や、片方だけが巨大な配列を作らされる封書ができる
+    expect(typeof MAX_BODY_LENGTH).toBe("number");
+    expect(typeof MAX_BLOCK_COUNT).toBe("number");
+    expect(vectors.maxBodyLength).toBe(MAX_BODY_LENGTH);
+    expect(vectors.maxBlockCount).toBe(MAX_BLOCK_COUNT);
   });
 });

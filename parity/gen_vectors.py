@@ -9,7 +9,7 @@ import json
 import os
 import random
 
-from photonrelay import base45, envelope, frame, fountain, optical
+from photonrelay import base45, envelope, frame, fountain, optical, receiver
 
 
 def _case(seed_src, size, block_size):
@@ -167,6 +167,9 @@ def main():
         "opticalSend": optical_send,
         # Python の送信が送れる大きさの上限。TS で photon-core の値（Web の送信）と照らす
         "maxSendLength": optical.MAX_SEND_LENGTH,
+        # Python の受信が受け取る本体の大きさと k の上限。TS で photon-core の値（Web の受信）と照らす
+        "maxBodyLength": receiver.MAX_BODY_LENGTH,
+        "maxBlockCount": receiver.MAX_BLOCK_COUNT,
         # CDF の境界に当たる seed の symbol。合計の丸めの違いを TS と照らす
         "cdfEdges": [_cdf_edge(k, index) for k, index in _CDF_EDGES],
     }
