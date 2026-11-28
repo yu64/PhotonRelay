@@ -7,6 +7,9 @@ import type { SendContent } from "@/send/SendContent";
 import { DropZone } from "@/ui/DropZone";
 import { formatSize } from "@/util/FileUtil";
 
+const TOO_LARGE_MESSAGE = `大きすぎます（上限は ${formatSize(MAX_SEND_LENGTH)}）`;
+const UNREADABLE_MESSAGE = "読み込めませんでした（フォルダーは送れません）";
+
 interface Props
 {
   readonly content: SendContent | null;
@@ -20,17 +23,31 @@ interface Props
 export function ContentPicker({ content, onPick, onError }: Props)
 {
   const pick = (next: Promise<SendContent> | SendContent): void => {
-    void Promise.resolve(next).then((picked) => {
-      if(picked.bytes.length > MAX_SEND_LENGTH)
-      {
-        onError(`大きすぎます（上限は ${formatSize(MAX_SEND_LENGTH)}）`);
-        return;
-      }
-      onError(null);
-      onPick(picked);
-    });
+    void Promise.resolve(next).then(
+      (picked) => {
+        if(picked.bytes.length > MAX_SEND_LENGTH)
+        {
+          onError(TOO_LARGE_MESSAGE);
+          return;
+        }
+        onError(null);
+        onPick(picked);
+      },
+      // フォルダーや、選んだあとに消えたファイルなどは、読もうとすると reject する。
+      () => onError(UNREADABLE_MESSAGE)
+    );
+  };
+  // ファイルは、読む前に大きさを見る。大きいものを丸ごと読むと、メモリが足りずにタブが落ちるため。
+  const pickFile = (file: File): void => {
+    if(file.size > MAX_SEND_LENGTH)
+    {
+      onError(TOO_LARGE_MESSAGE);
+      return;
+    }
+    pick(fromFile(file));
   };
   const onPasted = useEffectEvent((pasted: Promise<SendContent> | SendContent) => pick(pasted));
+  const onPastedFile = useEffectEvent((file: File) => pickFile(file));
   // 貼り付けは画面のどこでも受ける。
   useEffect(() => {
     const onPaste = (event: ClipboardEvent): void => {
@@ -38,7 +55,7 @@ export function ContentPicker({ content, onPick, onError }: Props)
       const text = event.clipboardData?.getData("text/plain") ?? "";
       if(file != null)
       {
-        onPasted(fromFile(file));
+        onPastedFile(file);
       }
       else if(text !== "")
       {
@@ -54,7 +71,7 @@ export function ContentPicker({ content, onPick, onError }: Props)
         const file = files[0];
         if(file != null)
         {
-          pick(fromFile(file));
+          pickFile(file);
         }
       }}
     >
