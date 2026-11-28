@@ -20,7 +20,7 @@ photon-relay/
 │  ├─ photonrelay/   frame / fountain / qrio / session / optical
 │  ├─ client.py（uv 入口）, iso/（stage-0 / stage-1）
 │  └─ tests/   pytest
-├─ fixtures/   parity 用ベクタ（gen_vectors.py が生成）
+├─ parity/     TS↔Python のバイト一致のテストと、その基準の値（vectors.json と gen_vectors.py）
 └─ docs/       design.html, bootstrap.md
 ```
 
@@ -47,14 +47,15 @@ photon（TypeScript）:
 ```
 npm run typecheck    # photon の全パッケージ
 npm run lint         # ESLint（package.json に無い import・相対パスの import を禁止）
-npm test             # Vitest（photon-core の単体＋parity、photon-qr の読み戻し、photon-react の hook）
+npm test             # Vitest（photon-core の単体、parity、photon-qr の読み戻し、photon-react の hook）
 npm run mutation     # Stryker（photon-core の実装の全ファイルのミューテーション）
 ```
 
-parity（TS↔Python のバイト一致）は、先に Python でベクタを生成する:
+parity（TS↔Python のバイト一致）の基準の値は、形式を変えたときだけ Python で作り直す:
 
 ```
-python client/tool/gen_vectors.py        # fixtures/vectors.json
+npm run gen:vectors                      # parity/vectors.json
+uv run --package photonrelay-parity pytest parity   # Python 側の parity
 ```
 
 Python クライアント:

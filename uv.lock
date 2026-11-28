@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "photonrelay",
+    "photonrelay-parity",
 ]
 
 [[package]]
@@ -824,6 +825,25 @@ requires-dist = [
     { name = "qrcode", extras = ["pil"], marker = "extra == 'optics'" },
 ]
 provides-extras = ["optics", "dev"]
+
+[[package]]
+name = "photonrelay-parity"
+version = "0.1.0"
+source = { virtual = "parity" }
+dependencies = [
+    { name = "photonrelay" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "photonrelay", editable = "client" }]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest" }]
 
 [[package]]
 name = "pillow"

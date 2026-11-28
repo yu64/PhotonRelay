@@ -3,11 +3,13 @@
   "_comment": "photon-core の実装のファイルを全部ミューテーション対象にする。テストと設定、出し直すだけの index.ts は外す。型だけのファイルはミュータントが出ないので含めてよい。",
   "packageManager": "npm",
   "testRunner": "vitest",
-  "vitest": { "configFile": "vitest.config.ts" },
+  "_vitest_comment": "parity/ のパリティテストも動かすため、ミューテーション用の設定を使う。",
+  "vitest": { "configFile": "vitest.mutation.config.ts" },
   "mutate": [
     "**/*.ts",
     "!tests/**",
     "!vitest.config.ts",
+    "!vitest.mutation.config.ts",
     "!index.ts"
   ],
   "reporters": ["progress", "clear-text"],

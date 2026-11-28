@@ -1,0 +1,16 @@
+# Python（photonrelay）が TS（photon-core）とバイト一致するかのテストと、その基準の値を作るスクリプト。
+# パッケージとしては作らない（テストとスクリプトだけ）。
+[project]
+name = "photonrelay-parity"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["photonrelay"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+photonrelay = { workspace = true }

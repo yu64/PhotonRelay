@@ -1,5 +1,5 @@
 // TS コーデックが Python（photonrelay）とバイト一致するかの検証（ゴールデン）。
-// fixtures/vectors.json は `python client/tool/gen_vectors.py` で生成する。
+// vectors.json は parity/gen_vectors.py（npm run gen:vectors）で作る。
 // 固定ベクタに対して全フィールドを厳密検証することで、
 // ミューテーションを高確率で殺す。
 
@@ -11,9 +11,9 @@ import { LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import { DataFormat } from "photon-core/DataFormat";
 import { crc32 } from "photon-core/util/crc32";
-import * as HexUtil from "photon-core/tests/HexUtil";
+import * as HexUtil from "photonrelay-parity/HexUtil";
 
-// fixtures/vectors.json の形。
+// vectors.json の形。
 interface Vectors
 {
   readonly cases: readonly FountainCase[];
@@ -67,7 +67,7 @@ interface DataTypeVector
 }
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
-const vectorsPath = path.join(here, "..", "..", "..", "fixtures", "vectors.json");
+const vectorsPath = path.join(here, "vectors.json");
 const vectors: Vectors = JSON.parse(fs.readFileSync(vectorsPath, "utf8"));
 
 describe("Python とバイト一致するか（JS↔Python）", () => {

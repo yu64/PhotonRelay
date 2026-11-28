@@ -1,4 +1,4 @@
-"""JS/Python 共通の parity・ゴールデン検証ベクタを fixtures/vectors.json に書き出す。
+"""JS/Python 共通の parity・ゴールデン検証ベクタを、このフォルダの vectors.json に書き出す。
 
 複数の K（K=1・小・大）と多様な frame を固定の期待バイトとして出す。TS も Python も
 この固定ファイルに対して厳密一致を確かめるので、コーデックの変異（ミューテーション）を
@@ -8,9 +8,6 @@
 import json
 import os
 import random
-import sys
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from photonrelay import envelope, frame, fountain
 
@@ -84,8 +81,7 @@ def main():
     ]
 
     out = {"cases": cases, "frames": frames, "envelopes": envelopes, "dataTypes": data_types}
-    path = os.path.join(os.path.dirname(__file__), "..", "..", "fixtures", "vectors.json")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    path = os.path.join(os.path.dirname(__file__), "vectors.json")
     with open(path, "w") as f:
         f.write(json.dumps(out))
     total = sum(len(c["fountain"]) for c in cases)

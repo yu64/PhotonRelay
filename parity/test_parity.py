@@ -1,4 +1,4 @@
-"""fixtures/vectors.json（固定ゴールデン）に対する照合。
+"""vectors.json（固定ゴールデン）に対する照合。
 
 Python 実装がこの固定バイト列を再現するかを確かめる。ミューテーションで実装を
 変えるとベクタと食い違うので、コーデックの変異を高確率で殺せる。
@@ -9,7 +9,7 @@ import os
 
 from photonrelay import envelope, frame, fountain
 
-_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "fixtures", "vectors.json")
+_PATH = os.path.join(os.path.dirname(__file__), "vectors.json")
 with open(_PATH) as _f:
     V = json.load(_f)
 

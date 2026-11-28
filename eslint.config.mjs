@@ -20,6 +20,7 @@ export default [
       "frontend/vitest.config.ts",
       "frontend/e2e/**/*.ts",
       "frontend/playwright.config.ts",
+      "parity/**/*.ts",
     ],
     languageOptions: { parser: tseslint.parser },
     plugins: { "import-x": importX, "@stylistic": stylistic, local },

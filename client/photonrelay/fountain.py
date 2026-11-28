@@ -3,7 +3,7 @@
 レートレス符号なので、任意の K(1+ε) 個の symbol が揃えば元データを復元できる。
 エンコーダとデコーダは決定的な PRNG(seed) を共有し、各 symbol が XOR した
 source block の集合を seed から再現する。Web（TS 版）とバイト一致させるため、
-PRNG と分布は仕様で固定し、fixtures/vectors.json で両側を照合する。
+PRNG と分布は仕様で固定し、parity/vectors.json で両側を照合する。
 """
 
 import math
