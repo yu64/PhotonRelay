@@ -26,6 +26,8 @@ DEFAULT_SEND_BLOCK = 256
 # 16MiB を超えると Web の受信は全部の封書を黙って読み捨てる。一致は parity/ で見る
 MAX_SEND_LENGTH = 1024 * 1024
 STATUS_INTERVAL = 0.5     # 進捗表示の間隔（秒）
+CAMERA_FAIL_LIMIT = 100   # 続けてこの回数より多く読めなければ、カメラが止まったとみなす
+REOPEN_WAIT = 1.0         # カメラを開き直す前に空ける間（秒）
 FALLBACK_FILE_NAME = "result.bin"  # 保存できなかったときに保存し直す名前
 STOP_KEYS = (ord("q"), 27)  # q と Esc
 STOP_HELP = "q か Esc を押すか、窓を閉じると止まる。"
@@ -58,6 +60,7 @@ def receive(out_path, cam_index, width, height):
     cv2.namedWindow(window, cv2.WINDOW_NORMAL)
     recv = receiver.Receiver()
     fail = 0
+    has_read = False
     last_status = 0.0
     print(STOP_HELP)
     try:
@@ -65,13 +68,28 @@ def receive(out_path, cam_index, width, height):
             ok, raw_frame = cap.read()
             if not ok:
                 fail += 1
-                if fail > 100:
-                    raise RuntimeError(
-                        "カメラからフレームを取得できない。"
-                        "他アプリが使用中か、--cam の番号が違う可能性がある"
-                    )
+                if fail > CAMERA_FAIL_LIMIT:
+                    # 最初から読めないなら番号違いなどなので止める（終了コード 1）
+                    if not has_read:
+                        sys.exit(
+                            "カメラからフレームを取得できない。"
+                            "他アプリが使用中か、--cam の番号が違う可能性がある。"
+                        )
+                    # 途中で止まったなら、集めかけ（recv）は残したまま開き直して続ける
+                    print()
+                    print("カメラが止まった。開き直す…")
+                    cap.release()
+                    time.sleep(REOPEN_WAIT)
+                    cap = _open_camera(cam_index, width, height)
+                    fail = 0
+                # 読めないあいだも窓のイベントを回し、q・Esc・× で止められるようにする
+                if _is_stopped(window, cv2.waitKey(1) & 0xFF):
+                    print()
+                    print("中断した。")
+                    return
                 continue
             fail = 0
+            has_read = True
             gray = cv2.cvtColor(raw_frame, cv2.COLOR_BGR2GRAY)
             found = qrio.decode_all(gray)
             for raw in found:

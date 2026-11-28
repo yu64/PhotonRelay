@@ -70,6 +70,7 @@ uv run client/client.py send --in file.bin            # 送信中に 1/2/3・+/-
 `uv run relay.py receive` / `uv run relay.py send --in ファイル名` で動かす。
 q か Esc を押すか、窓を閉じると止まる。
 送れる大きさには Web の送信と同じ上限があり、超えると送らずに止まる（設計書 §10）。
+受信の途中でカメラが止まったら、集めかけを残したまま開き直して続きから集める（設計書 §13）。
 
 Linux と macOS では、別に zbar が要る（`apt install libzbar0` / `brew install zbar`）。
 
