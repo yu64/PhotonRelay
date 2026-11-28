@@ -3,7 +3,7 @@ import * as Photon from "photon";
 import type { FileContent, PeerChannel, PeerProgress, ReadListener } from "photon";
 import { formatSize } from "@/util/FileUtil";
 
-// IDLE は仲介サーバーにまだつないでいない。FAILED は仲介サーバーにつながらなかった。
+// IDLE は仲介サーバーにまだつないでいない。FAILED は仲介サーバーにつながらなかった（線が切れて戻らなかった）。
 export type PeerConnectionStatus
   = "IDLE" | "STARTING" | "FAILED" | "READY" | "CONNECTING" | "CONNECTED";
 
@@ -117,7 +117,17 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
         setError(null);
         accept.current(channel, connectedId);
       },
-      onError: setError,
+      onError: (brokerError) => {
+        setError(brokerError);
+        // つなぎ直すのを諦めて閉じていれば、FAILED にして、また start できるようにする。
+        const current = broker.current;
+        if(current?.isDestroyed === true)
+        {
+          close(current);
+        }
+      },
+      // つなぎ直せたら、切れていたあいだの失敗は消す。
+      onReconnect: () => setError(null),
     })
       .then((opened) => {
         // 待っているあいだに画面ごと閉じられていれば、捨てる。
@@ -142,6 +152,24 @@ export function usePeerConnection(listeners: readonly ReadListener[]): PeerState
       });
     opening.current = created;
     return created;
+  };
+
+  // 使えなくなった broker を手放して FAILED にする。つながっていた相手とも、もう送り受けできない。
+  const close = (closed: Photon.PeerJsBroker): void => {
+    if(broker.current !== closed)
+    {
+      return;
+    }
+    broker.current = null;
+    opening.current = null;
+    const closing = transfer.current;
+    transfer.current = null;
+    closing?.close();
+    setMyId(null);
+    setPeerId(null);
+    setPeerName(null);
+    setProgress(null);
+    setStatus("FAILED");
   };
 
   const start = (): void => {
