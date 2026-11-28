@@ -67,6 +67,9 @@ export function useSender<TContent, TProgress>(
   useEffect(() => {
     if(codes === null || !isRunning || !isValid)
     {
+      // 止めたら出していた絵を消す。残すと、また動かした最初の描画で
+      // 止める前の絵（同じ参照）をもう一度返し、使う側が新しい絵と数えてしまう。
+      setShown(null);
       return;
     }
     const show = (): void => {

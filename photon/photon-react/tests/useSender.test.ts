@@ -154,6 +154,25 @@ describe("useSender", () => {
     expect(result.current.sheet.map(sessionOf)).toEqual(first.map(sessionOf));
   });
 
+  it("止めてまた動かした直後の描画でも、止める前の絵は出さない", () => {
+    const rendered: (readonly SvgImage[])[] = [];
+    const { rerender } = render(
+      { content: "hello", isRunning: true, sheetSize: 2 },
+      (sheet) => rendered.push(sheet)
+    );
+    rerender({ content: "hello", isRunning: false, sheetSize: 2 });
+    const before = rendered.length;
+
+    rerender({ content: "hello", isRunning: true, sheetSize: 2 });
+
+    const after = rendered.slice(before);
+    expect(after.length).toBeGreaterThan(0);
+    for(const sheet of after)
+    {
+      expect(sheet.map(seedOf)).not.toEqual([0, 1]);
+    }
+  });
+
   it("同じ値で描き直しても、送信は作り直さない", () => {
     const { result, rerender } = render({
       content: "hello",
