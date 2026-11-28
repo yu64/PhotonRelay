@@ -30,6 +30,9 @@ jobs:
       - run: npm ci
       # stage-1 の zip は client/ のファイルから作るので、チェックアウトしたものがそのまま入る。
       - run: npm --workspace photonrelay-frontend run build
+      # GitHub の画面では HTML の設計書がソースのまま出るので、Pages で読めるように一緒に置く。
+      # 設計書は外のファイルを読まない1枚の HTML なので、そのまま写せばよい。
+      - run: cp docs/design.html frontend/dist/design.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

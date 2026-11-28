@@ -2,7 +2,9 @@
 
 画面（出力）とカメラ（入力）だけの**光学チャネル（QR）**でエアギャップを越え、
 ネットにつながる端末どうしは **WebRTC の P2P** で速く運ぶ、2系統のファイル転送。
-詳しくは[設計書](docs/design.html)を参照。
+詳しくは設計書（`docs/design.html`）を参照。
+GitHub の画面では HTML のソースが出る。
+公開した Pages の `https://<ユーザー>.github.io/<リポジトリ>/design.html` か、clone した `docs/design.html` をブラウザで開いて読む。
 
 - **Web アプリ**：QR で送る・受ける、P2P で送る・受ける。ブラウザだけで動く。
 - **Python 版**：ブラウザを使えない隔離PC向け。uv とカメラがあれば、Web アプリと同じ形式で送受信できる。
@@ -47,7 +49,9 @@ npm run frontend                 # http://localhost:5181
 ```
 
 同じ LAN のスマホから開くときは https にする（カメラは https か localhost でしか使えない）。
-自分で署名した証明書を作ってから、https で立てる:
+自分で署名した証明書を作ってから、https で立てる。
+証明書は openssl で作るので、openssl に PATH が通っている必要がある
+（Windows なら Git for Windows に付いてくる。`C:\Program Files\Git\usr\bin` を PATH に足す）:
 
 ```
 npm --workspace photonrelay-frontend run cert
@@ -56,6 +60,12 @@ npm --workspace photonrelay-frontend run dev:https   # https://<PC の IP>:5181
 
 公開するときは、GitHub の Actions で「GitHub Pages に公開」を手で動かす
 （先に Settings → Pages の Source を「GitHub Actions」にする）。
+設計書（`docs/design.html`）も一緒に `design.html` として公開する。
+
+P2P は、相手を探すのに PeerJS の公開の仲介サーバー（`0.peerjs.com`）を使う。
+そこを通るのは、名乗った ID と、つなぐための情報（端末の IP アドレスを含む）だけで、ファイルの中身は通らない。
+中身は WebRTC で端末どうしが直接運ぶ。直接つながらないときは PeerJS の TURN サーバーが中継するが、暗号化されたまま通る。
+使うサーバーと、自分の PeerServer への替え方は設計書 §11。
 
 ### Python 版
 
@@ -78,9 +88,12 @@ Linux と macOS では、別に zbar が要る（`apt install libzbar0` / `brew 
 
 ## 開発・テスト
 
-TypeScript（photon・frontend・parity）:
+TypeScript（photon・frontend・parity）。
+E2E のブラウザは npm install では入らないので、`npm run e2e` の前に一度だけ入れる
+（Linux では OS のライブラリも要るので、最後に `--with-deps` を付ける）:
 
 ```
+npm --workspace photonrelay-frontend exec -- playwright install chromium   # E2E のブラウザ（最初に一度）
 npm run typecheck    # 型チェック
 npm run lint         # ESLint（書式、package.json に無い import と相対パスの import を禁止）
 npm test             # Vitest（photon の各パッケージ、frontend、parity、eslint-rules）
