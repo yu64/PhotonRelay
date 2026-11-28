@@ -30,6 +30,7 @@ class Receiver:
     def reset(self):
         # 転送単位の状態を初期化する
         self.decoder = None
+        self._need = None
         self.session_id = None
         self.seen_seeds = set()
         self.reads_ok = 0
@@ -86,7 +87,12 @@ class Receiver:
 
     def need(self):
         # 復元に要る枚数の目安（デコーダ未作成なら 0）
-        return fountain.estimate_need(self.decoder.k) if self.decoder else 0
+        # 数えるのに K に比例した時間がかかるので、転送ごとに1度だけ数える
+        if self.decoder is None:
+            return 0
+        if self._need is None:
+            self._need = fountain.estimate_need(self.decoder.k)
+        return self._need
 
     def elapsed(self):
         # 最初のユニーク受信からの経過秒

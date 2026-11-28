@@ -91,3 +91,14 @@ def test_cdf_matches_naive_sum():
     for k in ks:
         got = fountain._build_cdf(k, fountain.DEFAULT_C, fountain.DEFAULT_DELTA)
         assert got == _naive_cdf(k, fountain.DEFAULT_C, fountain.DEFAULT_DELTA), k
+
+
+def test_estimate_need_matches_decode():
+    # 準備: K=1・ちょうど1枚・2枚・中・大の大きさ
+    sizes = [1, 256, 257, 3000, 20000]
+    for size in sizes:
+        # 実行: 中身を使って seed 0 から順に復号した枚数を数える
+        encoder, decoder, seed = _decode_all(os.urandom(size))
+        # 確認: 目安はその枚数と同じ（Web の countToComplete と同じ数え方）
+        assert decoder.is_done()
+        assert fountain.estimate_need(encoder.k) == seed, size

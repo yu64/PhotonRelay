@@ -7,7 +7,11 @@ import { describe, it, expect } from "vitest";
 import * as fs from "node:fs";
 import * as url from "node:url";
 import * as path from "node:path";
-import { LtEncoder, LtDecoder } from "photon-core/envelope/LubyTransform";
+import {
+  LtEncoder,
+  LtDecoder,
+  countToComplete,
+} from "photon-core/envelope/LubyTransform";
 import * as Letter from "photon-core/envelope/Letter";
 import { DataFormat } from "photon-core/DataFormat";
 import { EnvelopeFormat } from "photon-core/EnvelopeFormat";
@@ -36,6 +40,15 @@ interface Vectors
   readonly maxBlockCount: number;
   // CDF の境界の両側の u32 を引く seed の symbol（合計の丸めの違いを見る）。
   readonly cdfEdges: readonly FountainCase[];
+  // Python の送信と受信が出す、要る枚数の目安。
+  readonly completeCounts: readonly CompleteCountVector[];
+}
+
+// 要る枚数の目安の1件。
+interface CompleteCountVector
+{
+  readonly k: number;
+  readonly count: number;
 }
 
 // fountain の符号化の1件。
@@ -140,6 +153,16 @@ describe("Python とバイト一致するか（JS↔Python）", () => {
         // 合計の丸めが Python と違うと、この seed の次数が変わり別の block の XOR になる
         expect(HexUtil.bytesToHex(encoder.createSymbol(row.seed))).toBe(row.symbolHex);
       }
+    });
+  }
+
+  for(const row of vectors.completeCounts)
+  {
+    it(`要る枚数の目安が、Web の受信と Python で同じ（K=${row.k}）`, () => {
+      const count = countToComplete(row.k);
+
+      // 片方だけ変えると、同じ送信でも「目安 n枚」と Web の「約 n 枚」が食い違う
+      expect(count).toBe(row.count);
     });
   }
 

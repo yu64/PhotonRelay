@@ -38,6 +38,8 @@ _MIX2 = 0x94D049BB133111EB
 # 合計の丸めが Python 3.12 以降の sum()（補償付き加算）と素朴な加算とで違い、
 # CDF の1要素が 1 ずれる K と、その要素の番号（K<3000 で確かめた中の2つ）
 _CDF_EDGES = [(577, 213), (1037, 725)]
+# 要る枚数の目安を照らす K。K=1・小・中・大と、Python の送信の上限の K（1 MiB を 256 B で割った数と封筒の分）
+_COMPLETE_COUNT_KS = [1, 2, 10, 63, 142, 1000, 4097]
 # そのときの block の大きさ。別の block の XOR がたまたま同じバイトにならない長さにする
 _EDGE_BLOCK = 8
 
@@ -172,6 +174,10 @@ def main():
         "maxBlockCount": receiver.MAX_BLOCK_COUNT,
         # CDF の境界に当たる seed の symbol。合計の丸めの違いを TS と照らす
         "cdfEdges": [_cdf_edge(k, index) for k, index in _CDF_EDGES],
+        # 要る枚数の目安（Python の送信と受信が出す「目安 n枚」）。TS で countToComplete と照らす
+        "completeCounts": [
+            {"k": k, "count": fountain.estimate_need(k)} for k in _COMPLETE_COUNT_KS
+        ],
     }
     path = os.path.join(os.path.dirname(__file__), "vectors.json")
     with open(path, "w") as f:

@@ -24,10 +24,37 @@ def count_blocks(total_len, block_size):
     return max(1, math.ceil(total_len / block_size))
 
 
-def estimate_need(k):
-    # 復元に要るユニーク枚数の目安（Web の estimateNeed と同じ式）。
-    # 実測の中央値（K=10:1.50, 142:1.30, 1000:1.16, 3000:1.13）に合わせた近似で、上限ではない
-    return math.ceil(k * (1 + 0.87 * k ** -0.24))
+def estimate_need(k, c=DEFAULT_C, delta=DEFAULT_DELTA):
+    # 復元に要るユニーク枚数の目安。seed 0 から順に入れたとき、何枚で揃うか。
+    # どの block を XOR するかは seed と k だけで決まるので、中身を使わず block の番号だけで
+    # peeling をなぞって数える（Web の LubyTransform の countToComplete と同じ数え方。parity/ で照らす）。
+    # 飛び飛びに読むと前後するので、上限ではない
+    cdf = _build_cdf(k, c, delta)
+    decoded = [False] * k
+    # block ごとに、それを未知として含む symbol
+    waiting = [[] for _ in range(k)]
+    count = 0
+    seed = 0
+    while True:
+        unknown = {i for i in _selection(seed, k, cdf) if not decoded[i]}
+        for i in unknown:
+            waiting[i].append(unknown)
+        queue = [unknown] if len(unknown) == 1 else []
+        while queue:
+            symbol = queue.pop()
+            if len(symbol) != 1:
+                continue
+            i = next(iter(symbol))
+            decoded[i] = True
+            count += 1
+            for other in waiting[i]:
+                other.discard(i)
+                if len(other) == 1:
+                    queue.append(other)
+            waiting[i] = []
+        if count == k:
+            return seed + 1
+        seed += 1
 
 
 # =============================================================================

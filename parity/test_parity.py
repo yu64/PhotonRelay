@@ -93,3 +93,9 @@ def test_receive_limit_golden():
     # 確認: 受け取る本体の大きさと k の上限が固定ベクタと一致する（TS の側は photon-core の値と照らす）
     assert receiver.MAX_BODY_LENGTH == V["maxBodyLength"]
     assert receiver.MAX_BLOCK_COUNT == V["maxBlockCount"]
+
+
+def test_complete_count_golden():
+    # 確認: 要る枚数の目安が固定ベクタと一致する（TS の側は countToComplete と照らす）
+    for row in V["completeCounts"]:
+        assert fountain.estimate_need(row["k"]) == row["count"]
