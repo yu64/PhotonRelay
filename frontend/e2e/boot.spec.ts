@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-// Python版の手順の画面（/python/manual）が流す QR を撮り、本物の stage-0（client/iso/stage0.py）に
+// Python版の手順の画面（/python/manual）が流す QR を撮り、本物の stage-0（client/boot/stage0.py）に
 // 偽のカメラ（e2e/fake_camera.py）で読ませる。SHA-256 が画面と一致し、zip を展開して、
 // relay.py が起動するかを見る。
 // uv を使うので、uv が無ければ飛ばす。初回は uv がライブラリを入れるのでネットにつなぐ。
@@ -33,10 +33,10 @@ test("手順の画面の QR から、stage-0 が本体を戻して relay.py が�
   const root = path.dirname(test.info().config.configFile ?? "");
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "photonrelay-boot-"));
   const frames = path.join(work, "frames");
-  const pc = path.join(work, "iso-pc");
+  const pc = path.join(work, "receiver");
   await fs.mkdir(frames);
   await fs.mkdir(pc);
-  await fs.copyFile(path.join(root, "..", "client", "iso", "stage0.py"), path.join(pc, "boot.py"));
+  await fs.copyFile(path.join(root, "..", "client", "boot", "stage0.py"), path.join(pc, "boot.py"));
   await page.clock.install();
   await page.goto("/#/python/manual");
   const expected = await readShownSha256(page);

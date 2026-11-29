@@ -1,4 +1,4 @@
-"""手で打つ stage-0（iso/stage0.py）が、QR の断片から zip を戻すこと（カメラ無し）。
+"""手で打つ stage-0（boot/stage0.py）が、QR の断片から zip を戻すこと（カメラ無し）。
 
 cv2.VideoCapture を、決めた順に QR の絵を返す偽物に差し替えて、本物のスクリプトを runpy で動かす。
 窓は出さない。
@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 import qrcode
 
-STAGE0 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "iso", "stage0.py")
+STAGE0 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "boot", "stage0.py")
 
 
 class _Exhausted(Exception):

@@ -43,7 +43,7 @@ describe("toBootFiles", () => {
   });
 
   it("dir が空なら、ファイル名だけにする", () => {
-    expect(toBootFiles("", { "/client/iso/relay.py": "r" })).toEqual({ "relay.py": "r" });
+    expect(toBootFiles("", { "/client/boot/relay.py": "r" })).toEqual({ "relay.py": "r" });
   });
 });
 
@@ -59,7 +59,7 @@ describe("BOOT_BUNDLE", () => {
 });
 
 describe("STAGE0_LINES", () => {
-  it("client/iso/stage0.py を行ごとに持つ", () => {
+  it("client/boot/stage0.py を行ごとに持つ", () => {
     expect(STAGE0_LINES[0]).toMatch(/^import base64/);
     expect(STAGE0_LINES.at(-1)).not.toBe("");
     expect(STAGE0_LINES.some((line) => line.includes("\r"))).toBe(false);

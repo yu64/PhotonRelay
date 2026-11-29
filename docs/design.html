@@ -122,7 +122,7 @@
 ├─ frontend/                             # Webアプリ（Vite＋React）、tests/（Vitest）、e2e/（Playwright）
 ├─ client/                               # Python 版
 │  ├─ photonrelay/   frame / fountain / base45 / envelope / receiver / session / qrio / optical
-│  ├─ client.py（uv の入口）, iso/（stage0.py / relay.py）
+│  ├─ client.py（uv の入口）, boot/（stage0.py / relay.py）
 │  ├─ tests/   pytest
 │  └─ tool/mutation.py                   # cosmic-ray を部品ごとに写しで流す
 ├─ parity/                               # TS↔Python のバイト一致（npm と uv の両方のワークスペース）
@@ -232,11 +232,11 @@
 <p>ファイルを持ち込めない端末では Python 版もカメラで受けるので、それを受ける最初の一歩は手打ちになる。</p>
 <p>仕組みとうまくいかないときは <code>docs/bootstrap.md</code>。</p>
 <ul>
-<li>stage-0（<code>client/iso/stage0.py</code>）：手で打つ短いコード。<br>QR を集め、base64 を戻し、SHA-256 を出して zip を展開する。</li>
+<li>stage-0（<code>client/boot/stage0.py</code>）：手で打つ短いコード。<br>QR を集め、base64 を戻し、SHA-256 を出して zip を展開する。</li>
 <li>stage-0 の処理は最小限にする（守りは、QR 以外を読まないことと、読めなかったコマを飛ばすことだけ）。<br>形式の違う QR が映ると落ちる。</li>
 <li>ただし詰めすぎると打ち間違えるので、空白・1行1文・読める名前の普通の書き方にする。</li>
 <li>QR の中身は <code>&lt;番号&gt;|&lt;総数&gt;|&lt;base64 の断片&gt;</code>（<code>boot/IndexedEnvelopeFormat</code>）。<br>stage-0 が標準ライブラリだけで戻せるよう、LT も base45 も使わない。</li>
-<li>本体（stage-1）は <code>photonrelay/*.py</code> と <code>iso/relay.py</code> の zip で、<code>BOOT_FORMAT</code> にそのまま入れる。</li>
+<li>本体（stage-1）は <code>photonrelay/*.py</code> と <code>boot/relay.py</code> の zip で、<code>BOOT_FORMAT</code> にそのまま入れる。</li>
 <li>zip は <code>boot/BootBundle</code> が作る。<br>日時を固定し、改行を LF にそろえ、名前の順に入れるので、同じファイルならどこで作っても同じ SHA-256 になる。</li>
 <li>stage-0 が出す SHA-256 を手順の画面の値と見比べ、一致するまで relay.py を動かさない。</li>
 </ul>

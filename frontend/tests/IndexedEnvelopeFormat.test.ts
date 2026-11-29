@@ -21,7 +21,7 @@ function encode(text: string): Uint8Array
   return new TextEncoder().encode(text);
 }
 
-// client/iso/stage0.py と同じ読み方。
+// client/boot/stage0.py と同じ読み方。
 // qr.data.decode().split("|", 2) で番号・全部の数・断片に分け、全部の数だけ揃ったら
 // 番号の順につないで base64 を戻す。
 function readLikeStage0(texts: readonly string[]): Uint8Array

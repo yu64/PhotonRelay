@@ -10,7 +10,7 @@
 
 ## 仕組み
 
-- stage-0 は [client/iso/stage0.py](../client/iso/stage0.py)。処理は最小限に絞ってある。
+- stage-0 は [client/boot/stage0.py](../client/boot/stage0.py)。処理は最小限に絞ってある。
 - QR の中身は `番号|総数|base64 の断片`。番号の順に繰り返し流す。
 - stage-0 は断片が全部そろうと、SHA-256 を出してから zip を展開する。
 - 出た SHA-256 を、手順の画面に出る値と見比べる。一致するまで relay.py を動かさない。

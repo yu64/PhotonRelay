@@ -54,13 +54,13 @@ const PACKAGE_SOURCES = import.meta.glob<string>("@client/photonrelay/*.py", {
   eager: true,
 });
 
-const RELAY_SOURCES = import.meta.glob<string>("@client/iso/relay.py", {
+const RELAY_SOURCES = import.meta.glob<string>("@client/boot/relay.py", {
   query: "?raw",
   import: "default",
   eager: true,
 });
 
-const STAGE0_SOURCES = import.meta.glob<string>("@client/iso/stage0.py", {
+const STAGE0_SOURCES = import.meta.glob<string>("@client/boot/stage0.py", {
   query: "?raw",
   import: "default",
   eager: true,
@@ -75,7 +75,7 @@ export const BOOT_BUNDLE = createBootBundle({
 // ダウンロードするときの名前。展開すると relay.py と photonrelay/ が出てくる。
 export const BOOT_BUNDLE_NAME = "photonrelay.zip";
 
-// 受ける側で手で打つ stage-0 のコード（client/iso/stage0.py）。行ごとに分けておく。
+// 受ける側で手で打つ stage-0 のコード（client/boot/stage0.py）。行ごとに分けておく。
 export const STAGE0_LINES: readonly string[] = toLf(Object.values(STAGE0_SOURCES)[0] ?? "")
   .replace(/\n$/, "")
   .split("\n");
