@@ -1,5 +1,6 @@
-"""QRの描画(qrcode)と復号(zxing-cpp)（設計書 §5, §9, §12）。
+"""QRの描画と復号(zxing-cpp)（設計書 §5, §9, §12）。
 
+QR の画像は numpy のグレースケール（白 255・黒 0）で扱う。
 封書は base45 にして英数字モードで格納する（理由は base45.py）。
 base64 より 1 枚に入る量が 3 割ほど多い。
 Python 版が QR で運ぶのは FRAME の封書だけなので、base45 はここで掛ける。Web 側では
@@ -11,44 +12,19 @@ URL は文字のまま入る）。QR の上では、どちらも同じ英数字�
 import enum
 import math
 
-import qrcode
+import numpy as np
 import zxingcpp
-from PIL import Image
 
 from . import base45
-
-
-def _fix_zero_block():
-    # qrcode（8.2 で確認）の不具合を差し替えで直す。
-    # 誤り訂正のブロック1つ分のデータが全部 0 だと、Polynomial が先頭の 0 を
-    # 1つ落としきれずに残し、割り算で glog(0) の ValueError になる。
-    # base45 では、LT の最後のブロック（0 で埋めた部分）を含む封書で起きる。
-    # 先頭が 0 になるのは全部 0 のときだけで、その余り（誤り訂正）は全部 0 が正しい。
-    # 使う端末のライブラリを入れ替えられるとは限らないので、ここで直す。
-    polynomial = qrcode.base.Polynomial
-    if getattr(polynomial, "_photonrelay_fixed", False):
-        return
-    original = polynomial.__mod__
-
-    def mod(self, other):
-        if self[0] == 0:
-            return polynomial([0], 0)
-        return original(self, other)
-
-    polynomial.__mod__ = mod
-    polynomial._photonrelay_fixed = True
-
-
-_fix_zero_block()
 
 
 class Ecc(enum.Enum):
     """誤り訂正レベル。"""
 
-    L = qrcode.constants.ERROR_CORRECT_L
-    M = qrcode.constants.ERROR_CORRECT_M
-    Q = qrcode.constants.ERROR_CORRECT_Q
-    H = qrcode.constants.ERROR_CORRECT_H
+    L = "L"
+    M = "M"
+    Q = "Q"
+    H = "H"
 
 
 # 密度ラダー（低密度→高密度）。キャリブレーションで安定して通る最高密度を選ぶ
@@ -56,17 +32,14 @@ DENSITY_LADDER = [10, 13, 16, 20, 25]
 
 
 def encode(data, version=None, ecc=Ecc.M, box_size=8, border=4):
-    # 生バイトを base45 にし、英数字モードで QR 画像（PIL, グレースケール）を作る
-    payload = qrcode.util.QRData(base45.encode(data), mode=qrcode.util.MODE_ALPHA_NUM)
-    qr = qrcode.QRCode(
-        version=version,
-        error_correction=ecc.value,
-        box_size=box_size,
-        border=border,
-    )
-    qr.add_data(payload)
-    qr.make(fit=version is None)
-    return qr.make_image(fill_color="black", back_color="white").convert("L")
+    # 生バイトを base45 にし、QR 画像を作る（base45 の文字だけなので英数字モードになる）
+    # zxing-cpp は ECC の既定が L で、知らない引数を黙って無視するので、ec_level は必ず渡す
+    options = {"ec_level": ecc.value}
+    if version is not None:
+        options["version"] = version
+    barcode = zxingcpp.create_barcode(base45.encode(data), zxingcpp.BarcodeFormat.QRCode, **options)
+    image = np.array(zxingcpp.write_barcode_to_image(barcode, scale=box_size, add_quiet_zones=False))
+    return np.pad(image, border * box_size, constant_values=255)
 
 
 def encode_grid(datas, ecc=Ecc.M, box_size=8, border=4, gap_modules=2):
@@ -75,14 +48,15 @@ def encode_grid(datas, ecc=Ecc.M, box_size=8, border=4, gap_modules=2):
     images = [encode(d, ecc=ecc, box_size=box_size, border=border) for d in datas]
     cols = math.ceil(math.sqrt(len(images)))
     rows = math.ceil(len(images) / cols)
-    cell = max(img.size[0] for img in images)
+    cell = max(img.shape[0] for img in images)
     gap = gap_modules * box_size
-    sheet = Image.new("L", (cell * cols + gap * (cols - 1), cell * rows + gap * (rows - 1)), 255)
+    sheet = np.full((cell * rows + gap * (rows - 1), cell * cols + gap * (cols - 1)), 255, dtype=np.uint8)
     for idx, img in enumerate(images):
-        pad = (cell - img.size[0]) // 2  # セル内で中央寄せ
+        size = img.shape[0]
+        pad = (cell - size) // 2  # セル内で中央寄せ
         x = (idx % cols) * (cell + gap) + pad
         y = (idx // cols) * (cell + gap) + pad
-        sheet.paste(img, (x, y))
+        sheet[y:y + size, x:x + size] = img
     return sheet
 
 

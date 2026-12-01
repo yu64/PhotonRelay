@@ -98,7 +98,7 @@ export function readScriptMetadata(source: string): ScriptMetadata
   }
   const toml = block[1]!.replace(/^# ?/gm, "");
   const requiresPython = /^requires-python\s*=\s*"([^"]*)"/m.exec(toml);
-  // 中身の "qrcode[pil]" にも ] があるので、文字列の並びとして読む。
+  // ライブラリ名に extras（"name[extra]"）が付くと ] を含むので、文字列の並びとして読む。
   const dependencies = /^dependencies\s*=\s*\[((?:\s*"[^"]*"\s*,?)*)\s*\]/m.exec(toml);
   if(requiresPython === null || dependencies === null)
   {

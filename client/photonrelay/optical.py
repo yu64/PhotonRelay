@@ -14,7 +14,6 @@ import tempfile
 import time
 
 import cv2
-import numpy as np
 
 from . import envelope, fountain, frame, qrio, receiver, session
 
@@ -226,7 +225,7 @@ def send(in_path, fps, grid, ecc, box_size, full, name):
                 wires.append(frame.encode(packet))
                 seed += 1
             sheet = qrio.encode_grid(wires, ecc=ecc, box_size=box_size)
-            cv2.imshow(window, np.array(sheet))
+            cv2.imshow(window, sheet)
             # 描画にかかった時間を差し引いて、設定の間隔に近づける
             next_t += interval / 1000
             wait_ms = max(1, int((next_t - time.monotonic()) * 1000))

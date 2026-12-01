@@ -8,7 +8,6 @@ import os
 import sys
 
 import cv2
-import numpy as np
 import pytest
 
 from photonrelay import envelope, fountain, frame, optical, qrio
@@ -57,7 +56,7 @@ class _Encoded:
         return frame.encode(packet)
 
     def to_image(self, seed):
-        gray = np.array(qrio.encode(self.to_wire(seed)))
+        gray = qrio.encode(self.to_wire(seed))
         return cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
 
     def to_need(self):

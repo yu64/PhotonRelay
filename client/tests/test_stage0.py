@@ -16,7 +16,7 @@ import zipfile
 import cv2
 import numpy as np
 import pytest
-import qrcode
+import zxingcpp
 
 STAGE0 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "boot", "stage0.py")
 
@@ -39,8 +39,9 @@ class _FakeCamera:
 
 def _to_image(text):
     # 文字を QR の絵（BGR）にする
-    image = qrcode.make(text, border=4, box_size=4).convert("RGB")
-    return cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+    barcode = zxingcpp.create_barcode(text, zxingcpp.BarcodeFormat.QRCode)
+    image = np.array(zxingcpp.write_barcode_to_image(barcode, scale=4))
+    return cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
 
 
 def _make_zip(name, content):

@@ -3,7 +3,6 @@
 # dependencies = [
 #   "opencv-python",
 #   "zxing-cpp",
-#   "qrcode[pil]",
 #   "numpy",
 # ]
 # ///

@@ -88,7 +88,7 @@
 <li>光学では、送る側に画面が、受ける側にカメラが要る。</li>
 <li>ブラウザのある端末は Web アプリを、ブラウザを使えない端末は Python 版を使う。</li>
 <li>ファイルを持ち込めない端末にも、画面とカメラとキーボードがあれば Python 版を入れられる（§8）。</li>
-<li>Python 版の端末では opencv・zxing-cpp・qrcode・numpy が使えることを前提にする。<br>一覧の正は <code>relay.py</code> の宣言（§6）。</li>
+<li>Python 版の端末では opencv・zxing-cpp・numpy が使えることを前提にする。<br>一覧の正は <code>relay.py</code> の宣言（§6）。</li>
 <li>カメラの無い端末へは、光学では送れない。<br>カメラのある端末（スマホなど）で受け、P2P で渡す（§4、§11）。</li>
 <li>PC で確かめているのは Windows 11 だけ（§16）。</li>
 </ul>
@@ -357,7 +357,7 @@
 <li>Python の受信は、最初から1コマも読めなければ短いメッセージで止まる（<code>--cam</code> の番号違いも同じ）。</li>
 <li>途中で読めなくなったら、集めかけを残したまま約1秒おいてカメラを開き直し、続きから集める。</li>
 <li>カメラの解像度が低いと、密な QR を落とす。</li>
-<li>Python の qrcode は、誤り訂正のブロック1つ分のデータが全部 0 だと <code>glog(0)</code> で落ちる（8.2 で確認）。<br>base45 では、LT の最後のブロック（0 で埋めた部分）を含む封書で起きる。<br>Python 版の端末のライブラリは入れ替えられるとは限らないので、<code>qrio.py</code> で割り算を差し替えて直している。</li>
+<li>Python の zxing-cpp で QR を作るとき、誤り訂正の既定は L で、知らない引数は黙って無視される。<br><code>qrio.py</code> は <code>ec_level</code> を必ず渡し、作った QR の誤り訂正をテストで確かめている。</li>
 </ul>
 <hr />
 
