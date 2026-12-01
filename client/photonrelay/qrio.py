@@ -1,8 +1,7 @@
-"""QRの描画(qrcode)と復号(pyzbar)（設計書 §5, §9, §12）。
+"""QRの描画(qrcode)と復号(zxing-cpp)（設計書 §5, §9, §12）。
 
-生バイトのバイトモード格納はライブラリ都合で往復が安定しない（pyzbar の byte
-復号が環境依存で化ける）ため、封書は base45 にして英数字モードで格納する（理由は
-base45.py）。base64 より 1 枚に入る量が 3 割ほど多い。
+封書は base45 にして英数字モードで格納する（理由は base45.py）。
+base64 より 1 枚に入る量が 3 割ほど多い。
 Python 版が QR で運ぶのは FRAME の封書だけなので、base45 はここで掛ける。Web 側では
 FRAME の封筒が封書を base45 の文字にし、QR はその文字をそのまま入れる（URL の封筒の
 URL は文字のまま入る）。QR の上では、どちらも同じ英数字モードの base45 になる。
@@ -13,9 +12,8 @@ import enum
 import math
 
 import qrcode
+import zxingcpp
 from PIL import Image
-from pyzbar.pyzbar import ZBarSymbol
-from pyzbar.pyzbar import decode as _zbar_decode
 
 from . import base45
 
@@ -97,9 +95,9 @@ def decode(image):
 def decode_all(image):
     # 画像に写っている QR を全部復号して生バイトの一覧にする（読めない物は飛ばす）
     out = []
-    for symbol in _zbar_decode(image, symbols=[ZBarSymbol.QRCODE]):
+    for symbol in zxingcpp.read_barcodes(image, zxingcpp.BarcodeFormat.QRCode):
         try:
-            out.append(base45.decode(symbol.data.decode("ascii")))
+            out.append(base45.decode(symbol.text))
         except ValueError:
             continue
     return out

@@ -51,9 +51,6 @@ function ManualPage()
           Python の実行には uv を使います。前提として、次のライブラリが必要です。
         </p>
         <p className="mt-1 font-mono text-sub">{RELAY_METADATA.dependencies.join("　")}</p>
-        <p className="mt-1 text-sub">
-          Linux と macOS では、別に zbar も必要です（apt install libzbar0 / brew install zbar）。
-        </p>
       </section>
       <Step
         n={1}

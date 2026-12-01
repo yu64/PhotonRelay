@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "opencv-python",
-#   "pyzbar",
+#   "zxing-cpp",
 #   "qrcode[pil]",
 #   "numpy",
 # ]

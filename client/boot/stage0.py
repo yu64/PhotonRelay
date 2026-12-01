@@ -1,6 +1,6 @@
 import base64, hashlib, io, zipfile
 import cv2
-from pyzbar.pyzbar import ZBarSymbol, decode
+import zxingcpp
 
 camera = cv2.VideoCapture(0)
 chunks = {}
@@ -11,8 +11,8 @@ while len(chunks) < total:
         continue
     cv2.imshow("boot", frame)
     cv2.waitKey(1)
-    for qr in decode(frame, [ZBarSymbol.QRCODE]):
-        index, total, data = qr.data.decode().split("|", 2)
+    for qr in zxingcpp.read_barcodes(frame, zxingcpp.BarcodeFormat.QRCode):
+        index, total, data = qr.text.split("|", 2)
         total = int(total)
         chunks[int(index)] = data
 

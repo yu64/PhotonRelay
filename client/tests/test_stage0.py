@@ -10,6 +10,7 @@ import hashlib
 import io
 import os
 import runpy
+import sys
 import zipfile
 
 import cv2
@@ -88,6 +89,17 @@ def test_断片の順番がばらばらで重なっていても戻せる(monkeyp
 
     assert printed == [hashlib.sha256(raw).hexdigest()]
     assert (tmp_path / "hello.txt").read_bytes() == b"hello stage0" * 20
+
+
+def test_pyzbar_が無くても読める(monkeypatch, tmp_path):
+    raw = _make_zip("hello.txt", b"hello stage0")
+    texts = _to_texts(raw, 2)
+    monkeypatch.setitem(sys.modules, "pyzbar", None)
+    monkeypatch.setitem(sys.modules, "pyzbar.pyzbar", None)
+
+    printed = _run(monkeypatch, tmp_path, texts)
+
+    assert printed == [hashlib.sha256(raw).hexdigest()]
 
 
 def test_断片が揃うまでは終わらない(monkeypatch, tmp_path):

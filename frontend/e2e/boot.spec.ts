@@ -54,7 +54,7 @@ test("手順の画面の QR から、stage-0 が本体を戻して relay.py が�
   const camera = path.join(root, "e2e", "fake_camera.py");
   const stage0 = await run(
     "uv",
-    ["run", "--with", "opencv-python", "--with", "pyzbar", "python", camera, frames, "boot.py"],
+    ["run", "--with", "opencv-python", "--with", "zxing-cpp", "python", camera, frames, "boot.py"],
     { cwd: pc, env }
   );
   const relay = await run("uv", ["run", "relay.py", "--help"], { cwd: pc, env });

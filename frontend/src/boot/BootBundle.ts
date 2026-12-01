@@ -121,4 +121,4 @@ export const RELAY_COMMANDS: readonly string[] = [
 ];
 
 // stage-0（boot.py として保存したもの）を動かすコマンド。ここで使うライブラリは relay.py の宣言に含まれる。
-export const STAGE0_COMMAND = "uv run --with opencv-python --with pyzbar boot.py";
+export const STAGE0_COMMAND = "uv run --with opencv-python --with zxing-cpp boot.py";

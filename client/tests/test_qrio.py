@@ -1,6 +1,8 @@
 """QRの描画・復号の往復テスト（カメラ無し、生成画像で検証）。"""
 
+import importlib
 import os
+import sys
 
 import qrcode
 
@@ -38,6 +40,17 @@ def test_skips_non_base45_qr():
     image = qr.make_image().convert("L")
     # 実行・確認: 読まなかったことにする
     assert qrio.decode(image) is None
+
+
+def test_reads_without_pyzbar(monkeypatch):
+    # 準備: pyzbar が入っていない端末にする（読むのは zxing-cpp。OS に zbar を入れなくてよい）
+    monkeypatch.setitem(sys.modules, "pyzbar", None)
+    monkeypatch.setitem(sys.modules, "pyzbar.pyzbar", None)
+    monkeypatch.delitem(sys.modules, "photonrelay.qrio")
+    fresh = importlib.import_module("photonrelay.qrio")
+    data = os.urandom(200)
+    # 実行・確認
+    assert fresh.decode(fresh.encode(data)) == data
 
 
 def test_zero_block_round_trip():

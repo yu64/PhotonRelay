@@ -10,7 +10,7 @@ import runpy
 import sys
 
 import cv2
-from pyzbar.pyzbar import ZBarSymbol, decode
+import zxingcpp
 
 # 絵を何周しても終わらなければ止める（いつまでも回り続けないように）。
 MAX_LAPS = 20
@@ -28,9 +28,9 @@ def read_fragments(images):
     totals = set()
     found = set()
     for image in images:
-        for qr in decode(image, [ZBarSymbol.QRCODE]):
+        for qr in zxingcpp.read_barcodes(image, zxingcpp.BarcodeFormat.QRCode):
             try:
-                i, m, _ = qr.data.decode().split("|", 2)
+                i, m, _ = qr.text.split("|", 2)
                 totals.add(int(m))
                 found.add(int(i))
             except ValueError:

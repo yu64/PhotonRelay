@@ -9,7 +9,7 @@ description = "画面の QR とカメラでデータをやり取りする共有�
 requires-python = ">=3.11"
 
 [project.optional-dependencies]
-optics = ["opencv-python", "pyzbar", "qrcode[pil]", "numpy"]
+optics = ["opencv-python", "zxing-cpp", "qrcode[pil]", "numpy"]
 # ミューテーションは cosmic-ray（mutmut は Windows ネイティブ非対応のため）。動かし方と設定は tool/mutation.py。
 dev = ["pytest", "pytest-timeout", "cosmic-ray"]
 

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["opencv-python", "pyzbar", "qrcode[pil]", "numpy"]
+# dependencies = ["opencv-python", "zxing-cpp", "qrcode[pil]", "numpy"]
 # ///
 """stage-1 の入口（設計書 §8）。実体は photonrelay.optical。
 

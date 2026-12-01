@@ -41,7 +41,7 @@ RESULT_PATH = CLIENT_DIR / ".cosmic-ray" / "result.json"
 PARITY_TEST = "../parity/test_parity.py"
 
 # 部品（photonrelay/<部品>.py）と、それを確かめるテスト（写しの client から見た位置）。
-# optical.py と qrio.py はカメラや zbar が要るので対象にしない
+# optical.py はカメラが要るので対象にしない。qrio.py はまだ入れていない
 PART_TESTS = {
     "frame": ["tests/test_frame.py"],
     "fountain": ["tests/test_fountain.py"],
